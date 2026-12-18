@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: ard-multiplayer
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.3"
+      - key: ALLOWED_ORIGINS
+        # Comma-separated, no trailing slashes. Update to your real Vercel domain(s).
+        value: https://guild-bound.vercel.app,http://localhost:5173
