@@ -1,0 +1,250 @@
+import { useEffect, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { PLAYER_SPEED } from './game/constants'
+import { dialogues } from './game/dialogues'
+import { clampToBounds, findInteractable, stepMove } from './game/physics'
+import { rooms, START_ROOM_ID } from './game/rooms'
+import type { ActiveDialogue, DoorDef, Nearby, PlayerState, Vec } from './game/types'
+import { useGameLoop } from './game/useGameLoop'
+import { DialogBox } from './components/DialogBox'
+import { Hud, InteractPrompt } from './components/Hud'
+import { RoomView } from './components/RoomView'
+import { GameStats } from './components/GameStats'
+import { DevPanel } from './components/DevPanel'
+import { useGameState } from './game/useGameState'
+
+const FADE_MS = 260
+const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'])
+
+const sameNearby = (a: Nearby | null, b: Nearby | null) =>
+  a === b || (!!a && !!b && a.kind === b.kind && a.id === b.id)
+
+export default function App() {
+  const { state: game, dispatch } = useGameState()
+  const [roomId, setRoomId] = useState(START_ROOM_ID)
+  const [player, setPlayer] = useState<PlayerState>(() => ({
+    ...rooms[START_ROOM_ID].spawn,
+    dir: { x: 0, y: 1 },
+  }))
+  const [nearby, setNearby] = useState<Nearby | null>(null)
+  const [dialogue, setDialogue] = useState<ActiveDialogue | null>(null)
+  const [transitioning, setTransitioning] = useState(false)
+
+  // Mutable game state read by the loop and input handlers (avoids stale closures).
+  const roomIdRef = useRef(roomId)
+  const posRef = useRef<Vec>({ ...rooms[START_ROOM_ID].spawn })
+  const dirRef = useRef<Vec>({ x: 0, y: 1 })
+  const targetRef = useRef<Vec | null>(null)
+  const keysRef = useRef(new Set<string>())
+  const dialogueRef = useRef<ActiveDialogue | null>(null)
+  const transitionRef = useRef(false)
+  const timersRef = useRef<number[]>([])
+
+  const room = rooms[roomId]
+
+  const closeDialogue = () => {
+    dialogueRef.current = null
+    setDialogue(null)
+  }
+
+  const chooseDialogue = (next: string | null) => {
+    const current = dialogueRef.current
+    if (!current) return
+    if (next === null || !dialogues[current.dialogueId]?.[next]) {
+      closeDialogue()
+      return
+    }
+    const updated = { ...current, nodeId: next }
+    dialogueRef.current = updated
+    setDialogue(updated)
+  }
+
+  const enterDoor = (door: DoorDef) => {
+    transitionRef.current = true
+    targetRef.current = null
+    setTransitioning(true)
+    setNearby(null)
+
+    timersRef.current.push(
+      window.setTimeout(() => {
+        posRef.current = { ...door.to.spawn }
+        dirRef.current = { x: 0, y: 1 }
+        roomIdRef.current = door.to.roomId
+        setRoomId(door.to.roomId)
+        setPlayer({ ...door.to.spawn, dir: { x: 0, y: 1 } })
+
+        timersRef.current.push(
+          window.setTimeout(() => {
+            transitionRef.current = false
+            setTransitioning(false)
+          }, 80),
+        )
+      }, FADE_MS),
+    )
+  }
+
+  const interact = () => {
+    if (dialogueRef.current || transitionRef.current) return
+    const current = rooms[roomIdRef.current]
+    const target = findInteractable(posRef.current, current)
+    if (!target) return
+
+    if (target.kind === 'prop') {
+      const prop = current.props.find((item) => item.id === target.id)
+      const dialogueId = prop?.interactionId
+      if (!dialogueId || !dialogues[dialogueId]?.start) return
+      targetRef.current = null
+      const opened = { dialogueId, nodeId: 'start' }
+      dialogueRef.current = opened
+      setDialogue(opened)
+    } else if (target.kind === 'npc') {
+      const npc = current.npcs.find((n) => n.id === target.id)
+      if (!npc || !dialogues[npc.dialogueId]?.start) return
+      targetRef.current = null
+      const opened = { dialogueId: npc.dialogueId, nodeId: 'start' }
+      dialogueRef.current = opened
+      setDialogue(opened)
+    } else {
+      const door = current.doors.find((d) => d.id === target.id)
+      if (door) enterDoor(door)
+    }
+  }
+
+  const interactRef = useRef(interact)
+  interactRef.current = interact
+  const closeRef = useRef(closeDialogue)
+  closeRef.current = closeDialogue
+
+  const moveTo = (p: Vec) => {
+    if (dialogueRef.current || transitionRef.current) return
+    targetRef.current = clampToBounds(p, rooms[roomIdRef.current])
+  }
+
+  // Keyboard input
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase()
+
+      if (dialogueRef.current) {
+        if (key === 'escape') closeRef.current()
+        return // let buttons in the dialog handle Enter/Space natively
+      }
+
+      const onButton = e.target instanceof HTMLButtonElement
+      if (key === 'e' || ((key === 'enter' || key === ' ') && !onButton)) {
+        e.preventDefault()
+        if (!e.repeat) interactRef.current()
+        return
+      }
+      if (MOVE_KEYS.has(key)) {
+        e.preventDefault()
+        keysRef.current.add(key)
+      }
+    }
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysRef.current.delete(e.key.toLowerCase())
+    }
+    const onBlur = () => keysRef.current.clear()
+
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [])
+
+  // Clear pending transition timers on unmount
+  useEffect(() => {
+    const timers = timersRef
+    return () => {
+      timers.current.forEach((t) => window.clearTimeout(t))
+      timers.current = []
+    }
+  }, [])
+
+  useGameLoop((dt) => {
+    if (dialogueRef.current || transitionRef.current) return
+    const current = rooms[roomIdRef.current]
+    const keys = keysRef.current
+
+    let ix = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
+    let iy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0)
+    const keyboard = ix !== 0 || iy !== 0
+    let maxStep = Infinity
+
+    if (keyboard) {
+      targetRef.current = null
+    } else if (targetRef.current) {
+      const dx = targetRef.current.x - posRef.current.x
+      const dy = targetRef.current.y - posRef.current.y
+      const dist = Math.hypot(dx, dy)
+      if (dist < 2) {
+        targetRef.current = null
+      } else {
+        ix = dx / dist
+        iy = dy / dist
+        maxStep = dist
+      }
+    }
+
+    if (ix !== 0 || iy !== 0) {
+      const len = Math.hypot(ix, iy)
+      ix /= len
+      iy /= len
+      const step = Math.min(PLAYER_SPEED * dt, maxStep)
+      const cur = posRef.current
+      const next = stepMove(cur, ix * step, iy * step, current)
+      if (next === cur) {
+        // Blocked: give up on a click-to-move target instead of pushing into the obstacle forever.
+        if (!keyboard) targetRef.current = null
+      } else {
+        posRef.current = next
+        dirRef.current = { x: ix, y: iy }
+        setPlayer({ x: next.x, y: next.y, dir: dirRef.current })
+      }
+    }
+
+    const found = findInteractable(posRef.current, current)
+    setNearby((prev) => (sameNearby(prev, found) ? prev : found))
+  })
+
+  const activeNode = dialogue ? dialogues[dialogue.dialogueId]?.[dialogue.nodeId] : undefined
+
+  return (
+    <div className="app">
+      <header className="app-header">
+        <h1>Agency Risk Defenders</h1>
+      </header>
+
+      <div className="stage">
+        <RoomView room={room} player={player} nearby={nearby} onMoveTo={moveTo} />
+        <Hud roomName={room.name} />
+        <GameStats state={game} />
+        {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
+
+        <AnimatePresence>
+          {dialogue && activeNode && (
+            <DialogBox
+              node={activeNode}
+              nodeKey={`${dialogue.dialogueId}:${dialogue.nodeId}`}
+              onChoose={chooseDialogue}
+              onClose={closeDialogue}
+            />
+          )}
+        </AnimatePresence>
+
+        <motion.div
+          className="fade"
+          initial={false}
+          animate={{ opacity: transitioning ? 1 : 0 }}
+          transition={{ duration: FADE_MS / 1000 }}
+        />
+      </div>
+
+      <DevPanel dispatch={dispatch} />
+    </div>
+  )
+}

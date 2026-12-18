@@ -1,0 +1,34 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import type { Nearby } from '../game/types'
+
+export function Hud({ roomName }: { roomName: string }) {
+  return (
+    <div className="hud">
+      <span className="chip">{roomName}</span>
+      <span className="chip chip-muted">WASD / Arrows or click to move · E to interact</span>
+    </div>
+  )
+}
+
+export function InteractPrompt({ nearby, onInteract }: { nearby: Nearby | null; onInteract: () => void }) {
+  return (
+    <div className="prompt-wrap">
+      <AnimatePresence mode="wait">
+        {nearby && (
+          <motion.button
+            key={`${nearby.kind}-${nearby.id}`}
+            className="prompt"
+            type="button"
+            onClick={onInteract}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            transition={{ duration: 0.15 }}
+          >
+            <kbd>E</kbd> {nearby.label}
+          </motion.button>
+        )}
+      </AnimatePresence>
+    </div>
+  )
+}
