@@ -1,10 +1,22 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import type { Nearby } from '../game/types'
+import type { MultiplayerStatus } from '../game/useMultiplayer'
 
-export function Hud({ roomName }: { roomName: string }) {
+interface HudProps {
+  roomName: string
+  online?: number | null
+  status?: MultiplayerStatus
+}
+
+export function Hud({ roomName, online = null, status = 'offline' }: HudProps) {
   return (
     <div className="hud">
       <span className="chip">{roomName}</span>
+      {status !== 'offline' && (
+        <span className="chip chip-muted">
+          {status === 'online' ? `🟢 ${online ?? 1} here` : '🟡 connecting…'}
+        </span>
+      )}
       <span className="chip chip-muted">WASD / Arrows or click to move · E to interact</span>
     </div>
   )
