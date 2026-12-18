@@ -1,0 +1,182 @@
+import { useEffect, useState } from 'react'
+import type { MutableRefObject } from 'react'
+import type { Vec } from './types'
+
+export interface RemotePlayer {
+  id: string
+  x: number
+  y: number
+  dir: Vec
+}
+
+interface Tracked extends RemotePlayer {
+  tx: number
+  ty: number
+}
+
+export type MultiplayerStatus = 'offline' | 'connecting' | 'online'
+
+/** e.g. wss://your-backend.onrender.com (no trailing slash). Unset in production = multiplayer disabled. */
+const WS_BASE: string = import.meta.env.VITE_WS_URL ?? (import.meta.env.DEV ? 'ws://localhost:8000' : '')
+
+const SEND_INTERVAL_MS = 80 // ~12 Hz
+const LERP_RATE = 14 // higher = remote players catch up to their latest position faster
+const MAX_BACKOFF_MS = 10_000
+
+const r1 = (n: number) => Math.round(n * 10) / 10
+const r2 = (n: number) => Math.round(n * 100) / 100
+
+/**
+ * One WebSocket per game room. Reconnects when `roomId` changes (door transitions)
+ * and with backoff if the connection drops.
+ */
+export function useMultiplayer(
+  roomId: string,
+  posRef: MutableRefObject<Vec>,
+  dirRef: MutableRefObject<Vec>,
+) {
+  const [others, setOthers] = useState<RemotePlayer[]>([])
+  const [online, setOnline] = useState<number | null>(null)
+  const [status, setStatus] = useState<MultiplayerStatus>(WS_BASE ? 'connecting' : 'offline')
+
+  useEffect(() => {
+    if (!WS_BASE) return
+
+    let cancelled = false
+    let ws: WebSocket | null = null
+    let retry = 0
+    let connectTimer = 0
+    let sendTimer = 0
+    let raf = 0
+    let lastSent = ''
+    let dirty = true
+    const remotes = new Map<string, Tracked>()
+
+    setOthers([])
+    setOnline(null)
+    setStatus('connecting')
+
+    const upsert = (id: string, x: number, y: number, dir: Vec, snap: boolean) => {
+      const existing = remotes.get(id)
+      if (existing && !snap) {
+        existing.tx = x
+        existing.ty = y
+        existing.dir = dir
+      } else {
+        remotes.set(id, { id, x, y, dir, tx: x, ty: y })
+        dirty = true
+      }
+    }
+
+    const send = () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return
+      const p = posRef.current
+      const d = dirRef.current
+      const msg = JSON.stringify({ type: 'move', x: r1(p.x), y: r1(p.y), dir: { x: r2(d.x), y: r2(d.y) } })
+      if (msg === lastSent) return // standing still: send nothing
+      lastSent = msg
+      ws.send(msg)
+    }
+
+    const connect = () => {
+      if (cancelled) return
+      const socket = new WebSocket(`${WS_BASE}/ws/${encodeURIComponent(roomId)}`)
+      ws = socket
+      let myId: string | null = null
+
+      socket.onopen = () => {
+        retry = 0
+        lastSent = ''
+        setStatus('online')
+        send() // announce spawn position immediately
+        sendTimer = window.setInterval(send, SEND_INTERVAL_MS)
+      }
+
+      socket.onmessage = (ev) => {
+        let msg: any
+        try {
+          msg = JSON.parse(ev.data)
+        } catch {
+          return
+        }
+        switch (msg.type) {
+          case 'welcome':
+            myId = msg.guest_id
+            setOnline(msg.online_count)
+            for (const p of msg.players ?? []) upsert(p.guest_id, p.x, p.y, p.dir, true)
+            break
+          case 'player_joined':
+          case 'player_left':
+            if (typeof msg.online_count === 'number') setOnline(msg.online_count)
+            if (msg.type === 'player_left' && remotes.delete(msg.guest_id)) dirty = true
+            break
+          case 'player_update': {
+            if (msg.guest_id === myId) break
+            const d = msg.data
+            if (d) upsert(msg.guest_id, d.x, d.y, d.dir, false)
+            break
+          }
+        }
+      }
+
+      socket.onclose = () => {
+        window.clearInterval(sendTimer)
+        if (cancelled) return
+        remotes.clear()
+        dirty = true
+        setOnline(null)
+        setStatus('connecting')
+        const delay = Math.min(500 * 2 ** retry, MAX_BACKOFF_MS)
+        retry += 1
+        connectTimer = window.setTimeout(connect, delay)
+      }
+
+      socket.onerror = () => socket.close()
+    }
+
+    // Smoothly move remote players toward their latest reported position.
+    let last = performance.now()
+    const tick = (now: number) => {
+      const dt = Math.min((now - last) / 1000, 0.1)
+      last = now
+      const k = 1 - Math.exp(-LERP_RATE * dt)
+      for (const r of remotes.values()) {
+        const dx = r.tx - r.x
+        const dy = r.ty - r.y
+        if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+          r.x += dx * k
+          r.y += dy * k
+          dirty = true
+        } else if (dx !== 0 || dy !== 0) {
+          r.x = r.tx
+          r.y = r.ty
+          dirty = true
+        }
+      }
+      if (dirty) {
+        dirty = false
+        setOthers(Array.from(remotes.values(), ({ id, x, y, dir }) => ({ id, x, y, dir })))
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+
+    // Deferred so React StrictMode's mount/unmount/mount (and quick door hops) don't open throwaway sockets.
+    connectTimer = window.setTimeout(connect, 0)
+
+    return () => {
+      cancelled = true
+      window.clearTimeout(connectTimer)
+      window.clearInterval(sendTimer)
+      cancelAnimationFrame(raf)
+      if (ws) {
+        ws.onclose = null
+        ws.onerror = null
+        ws.onmessage = null
+        ws.close()
+      }
+    }
+  }, [roomId, posRef, dirRef])
+
+  return { others, online, status }
+}

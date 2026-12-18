@@ -1,0 +1,220 @@
+import asyncio
+import json
+import math
+import os
+import time
+from dataclasses import dataclass
+from uuid import uuid4
+
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+
+# --- Config -----------------------------------------------------------------
+
+WORLD_W, WORLD_H = 800, 500
+ROOM_IDS = {"great-hall", "west-chamber", "east-chamber", "castle-courtyard"}
+MAX_PLAYERS_PER_ROOM = 30
+MAX_MESSAGE_CHARS = 256
+MIN_UPDATE_INTERVAL = 1 / 30  # updates faster than ~30 Hz are dropped
+MAX_STRIKES = 20  # invalid messages tolerated before the connection is closed
+
+# Comma-separated list, override in production: ALLOWED_ORIGINS=https://my-site.com,https://other.com
+ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv(
+        "ALLOWED_ORIGINS",
+        "http://localhost:5173,https://guild-bound.vercel.app",
+    ).split(",")
+    if o.strip()
+]
+
+app = FastAPI(title="Guildbound Multiplayer Server")
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+# --- Validation ---------------------------------------------------------------
+
+def _is_number(v) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def parse_move(raw: str) -> dict | None:
+    """Return a clean {x, y, dir} dict, or None if the message is invalid."""
+    if len(raw) > MAX_MESSAGE_CHARS:
+        return None
+    try:
+        msg = json.loads(raw)
+    except ValueError:
+        return None
+    if not isinstance(msg, dict) or msg.get("type") != "move":
+        return None
+
+    direction = msg.get("dir")
+    if not isinstance(direction, dict):
+        return None
+
+    x, y = msg.get("x"), msg.get("y")
+    dx, dy = direction.get("x"), direction.get("y")
+    if not all(_is_number(v) for v in (x, y, dx, dy)):
+        return None
+    if not (0 <= x <= WORLD_W and 0 <= y <= WORLD_H):
+        return None
+    if abs(dx) > 1.01 or abs(dy) > 1.01:
+        return None
+
+    return {"x": float(x), "y": float(y), "dir": {"x": float(dx), "y": float(dy)}}
+
+
+# --- Connection management ----------------------------------------------------
+
+@dataclass
+class Player:
+    ws: WebSocket
+    state: dict | None = None  # last valid {x, y, dir}; None until first move
+    last_update: float = 0.0
+
+
+class ConnectionManager:
+    def __init__(self):
+        self.rooms: dict[str, dict[str, Player]] = {}
+
+    def add(self, room_id: str, ws: WebSocket) -> tuple[str, Player] | None:
+        """Register a connection synchronously (no awaits) so the capacity check can't race."""
+        room = self.rooms.setdefault(room_id, {})
+        if len(room) >= MAX_PLAYERS_PER_ROOM:
+            if not room:
+                self.rooms.pop(room_id, None)
+            return None
+        guest_id = f"Guest-{uuid4().hex[:8]}"
+        player = Player(ws)
+        room[guest_id] = player
+        return guest_id, player
+
+    def remove(self, room_id: str, guest_id: str):
+        room = self.rooms.get(room_id)
+        if not room:
+            return
+        room.pop(guest_id, None)
+        if not room:
+            self.rooms.pop(room_id, None)
+
+    def count(self, room_id: str) -> int:
+        return len(self.rooms.get(room_id, {}))
+
+    def snapshot(self, room_id: str, exclude: str) -> list[dict]:
+        return [
+            {"guest_id": gid, **p.state}
+            for gid, p in self.rooms.get(room_id, {}).items()
+            if gid != exclude and p.state is not None
+        ]
+
+    async def broadcast(self, room_id: str, message: dict, exclude: str | None = None):
+        room = self.rooms.get(room_id, {})
+        targets = [(gid, p) for gid, p in room.items() if gid != exclude]
+        results = await asyncio.gather(
+            *(p.ws.send_json(message) for _, p in targets),
+            return_exceptions=True,
+        )
+        for (gid, _), result in zip(targets, results):
+            if isinstance(result, Exception):
+                self.remove(room_id, gid)
+
+
+manager = ConnectionManager()
+
+
+# --- Routes -------------------------------------------------------------------
+
+@app.get("/")
+async def root():
+    return {"message": "Guildbound Multiplayer Server is running!"}
+
+
+@app.get("/health")
+async def health():
+    return {"status": "healthy"}
+
+
+@app.websocket("/ws/{room_id}")
+async def multiplayer(websocket: WebSocket, room_id: str):
+    # Browsers don't apply CORS to WebSockets, so check Origin ourselves.
+    # (A missing Origin means a non-browser client, which can't be used for cross-site abuse.)
+    origin = websocket.headers.get("origin")
+    if origin is not None and origin not in ALLOWED_ORIGINS:
+        await websocket.close(code=1008)
+        return
+
+    if room_id not in ROOM_IDS:
+        await websocket.close(code=1008)
+        return
+
+    joined = manager.add(room_id, websocket)
+    if joined is None:  # room full
+        await websocket.close(code=1008)
+        return
+    guest_id, player = joined
+
+    strikes = 0
+    try:
+        await websocket.accept()
+        await websocket.send_json(
+            {
+                "type": "welcome",
+                "guest_id": guest_id,
+                "room_id": room_id,
+                "online_count": manager.count(room_id),
+                "players": manager.snapshot(room_id, exclude=guest_id),
+            }
+        )
+        await manager.broadcast(
+            room_id,
+            {
+                "type": "player_joined",
+                "guest_id": guest_id,
+                "online_count": manager.count(room_id),
+            },
+            exclude=guest_id,
+        )
+
+        while True:
+            raw = await websocket.receive_text()
+
+            now = time.monotonic()
+            if now - player.last_update < MIN_UPDATE_INTERVAL:
+                continue  # too fast: drop silently
+
+            state = parse_move(raw)
+            if state is None:
+                strikes += 1
+                if strikes >= MAX_STRIKES:
+                    await websocket.close(code=1008)
+                    break
+                continue
+
+            player.last_update = now
+            player.state = state
+            await manager.broadcast(
+                room_id,
+                {"type": "player_update", "guest_id": guest_id, "data": state},
+                exclude=guest_id,
+            )
+
+    except (WebSocketDisconnect, RuntimeError, KeyError):
+        pass
+    finally:
+        manager.remove(room_id, guest_id)
+        await manager.broadcast(
+            room_id,
+            {
+                "type": "player_left",
+                "guest_id": guest_id,
+                "online_count": manager.count(room_id),
+            },
+        )
