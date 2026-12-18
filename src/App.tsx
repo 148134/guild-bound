@@ -6,6 +6,7 @@ import { clampToBounds, findInteractable, stepMove } from './game/physics'
 import { rooms, START_ROOM_ID } from './game/rooms'
 import type { ActiveDialogue, DoorDef, Nearby, PlayerState, Vec } from './game/types'
 import { useGameLoop } from './game/useGameLoop'
+import { useMultiplayer } from './game/useMultiplayer'
 import { DialogBox } from './components/DialogBox'
 import { Hud, InteractPrompt } from './components/Hud'
 import { RoomView } from './components/RoomView'
@@ -39,6 +40,8 @@ export default function App() {
   const dialogueRef = useRef<ActiveDialogue | null>(null)
   const transitionRef = useRef(false)
   const timersRef = useRef<number[]>([])
+
+  const { others, online, status } = useMultiplayer(roomId, posRef, dirRef)
 
   const room = rooms[roomId]
 
@@ -220,9 +223,16 @@ export default function App() {
       </header>
 
       <div className="stage">
-        <RoomView room={room} player={player} nearby={nearby} onMoveTo={moveTo} />
+        <RoomView room={room} player={player} others={others} nearby={nearby} onMoveTo={moveTo} />
         <Hud roomName={room.name} />
         <GameStats state={game} />
+        <span className="chip net-chip">
+          {status === 'online'
+            ? `🟢 ${online ?? 1} in room`
+            : status === 'connecting'
+              ? '🟡 Connecting…'
+              : '⚪ Offline'}
+        </span>
         {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
 
         <AnimatePresence>
