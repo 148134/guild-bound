@@ -1,5 +1,7 @@
-import { ARENA_MOVES } from '../game/arena'
-import type { ArenaEffect, ArenaMove, ArenaState, Fighter } from '../game/arena'
+import { useState } from 'react'
+import { SKINS } from '../game/skins'
+import { ARENA_MOVES, KITS } from '../game/arena'
+import type { Skill, ArenaMode, ArenaEffect, ArenaMove, ArenaState, Fighter } from '../game/arena'
 import type { MultiplayerStatus } from '../game/useMultiplayer'
 
 type Props = {
@@ -9,13 +11,16 @@ type Props = {
   status: MultiplayerStatus
   now: number
   effects: ArenaEffect[]
-  onJoin: () => void
-  onRaid: () => void
+  skin: number
+  onJoin: (mode: ArenaMode, avatar: number) => void
   onLeave: () => void
   onMove: (move: ArenaMove) => void
 }
 
-export function ArenaPanel({ arena, fighter, myId, status, now, effects, onJoin, onRaid, onLeave, onMove }: Props) {
+export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, onJoin, onLeave, onMove }: Props) {
+  const [avatar, choose] = useState(skin)
+  const kit = KITS[fighter?.skin ?? avatar]
+  const ultimate = kit.ultimate
   const all = Object.values(arena?.fighters ?? {})
   const pvpCount = all.filter(f => f.mode === 'pvp').length
   const raidCount = all.filter(f => f.mode === 'raid').length
@@ -23,11 +28,21 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, onJoin,
   const ready = !!arena && status === 'online'
   if (!fighter) return (
     <section className="arena-entry" aria-label="Campus Court activities">
-      <button type="button" className="btn arena-join boss-join" disabled={!ready || boss?.stage === 'cleared'} onClick={onRaid}>
+      {arena?.kits && <label className="kit-select" style={{borderColor:kit.color}}>
+        <img src={SKINS[avatar].src} alt="" />
+        <select aria-label="Combat avatar and class" value={avatar} onChange={e => {
+          choose(Number(e.target.value))
+          e.currentTarget.blur()
+        }}>
+          {SKINS.map((cat,i) => <option key={i} value={i}>{cat.label} · {KITS[i].role}</option>)}
+        </select>
+        <span style={{color:kit.color}}>{ultimate.icon} {ultimate.name} · X</span>
+      </label>}
+      <button type="button" className="btn arena-join boss-join" disabled={!ready || boss?.stage === 'cleared'} onClick={() => onJoin('raid', avatar)}>
         <img src={`${import.meta.env.BASE_URL}bosses/prof-el-jay.webp`} alt="" />
         {boss?.stage === 'cleared' ? 'Raid cleared' : 'Prof. El Jay · Boss raid'}
       </button>
-      <button type="button" className="btn arena-join" disabled={!ready} onClick={onJoin}>
+      <button type="button" className="btn arena-join" disabled={!ready} onClick={() => onJoin('pvp', avatar)}>
         🥊 {status === 'connecting' ? 'Connecting…' : !arena ? 'Arena offline' : 'Join Bardagulan'}
       </button>
       {arena && <small>{raidCount} raiding · {pvpCount} PvP · opt-in</small>}
@@ -42,7 +57,9 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, onJoin,
   const message = cleared ? '🎉 Class dismissed! Leave to explore.' : down
     ? 'Knocked out! Respawning…'
     : stunned ? '😹 Stunned!'
-    : fighter.shieldUntil > now ? '🛡 Spawn protection'
+    : raiding && boss?.stage === 'exhausted' ? 'Blast incoming! Dash out of the ring.'
+    : fighter.cast ? ultimate.name + ' · Dash to cancel'
+    : fighter.shieldUntil > now ? '🛡 Protected'
     : raiding && boss?.stage === 'warning' ? boss.attack === 'sweep' ? 'Ruler sweep! Get out of the ring.' : 'Quiz storm! Dodge the orbs.'
     : raiding && boss?.stage === 'recover' ? 'Counter window! Unleash your combo.'
     : latest?.ko && latest.attacker === myId ? '🏆 KO! +100 fun points'
@@ -55,16 +72,16 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, onJoin,
     {raiding && boss && <section className="boss-hud" aria-label="Boss power">
       <img src={`${import.meta.env.BASE_URL}bosses/prof-el-jay.webp`} alt="" />
       <div className="boss-hud-body">
-        <div className="boss-hud-title"><strong>Prof. El Jay</strong><span>{cleared ? 'CLEARED!' : `Phase ${boss.phase}/2`}</span></div>
+        <div className="boss-hud-title"><strong>Prof. El Jay</strong><span>{cleared ? 'CLEARED!' : boss.stage === 'exhausted' ? `💥 ${(boss.warningMs/1000).toFixed(1)}s` : `Phase ${boss.phase}/2`}</span></div>
         <div className="boss-health" role="progressbar" aria-label="Prof. El Jay’s power" aria-valuenow={boss.hp} aria-valuemin={0} aria-valuemax={boss.maxHp}>
           <span style={{width: 100 * boss.hp / boss.maxHp + '%'}} /><b>{boss.hp}/{boss.maxHp}</b>
         </div>
-        <small>{cleared ? 'Pop Quiz passed!' : boss.stage === 'warning' ? boss.attack === 'sweep' ? '⚠ SWEEP' : '⚠ ORB STORM' : boss.stage === 'recover' ? '⚡ COUNTER NOW' : 'POP QUIZ · ' + raidCount + ' raiding'}</small>
+        <small>{cleared ? 'Pop Quiz passed!' : boss.stage === 'exhausted' ? 'EXHAUSTED · GET CLEAR!' : boss.stage === 'warning' ? boss.attack === 'sweep' ? '⚠ SWEEP' : '⚠ ORB STORM' : boss.stage === 'recover' ? '⚡ COUNTER NOW' : 'POP QUIZ · ' + raidCount + ' raiding'}</small>
       </div>
     </section>}
     <section className="arena-status" aria-label="Combat health">
       <div className="arena-status-line">
-        <strong>{raiding ? '⚡ Pop Quiz' : '🥊 Bardagulan'}</strong>
+        <strong>{arena?.kits ? kit.role : raiding ? '⚡ Pop Quiz' : '🥊 Bardagulan'}</strong>
         <button type="button" onClick={onLeave} className="arena-leave">Leave</button>
       </div>
       <div className="arena-health" role="progressbar" aria-valuenow={fighter.hp} aria-valuemin={0} aria-valuemax={100} aria-label="Health">
@@ -76,8 +93,18 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, onJoin,
     <div className="arena-actions" aria-label="Combat controls">
       {ARENA_MOVES.map(m => {
         const cd = Math.max(0, (fighter.cooldowns[m.id] ?? 0) - now)
-        const disabled = cleared || down || stunned || cd > 0
-        return <button key={m.id} type="button" title={m.description} disabled={disabled}
+        if (!arena?.kits && m.id === 'ultimate') return null
+        const skill: Skill | undefined = arena?.kits && m.id !== 'block' && m.id !== 'dodge' ? kit[m.id] : undefined
+        const dash = arena?.kits && m.id === 'dodge'
+        const ult = m.id === 'ultimate'
+        const title = dash ? 'Dash ×' + (cd > 0 ? 0 : fighter.dashes || 2) : skill?.name ?? m.title
+        const hint = skill ? [skill.name, skill.power && skill.power + ' damage',
+          skill.heal && '+' + skill.heal + ' HP', skill.shield && skill.shield + 's shield',
+          skill.stun && skill.stun + 's stun', ult && ultimate.wind + 's charge',
+          skill.cd + 's cooldown'].filter(Boolean).join(' · ') : dash ? 'Two dashes · recharge together after 2.5s' : m.description
+        const disabled = cleared || down || stunned || cd > 0 || (!!fighter.cast && !dash)
+        return <button key={m.id} type="button" title={hint} className={ult ? 'ultimate-key' : undefined}
+          style={ult && !disabled ? {borderColor:kit.color, color:kit.color} : undefined} disabled={disabled}
           onPointerDown={e => {
             // A second finger often produces no click while the stick is captured.
             // Accept non-primary pointers and dispatch exactly once, on contact.
@@ -92,7 +119,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, onJoin,
           }}
           onContextMenu={e => e.preventDefault()}
         >
-          <span>{m.icon}</span><b>{m.title}</b><small>{cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
+          <span>{skill?.icon ?? m.icon}</span><b>{ult && ultimate.name === 'Kamehameha' ? 'Kame' : title}</b><small>{cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
         </button>
       })}
     </div>

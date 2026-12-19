@@ -143,13 +143,15 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
       seenEffects.current.add(e)
       if (e.ko && e.attacker === myId && e.target !== BOSS_ID) neighborhood.bump('brawlWins', 100)
       if (e.ko && e.target === myId && e.attacker !== BOSS_ID) neighborhood.bump('brawlLosses')
-      if (e.target === myId && (e.ko || (e.move === 'meme' && e.outcome === 'hit'))) {
+      if (e.push && e.target === myId) targetRef.current = null
+      if (e.target === myId && (e.ko || e.stun || (e.move === 'meme' && e.outcome === 'hit'))) {
         targetRef.current = null
         keysRef.current.clear()
         joyRef.current = { x: 0, y: 0 }
       }
       if (!emotes.sound || Math.hypot(posRef.current.x - e.origin.x, posRef.current.y - e.origin.y) > 225) continue
-      if (e.move === 'meme' || e.ko) {
+      if ((e.move === 'ultimate' || e.move === 'blast') && e.target && !e.ko) continue
+      if ((e.move === 'meme' && e.skin == null) || e.ko) {
         fightAudioRef.current?.pause()
         const clip = new Audio(emoteAsset(e.ko ? 'huh' : 'laugh', 'mp3'))
         clip.volume = .55
@@ -161,13 +163,17 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
         const at = audio.currentTime
         const note = audio.createOscillator()
         const gain = audio.createGain()
-        note.type = e.move === 'slap' ? 'triangle' : 'sine'
-        note.frequency.setValueAtTime(e.move === 'slipper' ? 650 : e.move === 'block' ? 480 : 210, at)
-        note.frequency.exponentialRampToValueAtTime(e.move === 'dodge' ? 160 : 75, at + .14)
-        gain.gain.setValueAtTime(.055, at)
-        gain.gain.exponentialRampToValueAtTime(.001, at + .16)
+        const charge = e.outcome === 'charge'
+        const burst = e.outcome === 'release' || e.move === 'blast'
+        const duration = charge ? .9 : burst ? .5 : .16
+        note.type = e.move === 'slap' || burst ? 'triangle' : 'sine'
+        note.frequency.setValueAtTime(charge ? 110 : burst ? 255 : e.move === 'slipper' ? 650 : e.move === 'block' ? 480 : 210, at)
+        note.frequency.exponentialRampToValueAtTime(charge ? 850 : burst ? 36 : e.move === 'dodge' ? 160 : 75, at + duration)
+        gain.gain.setValueAtTime(charge ? .01 : burst ? .13 : .055, at)
+        if (charge) gain.gain.linearRampToValueAtTime(.042, at + .8)
+        gain.gain.exponentialRampToValueAtTime(.001, at + duration)
         note.connect(gain).connect(audio.destination)
-        note.start(at); note.stop(at + .18)
+        note.start(at); note.stop(at + duration + .02)
       }
     }
   }, [arenaEffects, myId, neighborhood.bump, emotes.sound])
@@ -184,11 +190,11 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
     if (!emotes.sound || !window.AudioContext) return
     try { audioRef.current ??= new AudioContext(); void audioRef.current.resume().catch(() => {}) } catch { /* silent if unavailable */ }
   }
-  const enterArena = (mode: ArenaMode = 'pvp') => {
+  const enterArena = (mode: ArenaMode, avatar: number) => {
     if (phase !== 'free' || transitioning || dialogueRef.current || fighter) return
     resumeFightAudio()
     neighborhood.stopShot(); clearInput()
-    joinArena(true, mode)
+    joinArena(true, mode, avatar)
   }
   const exitArena = () => { clearInput(); joinArena(false) }
   const combatAction = (move: ArenaMove) => {
@@ -275,7 +281,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   }
 
   const interact = () => {
-    if (modal || dialogueRef.current || transitionRef.current || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) return
+    if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) return
     if (phase === 'free' && !fighter) {
       const marker = neighborhood.nearby()
       if (marker) {
@@ -315,13 +321,14 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   closeRef.current = closeDialogue
 
   const moveTo = (p: Vec) => {
-    if (modal || dialogueRef.current || transitionRef.current || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) return
+    if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) return
     targetRef.current = clampToBounds(p, rooms[roomIdRef.current])
   }
 
   // Keyboard input
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLSelectElement && (e.key.startsWith('Arrow') || e.key === ' ' || e.key === 'Enter')) return
       const key = e.key.toLowerCase()
 
       if (dialogueRef.current) {
@@ -373,7 +380,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   }, [])
 
   useGameLoop((dt) => {
-    if (modal || dialogueRef.current || transitionRef.current || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) { neighborhood.tick(dt, false, false); return }
+    if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) { neighborhood.tick(dt, false, false); return }
     const current = rooms[roomIdRef.current]
     const keys = keysRef.current
 
@@ -456,7 +463,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
       <header className="app-header game-header">
         <h1>UMTC Campus Sim</h1>
         <GameStats progress={neighborhood.progress} />
-        <select className="btn btn-small campus-travel" aria-label="Travel to campus location" disabled={phase !== 'free' || transitioning || !!fighter || !!dialogue} value={roomId} onChange={e => selectLocation(e.target.value)}>
+        <select className="btn btn-small campus-travel" aria-label="Travel to campus location" disabled={phase !== 'free' || transitioning || !!fighter || !!dialogue} value={roomId} onChange={e => { selectLocation(e.target.value); e.currentTarget.blur() }}>
           {Object.values(rooms).map(place => <option key={place.id} value={place.id}>{place.name.replace('UMTC · ', '')}</option>)}
         </select>
       </header>
@@ -514,7 +521,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
         />
         <Hud roomName={room.name} online={online} status={status} />
         {phase === 'free' && roomId === ARENA_ROOM && !dialogue && !transitioning && (
-          <ArenaPanel arena={arena} fighter={fighter} myId={myId} status={status} now={arenaNow} effects={arenaEffects} onJoin={() => enterArena('pvp')} onRaid={() => enterArena('raid')} onLeave={exitArena} onMove={combatAction} />
+          <ArenaPanel arena={arena} fighter={fighter} myId={myId} status={status} now={arenaNow} effects={arenaEffects} skin={skin} onJoin={enterArena} onLeave={exitArena} onMove={combatAction} />
         )}
         {phase === 'free' && !dialogue && !transitioning && !fighter && (
           <QuestBoard game={neighborhood} room={roomId} hidden={objectivesHidden} onToggleVisibility={toggleObjectives} onShoot={interact} onHunt={startHunt} onOpen={clearInput} />

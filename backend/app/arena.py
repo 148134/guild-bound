@@ -2,22 +2,15 @@
 Movement coordinates are the existing multiplayer positions; damage, cooldowns,
 status effects and knockout rewards are calculated here, not by the browser.
 """
-import math
 import time
 from dataclasses import dataclass, field
 from .boss import BOSS_ID, Boss
+from .kits import KITS, aim, distance, in_blast, point, push_away
 
 ARENA_ROOM = "umtc-court"
 RESPAWN_SECONDS = 3.0
 MAX_HP = 100
-# cooldown seconds, range, damage
-MOVES = {
-    "slap": (0.75, 54, 18),
-    "slipper": (2.5, 140, 14),
-    "meme": (5.0, 91, 8),
-    "block": (3.0, 0, 0),
-    "dodge": (2.5, 0, 0),
-}
+MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 
 
@@ -33,11 +26,15 @@ class Fighter:
     stun_until: float = 0.0
     down_until: float = 0.0
     shield_until: float = 0.0
+    skin: int = 0
+    dash_spent: bool = False
+    cast: dict | None = None
+    ward_until: float = 0.0
     raid_hit_until: float = 0.0
 
 
-def new_fighter(mode: str = "pvp") -> Fighter:
-    return Fighter(mode=mode, shield_until=time.monotonic() + 1.5)
+def new_fighter(mode: str = "pvp", skin: int = 0) -> Fighter:
+    return Fighter(mode=mode, skin=skin, shield_until=time.monotonic() + 1.5)
 
 
 def _remaining(deadline: float, now: float) -> int:
@@ -47,6 +44,10 @@ def _remaining(deadline: float, now: float) -> int:
 def fighter_wire(f: Fighter, now: float) -> dict:
     return {
         "hp": f.hp,
+        "skin": f.skin,
+        "dashes": 0 if f.cooldowns.get("dodge", 0) > now else 1 if f.dash_spent else 2,
+        "cast": {"origin": f.cast["origin"], "destination": f.cast["destination"],
+                 "remainingMs": _remaining(f.cast["deadline"], now)} if f.cast else None,
         "mode": f.mode,
         "wins": f.wins,
         "losses": f.losses,
@@ -54,7 +55,7 @@ def fighter_wire(f: Fighter, now: float) -> dict:
         "dodgeMs": _remaining(f.dodge_until, now),
         "stunMs": _remaining(f.stun_until, now),
         "downMs": _remaining(f.down_until, now),
-        "shieldMs": _remaining(f.shield_until, now),
+        "shieldMs": _remaining(max(f.shield_until, f.ward_until), now),
         "cooldowns": {key: _remaining(f.cooldowns.get(key, 0), now) for key in MOVES},
     }
 
@@ -84,10 +85,91 @@ class Arena:
         self.sync_boss(players)
         now = time.monotonic()
         return {
-            "revision": self.revision,
+            "revision": self.revision, "kits": True,
             "boss": self.boss.wire(now) if self.boss else None,
             "fighters": {gid: fighter_wire(p.fighter, now) for gid, p in players.items() if p.fighter is not None},
         }
+
+    def effect(self, gid, move, origin, destination, outcome="miss", target=None, **extra):
+        self.changed()
+        return {"id": self.revision, "attacker": gid, "move": move, "target": target,
+                "origin": origin, "destination": destination, "outcome": outcome,
+                "damage": 0, "ko": False, **extra}
+
+    def enemies(self, players, gid):
+        f = players[gid].fighter
+        if f.mode == "raid":
+            if self.boss and self.boss.hp:
+                yield BOSS_ID, {"x": self.boss.x, "y": self.boss.y}
+            return
+        for key, other in players.items():
+            target = other.fighter
+            if key != gid and target and target.mode == "pvp" and target.hp and in_court(other.state):
+                yield key, point(other.state)
+
+    def allies(self, players, gid, radius):
+        player = players[gid]
+        for key, other in players.items():
+            if key == gid or (player.fighter.mode == "raid" and other.fighter
+                              and other.fighter.mode == "raid" and other.fighter.hp
+                              and in_court(other.state) and distance(player.state, other.state) <= radius):
+                yield key
+
+    def mend(self, players, gid, target, move, skill, now):
+        f = players[target].fighter
+        heal = min(MAX_HP - f.hp, skill.get("heal", 0))
+        f.hp += heal
+        f.ward_until = max(f.ward_until, now + skill.get("shield", 0))
+        return self.effect(gid, move, point(players[gid].state), point(players[target].state),
+                           "heal", target, heal=heal, skin=players[gid].fighter.skin)
+
+    def strike(self, players, gid, target, move, skill, origin, dest, now):
+        attacker = players[gid].fighter if gid != BOSS_ID else None
+        e = self.effect(gid, move, origin, dest, "hit", target, skin=attacker.skin if attacker else None)
+        damage = skill["power"]
+        if target == BOSS_ID:
+            bonus = 6 if self.boss.stage in ("recover", "exhausted") else 0
+            e["damage"] = min(self.boss.hp, damage + bonus)
+            self.boss.hp -= e["damage"]
+            if self.boss.hp == 0:
+                self.boss.defeat()
+                e["ko"] = True
+                for p in players.values():
+                    if p.fighter and p.fighter.mode == "raid":
+                        p.fighter.cast = None
+            return e
+        player = players[target]
+        f = player.fighter
+        if max(f.shield_until, f.ward_until) > now:
+            e["outcome"] = "shield"
+            return e
+        if f.dodge_until > now:
+            e["outcome"] = "dodged"
+            return e
+        blocked = f.block_until > now
+        if blocked:
+            damage = max(1, round(damage * (.18 if KITS[f.skin]["role"] == "Tank" else .35)))
+            e["outcome"] = "blocked"
+        e["damage"] = min(f.hp, damage)
+        f.hp -= e["damage"]
+        if not f.hp:
+            f.down_until = now + RESPAWN_SECONDS
+            f.stun_until = f.block_until = f.dodge_until = 0
+            f.cast = None
+            f.losses += 1
+            if attacker:
+                attacker.wins += 1
+            e["ko"] = True
+        elif move == "blast":
+            e["push"] = push_away(origin, player.state, 18 if blocked else 78)
+            player.state = {**player.state, **e["push"]}
+            f.cast = None
+            f.stun_until = now + .26
+        elif not blocked and skill.get("stun"):
+            f.stun_until = max(f.stun_until, now + skill["stun"])
+            f.cast = None
+            e["stun"] = True
+        return e
 
     def act(self, players: dict, gid: str, move) -> dict | None:
         player = players.get(gid)
@@ -95,88 +177,62 @@ class Arena:
             return None
         f = player.fighter
         now = time.monotonic()
-        if f is None or (f.mode == "raid" and self.boss is not None and self.boss.stage == "cleared") or f.hp <= 0 or f.stun_until > now or f.cooldowns.get(move, 0) > now:
+        if (not f or not f.hp or f.stun_until > now or f.cooldowns.get(move, 0) > now
+                or (f.cast and move != "dodge")
+                or (f.mode == "raid" and (not self.boss or self.boss.stage == "cleared"))):
             return None
-        cooldown, reach, damage = MOVES[move]
-        f.cooldowns[move] = now + cooldown
-        px, py = player.state["x"], player.state["y"]
-        origin = {"x": px, "y": py}
-        event = {
-            "attacker": gid, "target": None, "move": move, "damage": 0,
-            "origin": origin, "destination": origin, "outcome": "miss", "ko": False,
-        }
+        origin = point(player.state)
+        kit = KITS[f.skin]
         if move == "block":
-            f.block_until = now + 1.15
-            event["outcome"] = "guard"
-        elif move == "dodge":
-            f.dodge_until = now + 0.48
-            event["outcome"] = "dash"
-        else:
-            # Attacking ends the spawn shield. Pick the nearest eligible fighter.
-            f.shield_until = 0
-            if f.mode == "raid":
-                boss = self.boss
-                if boss and boss.hp > 0 and math.hypot(boss.x-px, boss.y-py) <= reach + 26:
-                    event["target"] = BOSS_ID
-                    event["destination"] = {"x": boss.x, "y": boss.y}
-                    # Recovery is the attack window; boosted counter damage.
-                    dealt = min(boss.hp, damage + (6 if boss.stage == "recover" else 0))
-                    boss.hp -= dealt
-                    event["damage"] = dealt
-                    event["outcome"] = "hit"
-                    if boss.hp == 0:
-                        boss.defeat()
-                        event["ko"] = True
-                else:
-                    direction = player.state["dir"]
-                    length = math.hypot(direction["x"], direction["y"]) or 1
-                    event["destination"] = {"x": px + direction["x"]/length*min(reach,100),
-                                            "y": py + direction["y"]/length*min(reach,100)}
-                self.changed()
-                event["id"] = self.revision
-                return event
-            candidates = []
-            for other_id, other in players.items():
-                target = other.fighter
-                if other_id == gid or target is None or target.mode != "pvp" or target.hp <= 0 or not in_court(other.state):
-                    continue
-                gap = math.hypot(other.state["x"] - px, other.state["y"] - py)
-                if gap <= reach:
-                    candidates.append((gap, other_id, other))
-            if candidates:
-                _, target_id, other = min(candidates, key=lambda item: (item[0], item[1]))
-                target = other.fighter
-                event["target"] = target_id
-                event["destination"] = {"x": other.state["x"], "y": other.state["y"]}
-                if target.shield_until > now:
-                    event["outcome"] = "shield"
-                elif target.dodge_until > now:
-                    event["outcome"] = "dodged"
-                else:
-                    blocked = target.block_until > now
-                    dealt = max(1, round(damage * 0.35)) if blocked else damage
-                    dealt = min(target.hp, dealt)
-                    target.hp -= dealt
-                    event["damage"] = dealt
-                    event["outcome"] = "blocked" if blocked else "hit"
-                    if move == "meme" and not blocked:
-                        target.stun_until = now + 0.95
-                    if target.hp <= 0:
-                        target.down_until = now + RESPAWN_SECONDS
-                        target.stun_until = target.block_until = target.dodge_until = 0
-                        target.losses += 1
-                        f.wins += 1
-                        event["ko"] = True
-            else:
-                direction = player.state["dir"]
-                length = math.hypot(direction["x"], direction["y"]) or 1
-                event["destination"] = {
-                    "x": px + direction["x"] / length * min(reach, 100),
-                    "y": py + direction["y"] / length * min(reach, 100),
-                }
-        self.changed()
-        event["id"] = self.revision
-        return event
+            f.cooldowns[move] = now + 3
+            f.block_until = now + (1.55 if kit["role"] == "Tank" else 1.15)
+            return self.effect(gid, move, origin, origin, "guard")
+        if move == "dodge":
+            # Bank the second dash indefinitely. Quick double taps extend the burst.
+            f.cast = None
+            f.dodge_until = max(now, f.dodge_until) + .38
+            if f.dash_spent:
+                f.cooldowns[move] = now + 2.5
+            f.dash_spent = not f.dash_spent
+            return self.effect(gid, move, origin, origin, "dash")
+
+        skill = kit[move]
+        f.cooldowns[move] = now + skill["cd"]
+        if not skill["power"]:
+            target = min(self.allies(players, gid, skill["range"]),
+                         key=lambda key: (players[key].fighter.hp, key != gid, key))
+            return self.mend(players, gid, target, move, skill, now)
+        f.shield_until = 0
+        candidates = [(distance(origin, pos), key, pos) for key, pos in self.enemies(players, gid)
+                      if distance(origin, pos) <= skill["range"] + (26 if key == BOSS_ID else 0)]
+        _, target, pos = min(candidates, default=(0, None, None))
+        dest = aim(player.state, pos, skill)
+        if move == "ultimate":
+            f.cast = {"origin": origin, "destination": dest, "deadline": now + skill["wind"]}
+            f.dodge_until = f.block_until = 0
+            return self.effect(gid, move, origin, dest, "charge", skin=f.skin)
+        if target:
+            return self.strike(players, gid, target, move, skill, origin, dest, now)
+        return self.effect(gid, move, origin, dest, skin=f.skin)
+
+    def tick_casts(self, players):
+        now = time.monotonic()
+        events = []
+        for gid, p in players.items():
+            f = p.fighter
+            if not f or not f.cast or now < f.cast["deadline"]:
+                continue
+            cast, f.cast = f.cast, None
+            skill = KITS[f.skin]["ultimate"]
+            events.append(self.effect(gid, "ultimate", cast["origin"], cast["destination"],
+                                      "release", skin=f.skin))
+            if skill.get("heal") or skill.get("shield"):
+                for key in self.allies(players, gid, skill["radius"]):
+                    events.append(self.mend(players, gid, key, "ultimate", skill, now))
+            for key, dest in self.enemies(players, gid):
+                if in_blast(cast, skill, dest, 18 if key == BOSS_ID else 0):
+                    events.append(self.strike(players, gid, key, "ultimate", skill, cast["origin"], dest, now))
+        return events
 
     def tick_boss(self, players: dict) -> list[dict]:
         self.sync_boss(players)
@@ -185,37 +241,22 @@ class Arena:
             return []
         now = time.monotonic()
         events = []
-        def event(gid, destination, move, damage=0, outcome="miss", ko=False):
-            self.changed()
-            events.append({"id": self.revision, "attacker": BOSS_ID, "target": gid,
-                           "origin": {"x": boss.x, "y": boss.y}, "destination": destination,
-                           "move": move, "damage": damage, "outcome": outcome, "ko": ko})
+
         def hit(gid, player, damage, move):
             f = player.fighter
-            if f is None or f.mode != "raid" or f.hp <= 0 or not in_court(player.state):
+            if not in_court(player.state) or (move == "slipper" and f.raid_hit_until > now):
                 return
-            # A short grace period prevents several overlapping orbs deleting a cat in one frame.
-            if move == "slipper" and f.raid_hit_until > now:
-                return
-            dest = {"x": player.state["x"], "y": player.state["y"]}
-            if f.shield_until > now:
-                event(gid, dest, move, outcome="shield")
-            elif f.dodge_until > now:
-                event(gid, dest, move, outcome="dodged")
-            else:
-                blocked = f.block_until > now
-                damage = min(f.hp, max(1, round(damage*.35)) if blocked else damage)
-                f.hp -= damage
-                if move == "slipper":
-                    f.raid_hit_until = now + .30
-                ko = f.hp == 0
-                if ko:
-                    f.down_until = now + RESPAWN_SECONDS
-                    f.stun_until = f.block_until = f.dodge_until = 0
-                    f.losses += 1
-                event(gid, dest, move, damage, "blocked" if blocked else "hit", ko)
+            e = self.strike(players, BOSS_ID, gid, move, {"power": damage},
+                            {"x": boss.x, "y": boss.y}, point(player.state), now)
+            if move == "slipper" and e["damage"]:
+                f.raid_hit_until = now + .30
+            events.append(e)
+
         def cast(attack):
-            event(None, {"x": boss.x, "y": boss.y}, "slap" if attack == "sweep" else "meme")
+            pos = {"x": boss.x, "y": boss.y}
+            move = {"sweep": "slap", "orbs": "meme", "blast": "blast"}[attack]
+            events.append(self.effect(BOSS_ID, move, pos, pos, radius=boss.blast_radius))
+
         boss.tick(players, now, hit, cast)
         self.changed()
         return events
@@ -228,7 +269,10 @@ class Arena:
         fighter.down_until = fighter.stun_until = fighter.block_until = fighter.dodge_until = 0
         fighter.shield_until = time.monotonic() + 1.8
         fighter.raid_hit_until = 0
-        fighter.cooldowns.clear()
+        fighter.dash_spent = False
+        fighter.ward_until = 0
+        # A KO must not refresh an ultimate.
+        fighter.cooldowns = {k: v for k, v in fighter.cooldowns.items() if k == "ultimate"}
         player.state = {"x": x, "y": y, "dir": {"x": 0, "y": 1}}
         self.changed()
         return player.state

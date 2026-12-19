@@ -12,7 +12,22 @@ An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Vi
 
 ## Bardagulan at Campus Court
 
-Opt-in cartoon PvP: F slap, G tsinelas, Q meme stun, R block, Space dodge. Attacks target the nearest eligible opted-in fighter. The server owns HP, cooldowns, damage and knockout outcomes; movement uses the existing client-reported positions. After KO, cats respawn with brief protection. Other locations remain safe.
+Pick a combat avatar at the court before joining either opt-in mode. Leaving restores your exploration skin. Use **F / G / Q** for the three avatar skills, **R** to block, **Space** to dash and **X** for your ultimate. Touch controls use the same six skills. Use two dashes before both recharge together in 2.5 seconds. Holding the joystick doesn't block a second finger.
+
+| Avatar | Class | F / G / Q | Ultimate |
+| --- | --- | --- | --- |
+| Ginger | Fighter | Jab / Ki shot / Flash | Kamehameha · piercing beam |
+| Tuxedo | Tank | Bash / Boulder / Fortify | Fault line · stun nearby enemies |
+| Alien | Mage | Ember / Fireball / Hex | Meteor fall · targeted blast |
+| Happy | Healer | Spark / Sun ray / Mend | Dawn chorus · area heal and damage |
+| Patch | Tank | Maul / Hail / Frost | Ice citadel · quake and group shield |
+| Kitten | Fighter | Flurry / Kunai / Pounce | Solar beam · quick narrow beam |
+| Teary | Healer | Bubble / Tide / Veil | Moon rain · heal and shield |
+| Tabby | Mage | Bolt / Comet / Warp | Star crash · meteor and stun |
+
+Beams and meteors lock onto the nearest enemy in reach, or aim along your last movement direction. Step out of the marked area before impact. Charging roots you. A dash cancels your charge and the ultimate stays on cooldown. Tanks block more damage. Healers target the lowest-HP nearby raid member or themselves. In free-for-all PvP, support skills only help the caster. Tuning lives in `backend/app/kits.json` and is shared by both builds.
+
+The server owns HP, cooldowns, targeting and knockout outcomes. Movement uses client-reported positions. After a KO, cats respawn with brief protection. Other locations remain safe.
 
 Combat uses 37 animated effects rendered from [Patch's MIT-licensed PixelFX](https://github.com/patch-gg/pixelfx) at commit `5294518ce7c72e48b6100a744596e0acf57f2826`. The transparent atlas is baked from original effects, with outcome-driven visual variants for claw swipes, impacts, cartoon POW, dust and sparks, meme shockwaves, shields and dodges, stuns, KO fireworks and victory confetti. Effects are visual only; no extra damage or scoring. Reduced-motion users receive static frames and no combat camera shake. License and attribution are included in [public/fx/NOTICE.txt](public/fx/NOTICE.txt).
 
@@ -28,10 +43,11 @@ Deploy the updated frontend and backend together. The backend now only accepts `
 
 Choose **Boss raid** on the Campus Court to join the shared Pop Quiz
 encounter (solo or co-op). Regular Bardagulan PvP runs separately.
-Use **F** (slap), **G** (tsinelas), **Q** (meme), **R** (block), and **Space**
-(dodge), or the matching on-screen buttons. Step out of the warning circle,
+Step out of the warning circle,
 dodge spreading quiz orbs, and attack during the recovery window for bonus
-damage. Prof. El Jay has two phases and clears at zero power. Players can
+damage. After each sweep and orb cycle, El Jay stops for three seconds.
+Watch the countdown and escape the red ring before the knockback blast.
+Blocking reduces both the damage and the push distance. Prof. El Jay has two phases and clears at zero power. Players can
 leave at any time; the raid resets when all participants leave.
 The user-supplied portrait inspired an eight-frame character sheet. Walk frames advance with travel distance, and the swing and warning poses follow the shared server clock.
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
 import type { ArenaEffect } from '../game/arena'
-import { BOSS_ID } from '../game/arena'
+import { Detonation } from './Ultimate'
+import { BOSS_ID, KITS } from '../game/arena'
 import type { Vec } from '../game/types'
 
 // Baked using the original MIT-licensed PixelFX effect modules; see public/fx/NOTICE.txt.
@@ -279,13 +280,41 @@ const face = (v: Vec) => ({ x: v.x, y: v.y - 19 })
 
 /** Cosmetic layers only; attack, damage, stun, and KO come from the existing server event. */
 export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
+  if (e.outcome === 'charge') return null // Fighter.cast owns the interruptible windup.
+  const kit = e.skin == null ? undefined : KITS[e.skin]
+  const release = e.outcome === 'release' || (e.move === 'blast' && !e.target)
   const bursts: Burst[] = []
   const origin = floor(e.origin), target = floor(e.destination), impact = face(e.destination)
   const flip = e.destination.x < e.origin.x
   const add = (name: FxName, at: Vec, size = 112, delay = 0, directional = false, duration?: number) => {
     bursts.push({ name, at, size, delay, flip: directional && flip, duration })
   }
-  if (e.attacker === BOSS_ID && !e.target) {
+  if (e.outcome === 'heal') {
+    add(e.heal ? 'respawn-beam' : 'divine-shield',target,110,0,false,780)
+    add('spark-arc',impact,75,75,false,460)
+  } else if (release) {
+    if (e.move === 'blast') {
+      add('ground-slam',origin,320,0,false,840)
+      add('plasma-explosion',origin,275,40,false,800)
+      add('thunderclap',origin,245,130,false,940)
+    } else if (kit?.ultimate.kind === 'beam') {
+      add('mana-burst',origin,125,0,false,530)
+      add('plasma-explosion',target,148,50,false,720)
+    } else if (kit?.ultimate.kind === 'meteor') {
+      add('dirt-explosion',target,245,0,false,880)
+      add('small-explosion',target,200,10,false,670)
+      add('firework-burst',target,230,110,false,800)
+    } else if (kit?.ultimate.kind === 'bloom') {
+      add('divine-shield',origin,195,0,false,920)
+      add('achievement',impact,130,60,false,820)
+    } else {
+      add(e.skin === 4 ? 'frost-nova' : 'ground-slam',origin,285,0,false,900)
+      add(e.skin === 4 ? 'snowflake-burst' : 'dirt-explosion',origin,235,60,false,850)
+    }
+  } else if (e.move === 'ultimate' || e.move === 'blast') {
+    if (e.damage) add('crit-hit',impact,95,0,true,390)
+    if (e.stun) add('stunned',target,90,70,false,820)
+  } else if (e.attacker === BOSS_ID && !e.target) {
     // One visible cast per attack, independent of the number of players hit.
     add(e.move === 'slap' ? 'spin-slash' : 'charge-up',origin,220,0,false,690)
     add(e.move === 'slap' ? 'ground-slam' : 'thunderclap',origin,245,90,false,900)
@@ -297,6 +326,9 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
   } else if (e.move === 'dodge') {
     add(choose(['poof','smoke-bomb','heavy-landing'],e.id),origin,110,0,false,620)
     add('spark-arc',origin,78,30,false,380)
+  } else if (kit && (kit.role === 'Mage' || kit.role === 'Healer') && e.move === 'slap') {
+    add('spark-arc',origin,72,0,true,300)
+    add(kit.role === 'Mage' ? 'zap-hit' : 'mana-burst',target,92,105,false,390)
   } else if (e.move === 'slap') {
     add(choose(['claw-swipe','double-slash','uppercut','spin-slash'],e.id),origin,115,0,true)
     if (e.outcome === 'hit') {
@@ -304,10 +336,12 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
       if (e.id % 3 === 0) add('cartoon-pow',impact,105,80)
     }
   } else if (e.move === 'slipper') {
-    add('ricochet',origin,95,0,true,450)
+    add(kit?.role === 'Mage' ? 'charge-up' : 'ricochet',origin,95,0,true,450)
     if (e.outcome === 'hit') {
-      add(choose(['small-explosion','dirt-explosion','ground-slam','heavy-landing'],e.id),target,128,260,false,780)
-      add('cartoon-pow',impact,105,260)
+      if (kit) add(kit.role === 'Mage' ? 'plasma-explosion' : kit.role === 'Healer' ? 'mana-burst'
+        : kit.role === 'Tank' ? 'ground-slam' : 'hit-spark',target,114,210,false,610)
+      else add(choose(['small-explosion','dirt-explosion','ground-slam','heavy-landing'],e.id),target,128,260,false,780)
+      if (!kit) add('cartoon-pow',impact,105,260)
     }
   } else if (e.move === 'meme') {
     add(choose(['mana-burst','charge-up','thunderclap','spark-arc'],e.id),origin,118,0,false,720)
@@ -325,7 +359,7 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
     add('respawn-beam',target,90,90,false,720)
   } else if (e.outcome === 'dodged') {
     add('poof',target,95,120,false,600)
-  } else if (e.outcome === 'miss' && e.move !== 'block' && e.move !== 'dodge') {
+  } else if (!release && e.outcome === 'miss' && e.move !== 'block' && e.move !== 'dodge') {
     add('poof',impact,75,160,false,470)
   }
   if (e.ko) {
@@ -342,12 +376,13 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
         <path fill="#fff6ce" d="M-90 -43C-128 34 -23 62 72 29L101 12C7 43 -103 32 -90 -43Z" />
       </g>
     )}
+    {release && <Detonation effect={e} />}
     {bursts.map((b,i) => <PixelBurst key={i} {...b} />)}
-    {e.attacker !== BOSS_ID && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>🩴</text></motion.g>}
-    {e.attacker !== BOSS_ID && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>😹</text></motion.g>}
+    {e.attacker !== BOSS_ID && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>{kit?.slipper.icon ?? '🩴'}</text></motion.g>}
+    {e.attacker !== BOSS_ID && e.outcome !== 'heal' && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>{kit?.meme.icon ?? '😹'}</text></motion.g>}
     {e.target && <motion.g initial={{ x:e.destination.x,y:e.destination.y-52, opacity:1,scale:.8 }} animate={{ y:e.destination.y-88,opacity:[1,1,0],scale:[.8,1.25,1] }} transition={{duration:.95}}>
-      <text textAnchor="middle" fontSize={e.ko?20:15} fontWeight={950} fill={e.ko?'#ffe66d':e.damage?'#ff9ba2':'#a3edff'} stroke="#29354d" strokeWidth={3.2} paintOrder="stroke">
-        {e.ko?(e.target === BOSS_ID ? 'CLEAR!' : 'KO!'):e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
+      <text textAnchor="middle" fontSize={e.ko?20:15} fontWeight={950} fill={e.outcome==='heal'?'#80ffd1':e.ko?'#ffe66d':e.damage?'#ff9ba2':'#a3edff'} stroke="#29354d" strokeWidth={3.2} paintOrder="stroke">
+        {e.outcome==='heal' ? e.heal ? '+' + e.heal : 'WARD' : e.ko?(e.target === BOSS_ID ? 'CLEAR!' : 'KO!'):e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
       </text>
     </motion.g>}
   </g>

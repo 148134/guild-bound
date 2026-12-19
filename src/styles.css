@@ -881,3 +881,25 @@ body {
   .stage .boss-hud-title { font-size:.67rem; }
   .stage .boss-health { height:13px; }
 }
+
+.kit-select {
+  display:grid; grid-template-columns:29px 1fr; align-items:center; column-gap:5px;
+  background:#17122bf5; border:1px solid; border-radius:9px; padding:4px 8px;
+  box-shadow:0 3px 0 #100c20; font-size:.72rem; font-weight:800;
+}
+.kit-select img { grid-row:span 2; height:38px; width:28px; object-fit:contain; }
+.kit-select select { color:#fff2de; background:#201934; border:0; font:inherit; cursor:pointer; }
+.kit-select span { padding-left:3px; }
+.arena-actions .ultimate-key:not(:disabled) {
+  background:linear-gradient(145deg,#403057,#16122b);
+  box-shadow:inset 0 0 9px #d69cff38,0 0 7px #bb86ff55;
+}
+.arena-actions button b { line-height:1.05; }
+@media (max-height:550px), (orientation:portrait) and (max-width:700px) and (pointer:coarse) {
+  .kit-select { font-size:.68rem; padding:3px 5px; }
+  .kit-select img { height:30px; }
+  .arena-actions { width:min(204px,40%); }
+  .stage .arena-entry { max-height:calc(100% - 78px); overflow-y:auto; padding:2px; }
+  .stage .arena-entry > * { flex-shrink:0; }
+  .stage .arena-entry > small { display:none; }
+}

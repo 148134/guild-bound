@@ -124,6 +124,7 @@ class Player:
     last_event_claim: float = -1.0
     fighter: Fighter | None = None
     last_arena_toggle: float = -10.0
+    ultimate_until: float = 0.0
     last_arena_action: float = -10.0
     sig_window: float = 0.0
     sig_count: int = 0
@@ -206,13 +207,13 @@ async def boss_loop():
         players = manager.rooms.get(ARENA_ROOM, {})
         was_active = arena.boss is not None
         arena.sync_boss(players)
-        if arena.boss is None:
-            if was_active:
-                await broadcast_arena()
+        active = arena.boss is not None and arena.boss.stage != "cleared"
+        # PvP windups also advance on an empty raid court.
+        events = arena.tick_casts(players)
+        charging = any(p.fighter and p.fighter.cast for p in players.values())
+        if not (active or events or charging or (was_active and not arena.boss)):
             continue
-        if arena.boss.stage == "cleared":
-            continue
-        events = arena.tick_boss(players)
+        events.extend(arena.tick_boss(players))
         for effect in events:
             if effect["ko"]:
                 target = players.get(effect["target"])
@@ -321,7 +322,11 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                         if mode not in ("pvp", "raid"):
                             continue
                         if join is True and player.fighter is None and (mode != "raid" or arena.boss is None or arena.boss.stage != "cleared") and in_court(player.state) and now - player.last_arena_toggle >= 3:
-                            player.fighter = new_fighter(mode)
+                            skin = packet.get("skin", player.skin)
+                            if type(skin) is not int or not 0 <= skin < SKIN_COUNT:
+                                continue
+                            player.fighter = new_fighter(mode, skin)
+                            player.fighter.cooldowns["ultimate"] = player.ultimate_until
                             player.last_arena_toggle = now
                             arena.changed()
                             await broadcast_arena()
@@ -337,6 +342,8 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                         players = manager.rooms.get(ARENA_ROOM, {})
                         effect = arena.act(players, guest_id, packet.get("move"))
                         if effect is not None:
+                            if effect["move"] == "ultimate":
+                                player.ultimate_until = player.fighter.cooldowns["ultimate"]
                             if effect["ko"]:
                                 target = players.get(effect["target"])
                                 if target is not None and target.fighter is not None:
@@ -401,8 +408,8 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                     break
                 continue
 
-            if player.fighter is not None and (player.fighter.hp <= 0 or player.fighter.stun_until > now):
-                continue  # frozen during knockout or stun
+            if player.fighter is not None and (player.fighter.hp <= 0 or player.fighter.stun_until > now or player.fighter.cast):
+                continue  # locked while down, stunned or charging
             player.last_update = now
             player.state = state
             await manager.broadcast(

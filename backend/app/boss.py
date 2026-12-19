@@ -17,6 +17,7 @@ class Orb:
 
 @dataclass
 class Boss:
+    blast_radius: int = 128
     x: float = 530
     facing: int = -1
     y: float = 310
@@ -38,7 +39,7 @@ class Boss:
             "x": self.x, "y": self.y, "facing": self.facing, "hp": self.hp, "maxHp": MAX_POWER,
             "phase": self.phase, "stage": self.stage, "attack": self.attack,
             "warningMs": max(0, round((self.deadline-now)*1000)),
-            "radius": 88 if self.phase == 1 else 108,
+            "radius": self.blast_radius if self.stage == "exhausted" else 88 if self.phase == 1 else 108,
             "orbs": [{"id": o.id, "x": o.x, "y": o.y} for o in self.orbs],
         }
 
@@ -88,8 +89,20 @@ class Boss:
                     self.orbs.append(Orb(self.x+cx*34,self.y+cy*34,cx*speed,cy*speed,
                                          self.next_orb,now+3.2))
         elif self.stage == "recover" and now >= self.deadline:
+            if self.turn % 2 == 0:
+                self.stage = "exhausted"
+                self.orbs.clear()
+                self.deadline = now + 3.0
+            else:
+                self.stage = "idle"
+                self.deadline = now + (.65 if self.phase == 1 else .38)
+        elif self.stage == "exhausted" and now >= self.deadline:
+            on_cast("blast")
+            for gid, p in alive:
+                if math.hypot(p.state["x"]-self.x, p.state["y"]-self.y) <= self.blast_radius:
+                    on_hit(gid, p, 32 if self.phase == 1 else 38, "blast")
             self.stage = "idle"
-            self.deadline = now + (.65 if self.phase == 1 else .38)
+            self.deadline = now + 1.5
         remaining = []
         for orb in self.orbs:
             orb.x += orb.vx*dt

@@ -5,7 +5,8 @@ import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
 import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
-import { BOSS_ID } from '../game/arena'
+import { AimMark, ChargePose, FallingStar } from './Ultimate'
+import { BOSS_ID, KITS } from '../game/arena'
 import { advanceShake, cameraSize, combatImpulse } from '../game/camera'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
@@ -78,7 +79,7 @@ interface Anim {
   face: number
 }
 
-type CombatPose = { started: number; dir: number; hit: boolean }
+type CombatPose = { push?: Vec; started: number; dir: number; hit: boolean }
 
 interface Node {
   root: SVGGElement
@@ -116,7 +117,10 @@ function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p:
   const sway = a.amp * Math.sin(a.phase) * 3 + pulse * (reaction?.dir ?? 0) * (reaction?.hit ? 13 : 8)
   const offset = pulse * (reaction?.dir ?? 0) * (reaction?.hit ? 7 : 8)
 
-  n.root.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`)
+  const drag = reaction?.push ? Math.max(0, 1-elapsed/220) ** 2 : 0
+  const x = p.x - drag*(reaction?.push?.x ?? 0)
+  const y = p.y - drag*(reaction?.push?.y ?? 0) - (reaction?.push ? pulse*14 : 0)
+  n.root.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`)
   // Pivot at the feet (local y = PLAYER_RADIUS) so squash/sway grow from the ground.
   n.sprite?.setAttribute(
     'transform',
@@ -242,9 +246,12 @@ const Mover = memo(function Mover({ id, skin, name, color, underline, bold, regi
       )}
       <g className="sprite">
         <g transform={fighter?.hp === 0 ? 'rotate(82 0 7)' : undefined} opacity={fighter?.hp === 0 ? 0.65 : 1}>
-          <SkinShape skin={skin} />
+          <g transform={fighter?.cast ? 'translate(0 2) scale(1.06 .88)' : undefined}>
+            <SkinShape skin={fighter?.skin ?? skin} />
+          </g>
         </g>
       </g>
+      {fighter?.cast && <ChargePose cast={fighter.cast} skin={fighter.skin ?? skin} />}
       {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
       {fighter && <g transform="translate(-20 -50)" pointerEvents="none">
         <rect width={40} height={6} rx={3} fill="#521e32" stroke="#29354d" strokeWidth={1} />
@@ -304,8 +311,12 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       if (prefersReducedMotion()) continue
       const direction = Math.sign(event.destination.x - event.origin.x) || 1
       const started = performance.now()
-      if (event.move !== 'block' && event.move !== 'dodge') combatPoses.current.set(event.attacker === myId ? ME : event.attacker, { started, dir: direction, hit: false })
-      if (event.target && event.damage) combatPoses.current.set(event.target === myId ? ME : event.target, { started, dir: direction, hit: true })
+      if (event.outcome !== 'charge' && event.outcome !== 'heal' && event.move !== 'block' && event.move !== 'dodge') combatPoses.current.set(event.attacker === myId ? ME : event.attacker, { started, dir: direction, hit: false })
+      if (event.target && event.damage) combatPoses.current.set(event.target === myId ? ME : event.target, {
+        started, dir: direction, hit: true,
+        push: event.push && event.target === myId
+          ? { x:event.push.x-event.destination.x, y:event.push.y-event.destination.y } : undefined,
+      })
       const distance = Math.hypot(event.origin.x - posRef.current.x, event.origin.y - posRef.current.y)
       const kick = combatImpulse(event, myId, raiding, distance)
       const shake = shakeRef.current
@@ -473,7 +484,8 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   }
 
   // Players sharing a skin get distinct colored, underlined names.
-  const tags = nameTags([{ id: myId ?? '~me', skin }, ...others.map((o) => ({ id: o.id, skin: o.skin }))])
+  const tags = nameTags([{ id: myId ?? '~me', skin: (myId ? arena?.fighters[myId]?.skin : undefined) ?? skin },
+    ...others.map(o => ({ id:o.id, skin:arena?.fighters[o.id]?.skin ?? o.skin }))])
   const byKey = new Map<string, ReactNode>()
   for (const p of room.props) {
     if (p.solid && p.kind !== 'scenery') byKey.set(`p:${p.id}`, <MPropShape key={p.id} prop={p} active={nearby?.kind === 'prop' && nearby.id === p.id} glow={p.kind === 'chest' && chestsReady > 0} />)
@@ -490,6 +502,8 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     byKey.set(o.id, <Mover fighter={fighter} arenaNow={fighter ? arenaNow : undefined} key={o.id} id={o.id} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} emote={activeEmotes[o.id]} />)
   }
 
+  const casts = Object.entries(arena?.fighters ?? {}).flatMap(([key, f]) =>
+    f.cast ? [{key, cast:f.cast, skin:f.skin ?? 0}] : [])
   const boss = arena?.boss
   if (boss) {
     const hit = [...arenaEffects].reverse().find(e => e.target === BOSS_ID && e.damage > 0)
@@ -510,6 +524,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     >
       <image className="campus-map" href={`${import.meta.env.BASE_URL}maps/neighborhood/${room.id}.webp`} width={WORLD_W} height={WORLD_H} preserveAspectRatio="none" />
       <AfterDark room={room.id} />
+      {casts.map(({key,cast,skin}) => <AimMark key={key} cast={cast} skin={skin} />)}
       {boss && <BossWarning boss={boss} />}
 
       {room.doors.filter(d => !selfFighter || (nearby?.kind === 'door' && nearby.id === d.id)).map((d) => (
@@ -527,6 +542,8 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
         </g>
       ))}
       {order.map((k) => byKey.get(k))}
+      {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
+        <FallingStar key={key} cast={cast} skin={skin} />)}
       {arenaEffects.map(e => <FightEffect key={e.id} effect={e} />)}
       {boss && <QuizOrbs boss={boss} />}
       {keeper && (

@@ -78,6 +78,7 @@ export function useMultiplayer(
     let sendTimer = 0
     let pingTimer = 0
     let raf = 0
+    let cleanupFx = 0
     let lastSent = ''
     let structDirty = true // players added/removed/renamed: publish to React right away
     let posDirty = false // only positions moved: publish at a throttled rate
@@ -116,6 +117,12 @@ export function useMultiplayer(
       if (msg === lastSent) return // standing still: send nothing
       lastSent = msg
       ws.send(msg)
+    }
+
+    // Expire a whole burst together, including multi-target ultimates.
+    const expireEffects = () => {
+      window.clearTimeout(cleanupFx)
+      cleanupFx = window.setTimeout(() => setArenaEffects([]), 2100)
     }
 
     const connect = () => {
@@ -167,8 +174,22 @@ export function useMultiplayer(
             if (roomId !== ARENA_ROOM) break
             const effect = decodeArenaEffect(msg.effect)
             if (!effect) break
-            setArenaEffects(old => old.some(e => e.id === effect.id) ? old : [...old, effect].slice(-8))
-            if (effect.target === myId && (effect.ko || (effect.move === 'meme' && effect.outcome === 'hit'))) {
+            setArenaEffects(old => old.some(e => e.id === effect.id) ? old : [...old, effect].slice(-48))
+            expireEffects()
+            if (effect.outcome === 'charge' && effect.attacker === myId) {
+              posRef.current = { ...effect.origin }
+              lastSent = ''
+            }
+            if (effect.push && effect.target) {
+              if (effect.target === myId) {
+                posRef.current = { ...effect.push }
+                lastSent = ''
+              } else {
+                const remote = remotes.get(effect.target)
+                if (remote) { remote.tx = effect.push.x; remote.ty = effect.push.y; posDirty = true }
+              }
+            }
+            if (effect.target === myId && (effect.ko || effect.stun || (effect.move === 'meme' && effect.outcome === 'hit'))) {
               posRef.current = { ...effect.destination }
               lastSent = ''
             }
@@ -263,6 +284,7 @@ export function useMultiplayer(
 
     return () => {
       cancelled = true
+      window.clearTimeout(cleanupFx)
       wsRef.current = null
       window.clearTimeout(connectTimer)
       window.clearInterval(sendTimer)
@@ -297,10 +319,10 @@ export function useMultiplayer(
     return true
   }, [neighborhoodEvent])
 
-  const joinArena = useCallback((join: boolean, mode: ArenaMode = 'pvp') => {
+  const joinArena = useCallback((join: boolean, mode: ArenaMode = 'pvp', avatar?: number) => {
     const w = wsRef.current
     if (roomId !== ARENA_ROOM || scope !== roomId || !arena || !w || w.readyState !== WebSocket.OPEN) return false
-    w.send(JSON.stringify({ type: 'arena_join', join, mode }))
+    w.send(JSON.stringify({ type: 'arena_join', join, mode, skin: avatar }))
     return true
   }, [roomId, scope, arena])
 
@@ -309,7 +331,7 @@ export function useMultiplayer(
     const fighter = myId ? arena?.fighters[myId] : undefined
     if (roomId !== ARENA_ROOM || scope !== roomId || !w || w.readyState !== WebSocket.OPEN || !fighter || fighter.hp <= 0) return false
     const now = performance.now()
-    if (fighter.stunUntil > now || (fighter.cooldowns[move] ?? 0) > now) return false
+    if ((fighter.cast && move !== 'dodge') || fighter.stunUntil > now || (fighter.cooldowns[move] ?? 0) > now) return false
     w.send(JSON.stringify({ type: 'arena_action', move }))
     return true
   }, [roomId, scope, arena, myId])

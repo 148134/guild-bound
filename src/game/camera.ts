@@ -12,7 +12,10 @@ export function cameraSize(width: number, height: number) {
 }
 
 export function combatImpulse(e: ArenaEffect, myId: string | null, raiding: boolean, distance: number) {
-  if (!myId) return null
+  if (!myId || e.outcome === 'charge' || e.outcome === 'heal') return null
+  if (raiding && e.move === 'blast' && !e.target && distance < 205) return { amp: 9, dur: .44 }
+  if (e.move === 'ultimate' && (e.attacker === myId || e.target === myId) &&
+      (e.outcome === 'release' || e.damage > 0)) return { amp: 8, dur: .34 }
   if (raiding && e.attacker === BOSS_ID && !e.target && distance < 205) {
     return { amp: e.move === 'slap' ? 4.4 : 3.2, dur: .23 }
   }
