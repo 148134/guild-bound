@@ -1,157 +1,80 @@
-import { useEffect, useRef, useState } from 'react'
-import { BOARD_LINES, BOARD_LINE_MAX, clearAdminToken } from './config'
-import { ClassroomView } from './ClassroomView'
-import { useClassroom } from './useClassroom'
+/** WebSocket base, same rule as useMultiplayer. The REST API lives on the same host over http(s). */
+export const WS_BASE: string = import.meta.env.VITE_WS_URL ?? (import.meta.env.DEV ? 'ws://localhost:8000' : '')
+export const API_BASE = WS_BASE.replace(/^ws/, 'http')
 
-const MESSAGES = {
-  not_found: 'This classroom does not exist any more.',
-  full: 'This classroom is full.',
-  closed: 'The lecturer closed this classroom.',
-} as const
+/** Must match MAX_STUDENTS in backend/app/classroom.py. */
+export const SEATS = 6
+export const BOARD_LINES = 3
+export const BOARD_LINE_MAX = 30
 
-export function ClassroomPage({
-  code,
-  name,
-  skin,
-  token,
-  onLeave,
-}: {
+export type Visibility = 'public' | 'private'
+
+export interface RoomInfo {
   code: string
   name: string
-  skin: number
-  token: string
-  onLeave: () => void
-}) {
-  const { status, info, board, lecturer, students, setBoardText, closeRoom } = useClassroom(code, name, skin, token)
-  const isAdmin = info?.you.role === 'lecturer'
-  const [draft, setDraft] = useState('')
-  const [copied, setCopied] = useState(false)
-  const draftSynced = useRef(false)
-  const lastSent = useRef('')
+  visibility: Visibility
+  lecturer: string
+  lecturer_online: boolean
+  students: number
+  capacity: number
+}
 
-  // Seed the editor once from the room's current board.
-  useEffect(() => {
-    if (info && !draftSynced.current) {
-      draftSynced.current = true
-      lastSent.current = info.board
-      setDraft(info.board)
-    }
-  }, [info])
+export interface CreatedRoom {
+  code: string
+  name: string
+  visibility: Visibility
+  admin_token: string
+}
 
-  // Push edits to everyone, debounced. Compare with what we last sent (not the server's cleaned echo), or it loops.
-  useEffect(() => {
-    if (!isAdmin || !draftSynced.current || draft === lastSent.current) return
-    const t = window.setTimeout(() => {
-      lastSent.current = draft
-      setBoardText(draft)
-    }, 250)
-    return () => window.clearTimeout(t)
-  }, [draft, isAdmin, setBoardText])
-
-  useEffect(() => {
-    if (status === 'closed' || status === 'not_found') clearAdminToken(code)
-  }, [status, code])
-
-  if (status === 'closed' || status === 'not_found' || status === 'full') {
-    return (
-      <div className="app lobby">
-        <div className="panel center">
-          <h2>{MESSAGES[status]}</h2>
-          <button className="btn" onClick={onLeave}>
-            Back to classrooms
-          </button>
-        </div>
-      </div>
-    )
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  if (!API_BASE) throw new Error('Classrooms need the multiplayer server (VITE_WS_URL is not set).')
+  let res: Response
+  try {
+    res = await fetch(`${API_BASE}${path}`, init)
+  } catch {
+    throw new Error('Cannot reach the server. It may be waking up, try again in a moment.')
   }
-
-  const copy = async () => {
+  if (!res.ok) {
+    let detail = `Request failed (${res.status})`
     try {
-      await navigator.clipboard.writeText(code)
-      setCopied(true)
-      window.setTimeout(() => setCopied(false), 1500)
+      const body = await res.json()
+      if (typeof body.detail === 'string') detail = body.detail
     } catch {
-      /* clipboard blocked: the code is on screen anyway */
+      /* keep default */
     }
+    throw new Error(detail)
   }
+  return res.json()
+}
 
-  const leave = () => {
-    if (isAdmin && !window.confirm('Leave? The classroom stays open for 15 minutes so you can come back.')) return
-    onLeave()
+export const listRooms = () => request<RoomInfo[]>('/api/rooms')
+export const getRoom = (code: string) => request<RoomInfo>(`/api/rooms/${encodeURIComponent(code.trim().toUpperCase())}`)
+export const createRoom = (name: string, adminName: string, visibility: Visibility, skin: number) =>
+  request<CreatedRoom>('/api/rooms', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, admin_name: adminName, visibility, skin }),
+  })
+
+const tokenKey = (code: string) => `guildbound:admin:${code}`
+export const saveAdminToken = (code: string, token: string) => {
+  try {
+    localStorage.setItem(tokenKey(code), token)
+  } catch {
+    /* private mode */
   }
-
-  return (
-    <div className="app classroom-page">
-      <header className="app-header">
-        <h1>{info?.room.name ?? 'Classroom'}</h1>
-        <div className="chips">
-          {info && <span className="chip">{info.room.visibility === 'private' ? 'Private' : 'Public'}</span>}
-          <span className="chip">
-            {students.length}/{info?.room.capacity ?? '…'} students
-          </span>
-          <span className="chip chip-muted">{status === 'online' ? 'Live' : 'Connecting…'}</span>
-        </div>
-      </header>
-
-      <div className="class-layout">
-        <ClassroomView
-          board={board}
-          lecturerName={lecturer.name}
-          lecturerOnline={lecturer.online}
-          lecturerSkin={lecturer.skin}
-          students={students}
-          meSeat={info?.you.seat ?? -1}
-        />
-
-        <aside className="panel side">
-          <div>
-            <span className="field-label">Room code</span>
-            <div className="row">
-              <code className="code">{code}</code>
-              <button className="btn btn-small" onClick={copy}>
-                {copied ? 'Copied' : 'Copy'}
-              </button>
-            </div>
-            {info?.room.visibility === 'private' && isAdmin && (
-              <p className="muted small">Private room: share this code with your students.</p>
-            )}
-          </div>
-
-          {isAdmin ? (
-            <>
-              <div>
-                <label htmlFor="board" className="field-label">
-                  Chalkboard ({BOARD_LINES} lines max)
-                </label>
-                <textarea
-                  id="board"
-                  rows={BOARD_LINES}
-                  value={draft}
-                  onChange={(e) => {
-                    const lines = e.target.value.split('\n').slice(0, BOARD_LINES)
-                    setDraft(lines.map((l) => l.slice(0, BOARD_LINE_MAX)).join('\n'))
-                  }}
-                  placeholder="PEMDAS"
-                />
-              </div>
-              <p className="muted small">You are the admin and the lecturer. Students see the board live.</p>
-              <button
-                className="btn btn-danger"
-                onClick={() => window.confirm('Close this classroom for everyone?') && closeRoom()}
-              >
-                Close classroom
-              </button>
-            </>
-          ) : (
-            <p className="muted small">
-              You are a student{info ? ` in seat ${info.you.seat + 1}` : ''}. Watch the board; only the lecturer can change it.
-            </p>
-          )}
-          <button className="btn btn-ghost" onClick={leave}>
-            Leave
-          </button>
-        </aside>
-      </div>
-    </div>
-  )
+}
+export const loadAdminToken = (code: string): string => {
+  try {
+    return localStorage.getItem(tokenKey(code)) ?? ''
+  } catch {
+    return ''
+  }
+}
+export const clearAdminToken = (code: string) => {
+  try {
+    localStorage.removeItem(tokenKey(code))
+  } catch {
+    /* ignore */
+  }
 }

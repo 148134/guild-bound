@@ -1,80 +1,164 @@
-/** WebSocket base, same rule as useMultiplayer. The REST API lives on the same host over http(s). */
-export const WS_BASE: string = import.meta.env.VITE_WS_URL ?? (import.meta.env.DEV ? 'ws://localhost:8000' : '')
-export const API_BASE = WS_BASE.replace(/^ws/, 'http')
+import { useCallback, useEffect, useState } from 'react'
+import type { FormEvent } from 'react'
+import { API_BASE, createRoom, getRoom, listRooms, loadAdminToken, saveAdminToken } from './config'
+import type { RoomInfo, Visibility } from './config'
 
-/** Must match MAX_STUDENTS in backend/app/classroom.py. */
-export const SEATS = 6
-export const BOARD_LINES = 3
-export const BOARD_LINE_MAX = 30
-
-export type Visibility = 'public' | 'private'
-
-export interface RoomInfo {
+export interface Entry {
   code: string
-  name: string
-  visibility: Visibility
-  lecturer: string
-  lecturer_online: boolean
-  students: number
-  capacity: number
+  token: string // non-empty = you are the admin (lecturer)
 }
 
-export interface CreatedRoom {
-  code: string
-  name: string
-  visibility: Visibility
-  admin_token: string
-}
+export function Lobby({ name, skin, onEnter, onBack }: { name: string; skin: number; onEnter: (e: Entry) => void; onBack: () => void }) {
+  const [rooms, setRooms] = useState<RoomInfo[] | null>(null)
+  const [roomName, setRoomName] = useState(`${name}'s class`)
+  const [visibility, setVisibility] = useState<Visibility>('public')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  if (!API_BASE) throw new Error('Classrooms need the multiplayer server (VITE_WS_URL is not set).')
-  let res: Response
-  try {
-    res = await fetch(`${API_BASE}${path}`, init)
-  } catch {
-    throw new Error('Cannot reach the server. It may be waking up, try again in a moment.')
-  }
-  if (!res.ok) {
-    let detail = `Request failed (${res.status})`
+  const refresh = useCallback(async () => {
     try {
-      const body = await res.json()
-      if (typeof body.detail === 'string') detail = body.detail
-    } catch {
-      /* keep default */
+      setRooms(await listRooms())
+    } catch (e) {
+      setRooms([])
+      setError((e as Error).message)
     }
-    throw new Error(detail)
-  }
-  return res.json()
-}
+  }, [])
 
-export const listRooms = () => request<RoomInfo[]>('/api/rooms')
-export const getRoom = (code: string) => request<RoomInfo>(`/api/rooms/${encodeURIComponent(code.trim().toUpperCase())}`)
-export const createRoom = (name: string, adminName: string, visibility: Visibility, skin: number) =>
-  request<CreatedRoom>('/api/rooms', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, admin_name: adminName, visibility, skin }),
-  })
+  useEffect(() => {
+    if (!API_BASE) {
+      setError('Classrooms need the multiplayer server (VITE_WS_URL is not set).')
+      return
+    }
+    refresh()
+    const t = window.setInterval(refresh, 5000)
+    return () => window.clearInterval(t)
+  }, [refresh])
 
-const tokenKey = (code: string) => `guildbound:admin:${code}`
-export const saveAdminToken = (code: string, token: string) => {
-  try {
-    localStorage.setItem(tokenKey(code), token)
-  } catch {
-    /* private mode */
+  const create = async (e: FormEvent) => {
+    e.preventDefault()
+    if (busy || !roomName.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      const r = await createRoom(roomName.trim(), name, visibility, skin)
+      saveAdminToken(r.code, r.admin_token)
+      onEnter({ code: r.code, token: r.admin_token })
+    } catch (err) {
+      setError((err as Error).message)
+      setBusy(false)
+    }
   }
-}
-export const loadAdminToken = (code: string): string => {
-  try {
-    return localStorage.getItem(tokenKey(code)) ?? ''
-  } catch {
-    return ''
+
+  const join = async (target: string) => {
+    const c = target.trim().toUpperCase()
+    if (busy || !c) return
+    setBusy(true)
+    setError('')
+    try {
+      const info = await getRoom(c)
+      if (!loadAdminToken(info.code) && info.students >= info.capacity) throw new Error('This classroom is full.')
+      onEnter({ code: info.code, token: loadAdminToken(info.code) }) // a saved admin token lets the lecturer back in
+    } catch (err) {
+      setError((err as Error).message)
+      setBusy(false)
+    }
   }
-}
-export const clearAdminToken = (code: string) => {
-  try {
-    localStorage.removeItem(tokenKey(code))
-  } catch {
-    /* ignore */
-  }
+
+  return (
+    <div className="app lobby">
+      <header className="app-header">
+        <h1>Classrooms</h1>
+        <button className="btn btn-ghost" onClick={onBack}>
+          ← Back to the castle
+        </button>
+      </header>
+
+      {error && <div className="notice">{error}</div>}
+
+      <div className="lobby-grid">
+        <form className="panel" onSubmit={create}>
+          <h2>Create a classroom</h2>
+          <p className="muted">You become the admin and the lecturer. Everyone else joins as a student.</p>
+          <label htmlFor="room-name">Room name</label>
+          <input id="room-name" value={roomName} maxLength={40} onChange={(e) => setRoomName(e.target.value)} />
+          <span className="field-label">Who can join?</span>
+          <div className="seg" role="radiogroup" aria-label="Visibility">
+            {(['public', 'private'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={visibility === v}
+                className={visibility === v ? 'is-on' : ''}
+                onClick={() => setVisibility(v)}
+              >
+                {v === 'public' ? 'Public' : 'Private'}
+              </button>
+            ))}
+          </div>
+          <p className="muted small">
+            {visibility === 'public'
+              ? 'Listed in the lobby. Anyone can walk in.'
+              : 'Hidden. Students need the 6-character code you share.'}
+          </p>
+          <button className="btn" type="submit" disabled={busy || !roomName.trim()}>
+            Create and teach
+          </button>
+        </form>
+
+        <div className="panel">
+          <h2>Join with a code</h2>
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault()
+              join(code)
+            }}
+          >
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value.toUpperCase())}
+              maxLength={6}
+              placeholder="ABC123"
+              aria-label="Room code"
+              autoComplete="off"
+              className="code-input"
+            />
+            <button className="btn" type="submit" disabled={busy || code.trim().length < 6}>
+              Join
+            </button>
+          </form>
+
+          <h2 className="spaced">Public classrooms</h2>
+          {rooms === null ? (
+            <p className="muted">Loading…</p>
+          ) : rooms.length === 0 ? (
+            <p className="muted">No public classrooms right now. Create one!</p>
+          ) : (
+            <ul className="room-list">
+              {rooms.map((r) => {
+                const full = r.students >= r.capacity
+                return (
+                  <li key={r.code}>
+                    <div>
+                      <strong>{r.name}</strong>
+                      <span className="muted small">
+                        {' '}
+                        · {r.lecturer}
+                        {!r.lecturer_online && ' (away)'} · {r.students}/{r.capacity} seats
+                      </span>
+                    </div>
+                    <button className="btn btn-small" disabled={busy || full} onClick={() => join(r.code)}>
+                      {full ? 'Full' : 'Join'}
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  )
 }

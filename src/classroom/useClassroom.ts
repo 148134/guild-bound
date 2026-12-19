@@ -1,164 +1,139 @@
-import { useCallback, useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
-import { API_BASE, createRoom, getRoom, listRooms, loadAdminToken, saveAdminToken } from './config'
-import type { RoomInfo, Visibility } from './config'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { WS_BASE } from './config'
+import type { Visibility } from './config'
 
-export interface Entry {
-  code: string
-  token: string // non-empty = you are the admin (lecturer)
+export interface Seated {
+  id: string
+  name: string
+  seat: number
+  skin: number
 }
 
-export function Lobby({ name, skin, onEnter, onBack }: { name: string; skin: number; onEnter: (e: Entry) => void; onBack: () => void }) {
-  const [rooms, setRooms] = useState<RoomInfo[] | null>(null)
-  const [roomName, setRoomName] = useState(`${name}'s class`)
-  const [visibility, setVisibility] = useState<Visibility>('public')
-  const [code, setCode] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+export type ClassStatus = 'connecting' | 'online' | 'closed' | 'not_found' | 'full'
 
-  const refresh = useCallback(async () => {
-    try {
-      setRooms(await listRooms())
-    } catch (e) {
-      setRooms([])
-      setError((e as Error).message)
-    }
-  }, [])
+interface Welcome {
+  you: { id: string; role: 'lecturer' | 'student'; seat: number; name: string }
+  room: { code: string; name: string; visibility: Visibility; capacity: number }
+  board: string
+  lecturer: { name: string; online: boolean; skin: number }
+  students: Seated[]
+}
+
+const PING_MS = 10_000
+const MAX_BACKOFF_MS = 8_000
+
+/** Closing codes from backend/app/classroom.py */
+const FATAL: Record<number, ClassStatus> = { 4001: 'not_found', 4002: 'full', 4003: 'closed', 4004: 'closed' }
+
+export function useClassroom(code: string, name: string, skin: number, token: string) {
+  const wsRef = useRef<WebSocket | null>(null)
+  const [status, setStatus] = useState<ClassStatus>('connecting')
+  const [info, setInfo] = useState<Welcome | null>(null)
+  const [board, setBoard] = useState('')
+  const [lecturer, setLecturer] = useState({ name: '', online: false, skin: 0 })
+  const [students, setStudents] = useState<Seated[]>([])
 
   useEffect(() => {
-    if (!API_BASE) {
-      setError('Classrooms need the multiplayer server (VITE_WS_URL is not set).')
-      return
+    if (!WS_BASE) return
+    let cancelled = false
+    let ws: WebSocket | null = null
+    let retry = 0
+    let connectTimer = 0
+    let pingTimer = 0
+
+    setStatus('connecting')
+
+    const connect = () => {
+      if (cancelled) return
+      const url = `${WS_BASE}/ws/class/${encodeURIComponent(code)}?name=${encodeURIComponent(name)}&token=${encodeURIComponent(token)}&skin=${skin}`
+      const socket = new WebSocket(url)
+      ws = socket
+      wsRef.current = socket
+
+      socket.onopen = () => {
+        retry = 0
+        pingTimer = window.setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN) socket.send('{"type":"ping"}')
+        }, PING_MS)
+      }
+
+      socket.onmessage = (ev) => {
+        let msg: any
+        try {
+          msg = JSON.parse(ev.data)
+        } catch {
+          return
+        }
+        switch (msg.type) {
+          case 'welcome':
+            setInfo(msg)
+            setBoard(msg.board ?? '')
+            setLecturer(msg.lecturer)
+            setStudents(msg.students ?? [])
+            setStatus('online')
+            break
+          case 'board':
+            setBoard(msg.text ?? '')
+            break
+          case 'lecturer_status':
+            setLecturer({ name: msg.name, online: !!msg.online, skin: msg.skin ?? 0 })
+            break
+          case 'student_joined':
+            setStudents((prev) => (prev.some((s) => s.id === msg.student.id) ? prev : [...prev, msg.student]))
+            break
+          case 'student_left':
+            setStudents((prev) => prev.filter((s) => s.id !== msg.id))
+            break
+          case 'room_closed':
+            setStatus('closed')
+            break
+        }
+      }
+
+      socket.onclose = (ev) => {
+        window.clearInterval(pingTimer)
+        if (cancelled) return
+        wsRef.current = null
+        const fatal = FATAL[ev.code]
+        if (fatal) {
+          setStatus((s) => (s === 'closed' ? s : fatal))
+          return
+        }
+        setStatus((s) => (s === 'closed' ? s : 'connecting'))
+        connectTimer = window.setTimeout(connect, Math.min(500 * 2 ** retry++, MAX_BACKOFF_MS))
+      }
+      socket.onerror = () => socket.close()
     }
-    refresh()
-    const t = window.setInterval(refresh, 5000)
-    return () => window.clearInterval(t)
-  }, [refresh])
 
-  const create = async (e: FormEvent) => {
-    e.preventDefault()
-    if (busy || !roomName.trim()) return
-    setBusy(true)
-    setError('')
-    try {
-      const r = await createRoom(roomName.trim(), name, visibility, skin)
-      saveAdminToken(r.code, r.admin_token)
-      onEnter({ code: r.code, token: r.admin_token })
-    } catch (err) {
-      setError((err as Error).message)
-      setBusy(false)
+    connectTimer = window.setTimeout(connect, 0) // deferred for StrictMode
+
+    return () => {
+      cancelled = true
+      wsRef.current = null
+      window.clearTimeout(connectTimer)
+      window.clearInterval(pingTimer)
+      if (ws) {
+        ws.onclose = null
+        ws.onerror = null
+        ws.onmessage = null
+        ws.close()
+      }
     }
-  }
+  }, [code, name, skin, token])
 
-  const join = async (target: string) => {
-    const c = target.trim().toUpperCase()
-    if (busy || !c) return
-    setBusy(true)
-    setError('')
-    try {
-      const info = await getRoom(c)
-      if (!loadAdminToken(info.code) && info.students >= info.capacity) throw new Error('This classroom is full.')
-      onEnter({ code: info.code, token: loadAdminToken(info.code) }) // a saved admin token lets the lecturer back in
-    } catch (err) {
-      setError((err as Error).message)
-      setBusy(false)
-    }
-  }
+  const send = useCallback((msg: object) => {
+    const w = wsRef.current
+    if (w && w.readyState === WebSocket.OPEN) w.send(JSON.stringify(msg))
+  }, [])
 
-  return (
-    <div className="app lobby">
-      <header className="app-header">
-        <h1>Classrooms</h1>
-        <button className="btn btn-ghost" onClick={onBack}>
-          ← Back to the castle
-        </button>
-      </header>
-
-      {error && <div className="notice">{error}</div>}
-
-      <div className="lobby-grid">
-        <form className="panel" onSubmit={create}>
-          <h2>Create a classroom</h2>
-          <p className="muted">You become the admin and the lecturer. Everyone else joins as a student.</p>
-          <label htmlFor="room-name">Room name</label>
-          <input id="room-name" value={roomName} maxLength={40} onChange={(e) => setRoomName(e.target.value)} />
-          <span className="field-label">Who can join?</span>
-          <div className="seg" role="radiogroup" aria-label="Visibility">
-            {(['public', 'private'] as const).map((v) => (
-              <button
-                key={v}
-                type="button"
-                role="radio"
-                aria-checked={visibility === v}
-                className={visibility === v ? 'is-on' : ''}
-                onClick={() => setVisibility(v)}
-              >
-                {v === 'public' ? 'Public' : 'Private'}
-              </button>
-            ))}
-          </div>
-          <p className="muted small">
-            {visibility === 'public'
-              ? 'Listed in the lobby. Anyone can walk in.'
-              : 'Hidden. Students need the 6-character code you share.'}
-          </p>
-          <button className="btn" type="submit" disabled={busy || !roomName.trim()}>
-            Create and teach
-          </button>
-        </form>
-
-        <div className="panel">
-          <h2>Join with a code</h2>
-          <form
-            className="row"
-            onSubmit={(e) => {
-              e.preventDefault()
-              join(code)
-            }}
-          >
-            <input
-              value={code}
-              onChange={(e) => setCode(e.target.value.toUpperCase())}
-              maxLength={6}
-              placeholder="ABC123"
-              aria-label="Room code"
-              autoComplete="off"
-              className="code-input"
-            />
-            <button className="btn" type="submit" disabled={busy || code.trim().length < 6}>
-              Join
-            </button>
-          </form>
-
-          <h2 className="spaced">Public classrooms</h2>
-          {rooms === null ? (
-            <p className="muted">Loading…</p>
-          ) : rooms.length === 0 ? (
-            <p className="muted">No public classrooms right now. Create one!</p>
-          ) : (
-            <ul className="room-list">
-              {rooms.map((r) => {
-                const full = r.students >= r.capacity
-                return (
-                  <li key={r.code}>
-                    <div>
-                      <strong>{r.name}</strong>
-                      <span className="muted small">
-                        {' '}
-                        · {r.lecturer}
-                        {!r.lecturer_online && ' (away)'} · {r.students}/{r.capacity} seats
-                      </span>
-                    </div>
-                    <button className="btn btn-small" disabled={busy || full} onClick={() => join(r.code)}>
-                      {full ? 'Full' : 'Join'}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      </div>
-    </div>
+  const setBoardText = useCallback(
+    (text: string) => {
+      setBoard(text)
+      send({ type: 'board', text })
+    },
+    [send],
   )
+  const closeRoom = useCallback(() => send({ type: 'close' }), [send])
+
+  return { status, info, board, lecturer, students, setBoardText, closeRoom }
 }
