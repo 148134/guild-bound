@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { WS_BASE } from './config'
 import type { Visibility } from './config'
+import type { EmoteId } from '../game/emotes'
+import { useEmotes } from '../game/useEmotes'
 
 export interface Seated {
   id: string
@@ -27,6 +29,8 @@ const FATAL: Record<number, ClassStatus> = { 4001: 'not_found', 4002: 'full', 40
 
 export function useClassroom(code: string, name: string, skin: number, token: string) {
   const wsRef = useRef<WebSocket | null>(null)
+  const emotes = useEmotes(code)
+  const { receive, trigger } = emotes
   const [status, setStatus] = useState<ClassStatus>('connecting')
   const [info, setInfo] = useState<Welcome | null>(null)
   const [board, setBoard] = useState('')
@@ -71,6 +75,9 @@ export function useClassroom(code: string, name: string, skin: number, token: st
             setLecturer(msg.lecturer)
             setStudents(msg.students ?? [])
             setStatus('online')
+            break
+          case 'emote':
+            receive(msg.id, msg.emote)
             break
           case 'board':
             setBoard(msg.text ?? '')
@@ -119,7 +126,7 @@ export function useClassroom(code: string, name: string, skin: number, token: st
         ws.close()
       }
     }
-  }, [code, name, skin, token])
+  }, [code, name, skin, token, receive])
 
   const send = useCallback((msg: object) => {
     const w = wsRef.current
@@ -135,5 +142,10 @@ export function useClassroom(code: string, name: string, skin: number, token: st
   )
   const closeRoom = useCallback(() => send({ type: 'close' }), [send])
 
-  return { status, info, board, lecturer, students, setBoardText, closeRoom }
+  const sendEmote = useCallback((id: EmoteId) => {
+    if (status !== 'online') return
+    trigger(id, key => send({ type: 'emote', emote: key }))
+  }, [status, trigger, send])
+
+  return { status, info, board, lecturer, students, setBoardText, closeRoom, emotes, sendEmote }
 }

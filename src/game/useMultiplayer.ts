@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { Vec } from './types'
+import type { EmoteId } from './emotes'
+import { useEmotes } from './useEmotes'
 
 export interface RemotePlayer {
   id: string
@@ -47,6 +49,8 @@ export function useMultiplayer(
   dirRef: MutableRefObject<Vec>,
 ) {
   const wsRef = useRef<WebSocket | null>(null)
+  const emotes = useEmotes(roomId)
+  const { receive, trigger } = emotes
   /** Set by the voice hook to receive WebRTC signaling relayed by the server. */
   const signalRef = useRef<((from: string, data: any) => void) | null>(null)
   const remotesRef = useRef<Map<string, RemotePlayer>>(new Map())
@@ -139,6 +143,9 @@ export function useMultiplayer(
             if (typeof msg.online_count === 'number') setOnline(msg.online_count)
             if (msg.type === 'player_left' && remotes.delete(msg.guest_id)) structDirty = true
             break
+          case 'emote':
+            if (msg.guest_id !== myId) receive(msg.guest_id, msg.emote)
+            break
           case 'signal':
             if (typeof msg.from === 'string' && msg.data) signalRef.current?.(msg.from, msg.data)
             break
@@ -216,12 +223,19 @@ export function useMultiplayer(
         ws.close()
       }
     }
-  }, [roomId, name, skin, posRef, dirRef])
+  }, [roomId, name, skin, posRef, dirRef, receive])
 
   const sendSignal = useCallback((to: string, data: unknown) => {
     const w = wsRef.current
     if (w && w.readyState === WebSocket.OPEN) w.send(JSON.stringify({ type: 'signal', to, data }))
   }, [])
 
-  return { others, online, status, myId, sendSignal, signalRef, remotesRef }
+  const sendEmote = useCallback((id: EmoteId) => {
+    trigger(id, key => {
+      const w = wsRef.current
+      if (w && w.readyState === WebSocket.OPEN) w.send(JSON.stringify({ type: 'emote', emote: key }))
+    })
+  }, [trigger])
+
+  return { others, online, status, myId, sendSignal, signalRef, remotesRef, emotes, sendEmote }
 }

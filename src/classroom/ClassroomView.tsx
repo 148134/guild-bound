@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import { SKINS } from '../game/skins'
 import type { Seated } from './useClassroom'
+import { EmoteBubble } from '../components/EmoteMenu'
+import { SELF_EMOTE } from '../game/emotes'
+import type { EmoteMap } from '../game/emotes'
 
 // Chair centres and board bounds in the source artwork, in pixels.
 const layouts = {
@@ -40,6 +43,8 @@ export function ClassroomView({
   lecturerSkin,
   students,
   meSeat,
+  myId,
+  activeEmotes,
 }: {
   initialRoom: keyof typeof layouts
   board: string
@@ -48,10 +53,13 @@ export function ClassroomView({
   lecturerSkin: number
   students: Seated[]
   meSeat: number
+  myId?: string
+  activeEmotes: EmoteMap
 }) {
   const [room, setRoom] = useState(initialRoom)
   const [expanded, setExpanded] = useState(false)
   const layout = layouts[room]
+  const reaction = (id: string) => activeEmotes[id === myId ? SELF_EMOTE : id]
   const [x, y, w, h] = layout.board
   const [lx, ly] = layout.lecturer
   const longest = Math.max(6, ...board.split('\n').map(line => line.length))
@@ -77,6 +85,11 @@ export function ClassroomView({
           {students.map(student => {
             const seat = layout.seats[student.seat]
             return seat && <Cat key={student.id} skin={student.skin} cx={seat[0]} bottom={seat[1]} h={137} back />
+          })}
+          {lecturerOnline && <EmoteBubble emote={reaction('lecturer')} x={lx} y={ly - 151} scale={2.1} />}
+          {students.map(student => {
+            const seat = layout.seats[student.seat]
+            return seat && <EmoteBubble key={student.id} emote={reaction(student.id)} x={seat[0] + 50} y={seat[1] - 118} scale={2} />
           })}
         </svg>
         <button className="class-board-text" type="button" onClick={() => setExpanded(!expanded)}

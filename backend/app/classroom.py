@@ -17,6 +17,8 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 
+from .emotes import EMOTE_INTERVAL, valid_emote
+
 # --- Config -----------------------------------------------------------------
 
 MAX_STUDENTS = 6  # must match SEATS in src/classroom/ClassroomView.tsx
@@ -293,10 +295,11 @@ async def classroom_ws(
                 exclude=websocket,
             )
 
+        last_emote = -EMOTE_INTERVAL
         while True:
             raw = await websocket.receive_text()
-            if len(raw) > MAX_MESSAGE_CHARS or role != "lecturer":
-                continue  # students are read-only
+            if len(raw) > MAX_MESSAGE_CHARS:
+                continue
             try:
                 msg = json.loads(raw)
             except ValueError:
@@ -305,6 +308,17 @@ async def classroom_ws(
                 continue
 
             kind = msg.get("type")
+            if kind == "emote":
+                key = valid_emote(msg)
+                now = time.monotonic()
+                if key is not None and now - last_emote >= EMOTE_INTERVAL:
+                    last_emote = now
+                    _touch(room)
+                    await _broadcast(room, {"type": "emote", "id": me_id, "emote": key}, exclude=websocket)
+                continue
+            # Students may react, but only the lecturer can edit or close the room.
+            if role != "lecturer":
+                continue
             if kind == "board" and isinstance(msg.get("text"), str):
                 room.board = _clean_board(msg["text"])
                 _touch(room)

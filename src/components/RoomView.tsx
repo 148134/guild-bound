@@ -4,12 +4,15 @@ import { motion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
+import { EmoteBubble } from './EmoteMenu'
+import type { ActiveEmote, EmoteMap } from '../game/emotes'
 import { ACTIVITY_SCORE } from '../game/state'
 import type { GameState } from '../game/state'
 import { DEFAULT_TAG, nameTags } from '../game/skins'
 import type { DoorDef, Nearby, NpcDef, PropDef, RoomDef, Vec } from '../game/types'
 
 interface Props {
+  activeEmotes: EmoteMap
   keeper?: MutableRefObject<SVGGElement | null>
   room: RoomDef
   /** Live player position/direction. Read every frame; changing them does NOT re-render this component. */
@@ -195,6 +198,7 @@ const MDoor = memo(Door)
 const MNpc = memo(Npc)
 
 interface MoverProps {
+  emote?: ActiveEmote
   id: string
   skin: number
   name?: string
@@ -211,7 +215,7 @@ interface MoverProps {
  * A walking character (you or another player). Its position, flip and walk cycle are applied to the
  * DOM by RoomView's frame loop, so this only re-renders when skin / name / name colour change.
  */
-const Mover = memo(function Mover({ id, skin, name, color, underline, bold, register, popups, onPopupDone }: MoverProps) {
+const Mover = memo(function Mover({ id, skin, name, color, underline, bold, register, popups, onPopupDone, emote }: MoverProps) {
   // Stable ref callback: re-rendering (e.g. a new popup) must not detach/re-attach the node and reset its walk cycle.
   const setRef = useCallback((el: SVGGElement | null) => register(id, el), [register, id])
   return (
@@ -221,6 +225,7 @@ const Mover = memo(function Mover({ id, skin, name, color, underline, bold, regi
         <SkinShape skin={skin} />
       </g>
       {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
+      <EmoteBubble emote={emote} y={PLAYER_RADIUS - SPRITE_H - 23} />
       {popups?.map((p) => (
         <motion.g
           key={p.id}
@@ -249,7 +254,7 @@ const Mover = memo(function Mover({ id, skin, name, color, underline, bold, regi
   )
 })
 
-export function RoomView({ keeper, room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
+export function RoomView({ activeEmotes, keeper, room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [, rerender] = useReducer((n: number) => n + 1, 0)
   const [popups, setPopups] = useState<Popup[]>([])
@@ -402,10 +407,10 @@ export function RoomView({ keeper, room, posRef, dirRef, remotesRef, name, skin 
     byKey.set(`n:${n.id}`, <MNpc key={n.id} npc={n} active={nearby?.kind === 'npc' && nearby.id === n.id} />)
   }
   const myTag = tags.get(myId ?? '~me') ?? DEFAULT_TAG
-  byKey.set(ME, <Mover key={ME} id={ME} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} />)
+  byKey.set(ME, <Mover key={ME} id={ME} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
   for (const o of others) {
     const t = tags.get(o.id) ?? DEFAULT_TAG
-    byKey.set(o.id, <Mover key={o.id} id={o.id} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} />)
+    byKey.set(o.id, <Mover key={o.id} id={o.id} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} emote={activeEmotes[o.id]} />)
   }
 
   const order = computeOrder()

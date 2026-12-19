@@ -12,6 +12,7 @@ import { useMultiplayer } from './game/useMultiplayer'
 import { DialogBox } from './components/DialogBox'
 import { Hud, InteractPrompt } from './components/Hud'
 import { RoomView } from './components/RoomView'
+import { EmoteMenu } from './components/EmoteMenu'
 import { GameStats } from './components/GameStats'
 import { Joystick } from './components/Joystick'
 import { useVoice } from './game/useVoice'
@@ -64,7 +65,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   const transitionRef = useRef(false)
   const timersRef = useRef<number[]>([])
 
-  const { others, online, status, myId, sendSignal, signalRef, remotesRef } = useMultiplayer(roomId, name, skin, posRef, dirRef)
+  const { others, online, status, myId, sendSignal, signalRef, remotesRef, emotes, sendEmote } = useMultiplayer(roomId, name, skin, posRef, dirRef)
   const voice = useVoice({ myId, others, posRef, sendSignal, signalRef })
 
   const room = rooms[roomId]
@@ -363,6 +364,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
           key={phase === 'running' ? 'hunt' : 'explore'}
           keeper={phase === 'running' ? keeper : undefined}
           room={room}
+          activeEmotes={emotes.active}
           posRef={posRef}
           dirRef={dirRef}
           remotesRef={remotesRef}
@@ -376,6 +378,9 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
           chestsReady={game.chestsReady}
         />
         <Hud roomName={room.name} online={online} status={status} />
+        {!modal && !dialogue && !transitioning && (
+          <EmoteMenu onEmote={sendEmote} cooling={emotes.cooling} sound={emotes.sound} toggleSound={emotes.toggleSound} />
+        )}
         {!modal && !dialogue && <Joystick joyRef={joyRef} />}
         {!modal && !dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
 

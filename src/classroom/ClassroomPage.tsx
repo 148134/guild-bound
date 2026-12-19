@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { BOARD_LINES, BOARD_LINE_MAX, clearAdminToken } from './config'
 import { ClassroomView } from './ClassroomView'
 import { useClassroom } from './useClassroom'
+import { EmoteMenu } from '../components/EmoteMenu'
 
 const MESSAGES = {
   not_found: 'This classroom does not exist any more.',
@@ -24,7 +25,7 @@ export function ClassroomPage({
   token: string
   onLeave: () => void
 }) {
-  const { status, info, board, lecturer, students, setBoardText, closeRoom } = useClassroom(code, name, skin, token)
+  const { status, info, board, lecturer, students, setBoardText, closeRoom, emotes, sendEmote } = useClassroom(code, name, skin, token)
   const isAdmin = info?.you.role === 'lecturer'
   const [draft, setDraft] = useState('')
   const [copied, setCopied] = useState(false)
@@ -95,6 +96,7 @@ export function ClassroomPage({
         </div>
       </header>
 
+      {status === 'online' && <EmoteMenu onEmote={sendEmote} cooling={emotes.cooling} sound={emotes.sound} toggleSound={emotes.toggleSound} />}
       <div className="class-layout">
         <ClassroomView
           initialRoom={initialRoom}
@@ -104,6 +106,8 @@ export function ClassroomPage({
           lecturerSkin={lecturer.skin}
           students={students}
           meSeat={info?.you.seat ?? -1}
+          myId={info?.you.id}
+          activeEmotes={emotes.active}
         />
 
         <aside className="panel side">

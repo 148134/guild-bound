@@ -493,3 +493,39 @@ kbd { background: #29354d; color: white; }
 .hunt-card h2 { color: #ffd758; font-weight: 1000; letter-spacing: -.04em; }
 .hunt-card .btn-ghost { color: #29354d; }
 @media (max-width: 600px) { .app { padding: 8px; } }
+
+/* Meme reactions */
+.emote-menu { position: relative; align-self: flex-end; width: max-content; z-index: 5; color: #29354d; }
+.stage .emote-menu { position: absolute; top: 52px; right: 12px; }
+.emote-toggle { padding: 7px 12px; background: #ffe66d; font-size: .84rem; }
+.emote-panel {
+  position: absolute; top: calc(100% + 9px); right: 0;
+  width: min(290px, 65vw); padding: 10px; background: #fffdf3;
+  border: 2px solid #29354d; border-radius: 12px; box-shadow: 0 4px 0 #29354d, 0 8px 20px #23344c30;
+}
+.emote-panel-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.emote-sound {
+  font-size: .74rem; background: #d6f2ff; color: #29354d;
+  border: 1px solid #29354d; border-radius: 6px; padding: 5px 7px; cursor: pointer;
+}
+.emote-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; }
+.emote-grid button {
+  min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: 2px solid #29354d; border-radius: 8px; background: #e8f7ff; color: #29354d;
+  padding: 4px; cursor: pointer; font-size: .68rem; font-weight: 850;
+}
+.emote-grid button:hover:not(:disabled), .emote-grid button:focus-visible { background: #ffe66d; }
+.emote-grid button:disabled { opacity: .5; cursor: wait; }
+.emote-grid img { width: 100%; max-width: 66px; aspect-ratio: 1; object-fit: contain; }
+.emote-panel small { display: block; text-align: center; padding-top: 7px; font-size: .72rem; color: #56647b; }
+.emote-pop { transform-box: fill-box; transform-origin: 50% 100%; animation: emote-in .23s cubic-bezier(.2,.8,.3,1.4), emote-out .2s ease-in 2.8s both; }
+@keyframes emote-in { from { transform: scale(.35); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes emote-out { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .emote-pop { animation: none; } }
+@media (max-width: 700px), (max-height: 500px) {
+  .stage .emote-menu { top: 34px; right: 6px; }
+  .stage .emote-panel { width: min(245px, 60vw); padding: 5px; max-height: min(210px, 55vh); overflow: auto; }
+  .stage .emote-grid img { max-width: 44px; }
+  .stage .emote-grid button { padding: 2px; font-size: .6rem; }
+  .stage .emote-toggle { font-size: .7rem; padding: 3px 8px; }
+}

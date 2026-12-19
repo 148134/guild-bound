@@ -10,6 +10,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from .classroom import router as classroom_router
+from .emotes import EMOTE_INTERVAL, valid_emote
 
 # --- Config -----------------------------------------------------------------
 
@@ -108,6 +109,7 @@ class Player:
     skin: int = 0
     state: dict | None = None  # last valid {x, y, dir}; None until first move
     last_update: float = 0.0
+    last_emote: float = -EMOTE_INTERVAL
     sig_window: float = 0.0
     sig_count: int = 0
 
@@ -232,6 +234,24 @@ async def multiplayer(websocket: WebSocket, room_id: str):
 
             if raw == PING:
                 continue  # heartbeat only
+
+            # Reactions are ephemeral and never alter movement state.
+            if len(raw) <= MAX_MESSAGE_CHARS:
+                try:
+                    packet = json.loads(raw)
+                except ValueError:
+                    packet = None
+                if isinstance(packet, dict) and packet.get("type") == "emote":
+                    key = valid_emote(packet)
+                    now = time.monotonic()
+                    if key is not None and now - player.last_emote >= EMOTE_INTERVAL:
+                        player.last_emote = now
+                        await manager.broadcast(
+                            room_id,
+                            {"type": "emote", "guest_id": guest_id, "emote": key},
+                            exclude=guest_id,
+                        )
+                    continue
 
             # Voice chat signaling: relay a WebRTC message to one player in the same room.
             if raw.startswith('{"type":"signal"'):
