@@ -3,6 +3,7 @@ import type { DoorDef, PropDef, RoomDef } from './types'
 // Retain the existing server room IDs so multiplayer and saved clients stay compatible.
 export const START_ROOM_ID = 'great-hall'
 export const UMTC_ROOM_ID = 'umtc-campus'
+export const UMTC_LANDMARK_ROOM_ID = 'umtc-landmark'
 
 function obstacle(id: string, x: number, y: number, w: number, h: number): PropDef {
   return { id, kind: 'scenery', rect: { x, y, w, h }, solid: true }
@@ -81,13 +82,34 @@ export const rooms: Record<string, RoomDef> = {
       obstacle('campus-edge-right-tree', 777, 169, 23, 82),
     ],
     doors: [
-      { id: 'umtc-classrooms', label: 'Classrooms', rect: { x: 354, y: 127, w: 92, h: 48 }, kind: 'classrooms' },
+      exit('umtc-to-landmark', 'UMTC Landmark', 354, 127, 92, 48, UMTC_LANDMARK_ROOM_ID, 650, 362),
       exit('umtc-to-kanto', 'The Kanto', 343, 424, 114, 26, 'great-hall', 650, 334),
     ],
     npcs: [
       { id: 'umtc-guide', name: 'Campus Guide', pos: { x: 285, y: 245 }, radius: 16, dialogueId: 'umtc-guide', color: '#9b3349', skin: 2 },
       { id: 'umtc-rep', name: 'Class Rep', pos: { x: 555, y: 318 }, radius: 16, dialogueId: 'umtc-rep', color: '#e1b74d', skin: 6 },
     ],
+  },
+  [UMTC_LANDMARK_ROOM_ID]: {
+    id: UMTC_LANDMARK_ROOM_ID,
+    name: 'UMTC · Landmark Plaza',
+    // The supplied 2048×1356 photo is letterboxed in the 800×450 world.
+    // Keep the camera inside the actual photo so the scene fills the viewport without stretching.
+    cameraZoom: 1.2,
+    cameraLift: 52,
+    cameraBounds: { x: 61, y: 0, w: 678, h: 450 },
+    bounds: { x: 72, y: 253, w: 656, h: 196 },
+    spawn: { x: 650, y: 362 },
+    props: [
+      obstacle('landmark-sign-and-planter', 228, 250, 353, 134),
+      obstacle('landmark-rounded-front', 254, 384, 305, 24),
+      obstacle('landmark-left-group', 72, 248, 130, 23),
+    ],
+    doors: [
+      { id: 'landmark-classrooms', label: 'Classrooms', rect: { x: 623, y: 237, w: 91, h: 41 }, kind: 'classrooms' },
+      exit('landmark-to-campus', 'UMTC Campus', 622, 414, 95, 28, UMTC_ROOM_ID, 400, 220),
+    ],
+    npcs: [],
   },
   'castle-courtyard': {
     id: 'castle-courtyard',

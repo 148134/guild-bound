@@ -17,7 +17,7 @@ from .arena import ARENA_ROOM, RESPAWN_SECONDS, Arena, Fighter, in_court, new_fi
 # --- Config -----------------------------------------------------------------
 
 WORLD_W, WORLD_H = 800, 500
-ROOM_IDS = {"great-hall", "west-chamber", "east-chamber", "castle-courtyard", "umtc-campus"}
+ROOM_IDS = {"great-hall", "west-chamber", "east-chamber", "castle-courtyard", "umtc-campus", "umtc-landmark"}
 MAX_PLAYERS_PER_ROOM = 30
 MAX_MESSAGE_CHARS = 256
 MIN_UPDATE_INTERVAL = 1 / 30  # updates faster than ~30 Hz are dropped

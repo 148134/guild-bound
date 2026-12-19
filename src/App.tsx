@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { PLAYER_SPEED } from './game/constants'
 import { dialogues } from './game/dialogues'
 import { clampToBounds, findInteractable, stepMove } from './game/physics'
-import { rooms, START_ROOM_ID } from './game/rooms'
+import { rooms, START_ROOM_ID, UMTC_ROOM_ID, UMTC_LANDMARK_ROOM_ID } from './game/rooms'
 import type { ActiveDialogue, DoorDef, Nearby, Vec } from './game/types'
 import { useGameLoop } from './game/useGameLoop'
 import { useMultiplayer } from './game/useMultiplayer'
@@ -29,7 +29,6 @@ import type { Profile } from './components/NameGate'
 import { Lobby } from './classroom/Lobby'
 import type { Entry } from './classroom/Lobby'
 import { ClassroomPage } from './classroom/ClassroomPage'
-import { ClassroomEntrance } from './classroom/ClassroomEntrance'
 
 const FADE_MS = 140
 const mapCache = new Map<string, Promise<void>>()
@@ -55,19 +54,18 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
 
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
-  const [mode, setMode] = useState<'game' | 'entrance' | 'lobby'>('game')
+  const [mode, setMode] = useState<'game' | 'lobby'>('game')
   const [worldRoom, setWorldRoom] = useState(START_ROOM_ID)
   const [scenery, setScenery] = useState<'west' | 'east'>('west')
   const [entry, setEntry] = useState<Entry | null>(null)
 
   if (!profile) return <NameGate onSubmit={setProfile} />
   if (entry) return <ClassroomPage initialRoom={scenery} code={entry.code} name={profile.name} skin={profile.skin} token={entry.token} onLeave={() => setEntry(null)} />
-  if (mode === 'entrance') return <ClassroomEntrance onContinue={() => setMode('lobby')} onBack={() => setMode('game')} />
   if (mode === 'lobby') return <Lobby name={profile.name} skin={profile.skin} onEnter={setEntry} onBack={() => setMode('game')} />
   return <Game initialRoom={worldRoom} name={profile.name} skin={profile.skin} onClassrooms={(roomId) => {
     setWorldRoom(roomId)
     setScenery(roomId === 'east-chamber' ? 'east' : 'west')
-    setMode('entrance')
+    setMode('lobby')
   }} />
 }
 
@@ -288,6 +286,19 @@ function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: n
     )
   }
 
+  // The toolbar is a shortcut to the real outdoor landmark, not an image-only menu.
+  // Once there, it retains its classroom-lobby action.
+  const openClassrooms = () => {
+    if (phase !== 'free' || fighter || dialogueRef.current || transitionRef.current) return
+    if (roomIdRef.current === UMTC_LANDMARK_ROOM_ID) {
+      clearInput()
+      onClassrooms(roomIdRef.current)
+      return
+    }
+    const landmarkDoor = rooms[UMTC_ROOM_ID].doors.find(d => d.id === 'umtc-to-landmark')
+    if (landmarkDoor) enterDoor(landmarkDoor)
+  }
+
   const interact = () => {
     if (modal || dialogueRef.current || transitionRef.current || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) return
     if (phase === 'free' && !fighter) {
@@ -470,7 +481,7 @@ function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: n
       <header className="app-header game-header">
         <h1>Barangay Bizarre</h1>
         <GameStats state={game} />
-        <button className="btn btn-small game-classrooms" disabled={phase !== 'free' || transitioning || !!fighter} onClick={() => onClassrooms(roomId)}>
+        <button className="btn btn-small game-classrooms" disabled={phase !== 'free' || transitioning || !!fighter || !!dialogue} onClick={openClassrooms}>
           Classrooms
         </button>
       </header>

@@ -12,7 +12,7 @@ const spot = (id: string, room: string, x: number, y: number, emoji: string, lab
   ({ id, room, x, y, emoji, label, action })
 
 const K = 'great-hall', S = 'west-chamber', H = 'east-chamber', C = 'castle-courtyard', U = 'umtc-campus'
-export const ROOM_LABELS: Record<string, string> = { [K]: 'The Kanto', [S]: 'School', [H]: 'Barangay Hall', [C]: 'Basketball Court', [U]: 'UMTC Visayan Campus' }
+export const ROOM_LABELS: Record<string, string> = { [K]: 'The Kanto', [S]: 'School', [H]: 'Barangay Hall', [C]: 'Basketball Court', [U]: 'UMTC Visayan Campus', 'umtc-landmark': 'UMTC Landmark Plaza' }
 export const GRAB_RANGE = 33
 export const EVENT_MS = 600_000
 // A reproducible pseudo-random pick, mirrored by the server, changes every ten minutes.

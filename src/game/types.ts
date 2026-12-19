@@ -42,6 +42,8 @@ export interface RoomDef {
   name: string
   cameraZoom?: number
   cameraLift?: number
+  /** Optional camera limits for a photo that does not span the entire world. */
+  cameraBounds?: Rect
   bounds: Rect
   spawn: Vec
   props: PropDef[]

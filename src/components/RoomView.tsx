@@ -382,8 +382,9 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     const apply = () => {
       const c = camRef.current
       const s = shakeRef.current
-      const x = Math.min(Math.max(c.x - viewW / 2, 0), WORLD_W - viewW) + s.ox
-      const y = Math.min(Math.max(c.y - viewH / 2, 0), WORLD_H - viewH) + s.oy
+      const limits = room.cameraBounds ?? { x: 0, y: 0, w: WORLD_W, h: WORLD_H }
+      const x = Math.min(Math.max(c.x - viewW / 2, limits.x), Math.max(limits.x, limits.x + limits.w - viewW)) + s.ox
+      const y = Math.min(Math.max(c.y - viewH / 2, limits.y), Math.max(limits.y, limits.y + limits.h - viewH)) + s.oy
       svgRef.current?.setAttribute('viewBox', `${x} ${y} ${viewW} ${viewH}`)
     }
     if (camRef.current.roomId !== room.id) {
@@ -426,7 +427,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [room.id, viewW, viewH, cameraLift, posRef, lookup])
+  }, [room.id, room.cameraBounds, viewW, viewH, cameraLift, posRef, lookup])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current
