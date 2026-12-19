@@ -6,7 +6,7 @@ import type { Vec } from './types'
 
 export type Shot = { id: string; start: number }
 export type Marker = Spot & { shared: boolean }
-type Counter = 'huntWins' | 'caught' | 'emotes' | 'idle' | 'contributions'
+type Counter = 'huntWins' | 'caught' | 'emotes' | 'idle' | 'contributions' | 'brawlWins' | 'brawlLosses'
 
 export function useNeighborhood(
   profileKey: string, room: string, posRef: MutableRefObject<Vec>,

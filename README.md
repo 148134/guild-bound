@@ -12,3 +12,7 @@ Skin order = id sent to the backend (0-7), so SKIN_COUNT = 8 stays correct.
 Open the Objectives panel inside the neighborhood. Select a mission and walk to its gold marker; press E (or the interaction button). Basketball shots use a timing meter, and the distraction mission uses the emote menu. Curfew Chase remains the solo survival mode.
 
 A neighborhood-wide event changes every 10 minutes (brownout, chicken uprising, or sardinas emergency). Purple markers are shared across world rooms when connected to the updated WebSocket backend; offline players can collect their own copies. Fun points and achievements are stored per local cat profile and are separate from external business activity XP. The shared event is in memory on one backend instance and resets if that server restarts.
+
+## Bardagulan Arena
+
+The basketball court is an opt-in cartoon PvP arena. Join Bardagulan to fight other opted-in players. Use F (slap), G (tsinelas), Q (meme stun), R (block), and Space (dodge), or tap the five combat buttons. Attacks automatically target the nearest eligible player in range. The server owns HP, cooldowns, damage and knockout outcomes; positioning still uses the game's existing client-reported movement. After a knockout, cats respawn at full health with brief protection. Leave Bardagulan to return to missions; classrooms and all other areas are safe. Knockouts award local fun points and achievements. Combat requires the updated multiplayer backend.

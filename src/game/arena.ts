@@ -1,0 +1,53 @@
+import type { Vec } from './types'
+
+export const ARENA_ROOM = 'castle-courtyard'
+export const ARENA_MOVES = [
+  { id: 'slap', title: 'Slap', icon: '🐾', key: 'F', description: '18 damage · close range' },
+  { id: 'slipper', title: 'Tsinelas', icon: '🩴', key: 'G', description: '14 damage · ranged' },
+  { id: 'meme', title: 'Meme', icon: '😹', key: 'Q', description: '8 damage + stun' },
+  { id: 'block', title: 'Block', icon: '🛡️', key: 'R', description: 'Reduce damage for 1 second' },
+  { id: 'dodge', title: 'Dodge', icon: '💨', key: 'Space', description: 'Quick escape + temporary immunity' },
+] as const
+export type ArenaMove = typeof ARENA_MOVES[number]['id']
+export const ARENA_KEYS: Record<string, ArenaMove | undefined> = { f: 'slap', g: 'slipper', q: 'meme', r: 'block', ' ': 'dodge' }
+export type Fighter = {
+  hp: number; wins: number; losses: number
+  blockUntil: number; dodgeUntil: number; stunUntil: number; downUntil: number; shieldUntil: number
+  cooldowns: Partial<Record<ArenaMove, number>>
+}
+export type ArenaState = { revision: number; fighters: Record<string, Fighter> }
+export type ArenaEffect = {
+  id: number; attacker: string; target: string | null; move: ArenaMove; damage: number
+  origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash'; ko: boolean
+}
+const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
+const vec = (v: unknown): v is Vec => !!v && typeof v === 'object' && Number.isFinite((v as Vec).x) && Number.isFinite((v as Vec).y)
+export function decodeArena(value: unknown): ArenaState | null {
+  if (!value || typeof value !== 'object') return null
+  const state = value as { revision?: unknown; fighters?: unknown }
+  if (typeof state.revision !== 'number' || !Number.isSafeInteger(state.revision) || !state.fighters || typeof state.fighters !== 'object') return null
+  const fighters: Record<string, Fighter> = Object.create(null)
+  const now = performance.now()
+  for (const [id, raw] of Object.entries(state.fighters)) {
+    if (!raw || typeof raw !== 'object') continue
+    const f = raw as Record<string, unknown>
+    const deadlines = f.cooldowns && typeof f.cooldowns === 'object' ? f.cooldowns as Record<string, unknown> : {}
+    const cooldowns: Fighter['cooldowns'] = {}
+    for (const m of ARENA_MOVES) cooldowns[m.id] = now + count(deadlines[m.id])
+    fighters[id] = {
+      hp: Math.min(100, count(f.hp)), wins: count(f.wins), losses: count(f.losses),
+      blockUntil: now + count(f.blockMs), dodgeUntil: now + count(f.dodgeMs),
+      stunUntil: now + count(f.stunMs), downUntil: now + count(f.downMs),
+      shieldUntil: now + count(f.shieldMs), cooldowns,
+    }
+  }
+  return { revision: state.revision, fighters }
+}
+export function decodeArenaEffect(value: unknown): ArenaEffect | null {
+  if (!value || typeof value !== 'object') return null
+  const e = value as ArenaEffect
+  if (!Number.isSafeInteger(e.id) || typeof e.attacker !== 'string' || (e.target !== null && typeof e.target !== 'string') ||
+    !ARENA_MOVES.some(m => m.id === e.move) || !vec(e.origin) || !vec(e.destination) ||
+    !['miss', 'hit', 'blocked', 'dodged', 'shield', 'guard', 'dash'].includes(e.outcome)) return null
+  return { ...e, damage: count(e.damage), ko: e.ko === true }
+}

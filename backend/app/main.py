@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .classroom import router as classroom_router
 from .emotes import EMOTE_INTERVAL, valid_emote
 from .neighborhood import NeighborhoodEvent
+from .arena import ARENA_ROOM, RESPAWN_SECONDS, Arena, Fighter, in_court, new_fighter
 
 # --- Config -----------------------------------------------------------------
 
@@ -112,6 +113,9 @@ class Player:
     last_update: float = 0.0
     last_emote: float = -EMOTE_INTERVAL
     last_event_claim: float = -1.0
+    fighter: Fighter | None = None
+    last_arena_toggle: float = -10.0
+    last_arena_action: float = -10.0
     sig_window: float = 0.0
     sig_count: int = 0
 
@@ -164,6 +168,26 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 neighborhood = NeighborhoodEvent()
+arena = Arena()
+
+
+async def broadcast_arena():
+    await manager.broadcast(ARENA_ROOM, {"type": "arena_state", "arena": arena.snapshot(manager.rooms.get(ARENA_ROOM, {}))})
+
+
+async def respawn_fighter(guest_id: str, player: Player, fighter: Fighter):
+    await asyncio.sleep(RESPAWN_SECONDS)
+    if manager.rooms.get(ARENA_ROOM, {}).get(guest_id) is not player:
+        return
+    state = arena.respawn(player, fighter)
+    if state is None:
+        return
+    try:
+        await player.ws.send_json({"type": "arena_respawn", "x": state["x"], "y": state["y"]})
+    except Exception:
+        pass
+    await manager.broadcast(ARENA_ROOM, {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "data": state}, exclude=guest_id)
+    await broadcast_arena()
 
 
 async def broadcast_neighborhood():
@@ -220,6 +244,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 "online_count": manager.count(room_id),
                 "players": manager.snapshot(room_id, exclude=guest_id),
                 "neighborhood_event": neighborhood.snapshot(),
+                "arena": arena.snapshot(manager.rooms.get(ARENA_ROOM, {})) if room_id == ARENA_ROOM else None,
             }
         )
         await manager.broadcast(
@@ -243,6 +268,8 @@ async def multiplayer(websocket: WebSocket, room_id: str):
 
             if raw == PING:
                 await websocket.send_json({"type": "neighborhood_event", "event": neighborhood.snapshot()})
+                if room_id == ARENA_ROOM:
+                    await websocket.send_json({"type": "arena_state", "arena": arena.snapshot(manager.rooms.get(ARENA_ROOM, {}))})
                 continue
 
             # Reactions are ephemeral and never alter movement state.
@@ -251,6 +278,37 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                     packet = json.loads(raw)
                 except ValueError:
                     packet = None
+                if isinstance(packet, dict) and packet.get("type") in ("arena_join", "arena_action"):
+                    # Safe rooms never accept combat. Only opted-in court guests can fight.
+                    if room_id != ARENA_ROOM:
+                        continue
+                    now = time.monotonic()
+                    if packet["type"] == "arena_join":
+                        join = packet.get("join")
+                        if join is True and player.fighter is None and in_court(player.state) and now - player.last_arena_toggle >= 3:
+                            player.fighter = new_fighter()
+                            player.last_arena_toggle = now
+                            arena.changed()
+                            await broadcast_arena()
+                        elif join is False and player.fighter is not None:
+                            player.fighter = None
+                            player.last_arena_toggle = now
+                            arena.changed()
+                            await broadcast_arena()
+                        else:
+                            await websocket.send_json({"type": "arena_state", "arena": arena.snapshot(manager.rooms.get(ARENA_ROOM, {}))})
+                    elif now - player.last_arena_action >= 0.09:
+                        player.last_arena_action = now
+                        players = manager.rooms.get(ARENA_ROOM, {})
+                        effect = arena.act(players, guest_id, packet.get("move"))
+                        if effect is not None:
+                            if effect["ko"]:
+                                target = players.get(effect["target"])
+                                if target is not None and target.fighter is not None:
+                                    asyncio.create_task(respawn_fighter(effect["target"], target, target.fighter))
+                            await manager.broadcast(ARENA_ROOM, {"type": "arena_effect", "effect": effect})
+                            await broadcast_arena()
+                    continue
                 if isinstance(packet, dict) and packet.get("type") == "neighborhood_claim":
                     now = time.monotonic()
                     if now - player.last_event_claim < 0.35:
@@ -308,6 +366,8 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                     break
                 continue
 
+            if player.fighter is not None and (player.fighter.hp <= 0 or player.fighter.stun_until > now):
+                continue  # frozen during knockout or stun
             player.last_update = now
             player.state = state
             await manager.broadcast(
@@ -319,7 +379,12 @@ async def multiplayer(websocket: WebSocket, room_id: str):
     except (WebSocketDisconnect, RuntimeError, KeyError):
         pass
     finally:
+        was_fighter = player.fighter is not None
+        player.fighter = None
         manager.remove(room_id, guest_id)
+        if was_fighter:
+            arena.changed()
+            await broadcast_arena()
         await manager.broadcast(
             room_id,
             {

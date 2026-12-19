@@ -1,9 +1,10 @@
-import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { MutableRefObject, ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
 import type { Marker } from '../game/useNeighborhood'
+import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import type { ActiveEmote, EmoteMap } from '../game/emotes'
@@ -15,6 +16,9 @@ import type { DoorDef, Nearby, NpcDef, PropDef, RoomDef, Vec } from '../game/typ
 interface Props {
   activeEmotes: EmoteMap
   questMarkers?: Marker[]
+  arena?: ArenaState | null
+  arenaEffects?: ArenaEffect[]
+  arenaNow?: number
   keeper?: MutableRefObject<SVGGElement | null>
   room: RoomDef
   /** Live player position/direction. Read every frame; changing them does NOT re-render this component. */
@@ -201,6 +205,8 @@ const MNpc = memo(Npc)
 
 interface MoverProps {
   emote?: ActiveEmote
+  fighter?: Fighter
+  arenaNow?: number
   id: string
   skin: number
   name?: string
@@ -217,17 +223,28 @@ interface MoverProps {
  * A walking character (you or another player). Its position, flip and walk cycle are applied to the
  * DOM by RoomView's frame loop, so this only re-renders when skin / name / name colour change.
  */
-const Mover = memo(function Mover({ id, skin, name, color, underline, bold, register, popups, onPopupDone, emote }: MoverProps) {
+const Mover = memo(function Mover({ id, skin, name, color, underline, bold, register, popups, onPopupDone, emote, fighter, arenaNow = 0 }: MoverProps) {
   // Stable ref callback: re-rendering (e.g. a new popup) must not detach/re-attach the node and reset its walk cycle.
   const setRef = useCallback((el: SVGGElement | null) => register(id, el), [register, id])
   return (
     <g ref={setRef}>
       <ellipse cy={PLAYER_RADIUS - 2} rx={PLAYER_RADIUS} ry={5} fill="rgba(0,0,0,0.35)" />
+      {fighter && (fighter.blockUntil > arenaNow || fighter.shieldUntil > arenaNow || fighter.dodgeUntil > arenaNow) && (
+        <ellipse cy={-9} rx={22} ry={31} fill={fighter.blockUntil > arenaNow ? '#6de6ff22' : '#ffe66d22'} stroke={fighter.blockUntil > arenaNow ? '#6de6ff' : '#ffe66d'} strokeWidth={2} strokeDasharray="5 3" />
+      )}
       <g className="sprite">
-        <SkinShape skin={skin} />
+        <g transform={fighter?.hp === 0 ? 'rotate(82 0 7)' : undefined} opacity={fighter?.hp === 0 ? 0.65 : 1}>
+          <SkinShape skin={skin} />
+        </g>
       </g>
       {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
-      <EmoteBubble emote={emote} y={PLAYER_RADIUS - SPRITE_H - 23} />
+      {fighter && <g transform="translate(-20 -50)" pointerEvents="none">
+        <rect width={40} height={6} rx={3} fill="#521e32" stroke="#29354d" strokeWidth={1} />
+        <rect x={1} y={1} width={38 * fighter.hp / 100} height={4} rx={2} fill={fighter.hp > 35 ? '#61e79c' : '#ff737d'} />
+        {fighter.stunUntil > arenaNow && <text x={20} y={-4} textAnchor="middle" fontSize={13}>💫</text>}
+        {fighter.hp === 0 && <text x={20} y={-4} textAnchor="middle" fontSize={13} fontWeight={900} fill="#ffde78" stroke="#29354d" strokeWidth={2} paintOrder="stroke">KO!</text>}
+      </g>}
+      <EmoteBubble emote={emote} y={PLAYER_RADIUS - SPRITE_H - (fighter ? 35 : 23)} />
       {popups?.map((p) => (
         <motion.g
           key={p.id}
@@ -256,7 +273,29 @@ const Mover = memo(function Mover({ id, skin, name, color, underline, bold, regi
   )
 })
 
-export function RoomView({ activeEmotes, questMarkers = [], keeper, room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
+function FightEffect({ effect: e }: { effect: ArenaEffect }) {
+  const defense = e.move === 'block' || e.move === 'dodge'
+  const icon = e.move === 'slap' ? '💥' : e.move === 'slipper' ? '🩴' : e.move === 'meme' ? '😹' : e.move === 'block' ? '🛡️' : '💨'
+  return (
+    <g pointerEvents="none">
+      {defense ? <motion.g initial={{ opacity: 1, scale: 0.65 }} animate={{ opacity: 0, scale: 1.35 }} transition={{ duration: .55 }} style={{ transformOrigin: `${e.origin.x}px ${e.origin.y}px` }}>
+        <circle cx={e.origin.x} cy={e.origin.y - 12} r={24} fill="none" stroke="#ffe66d" strokeWidth={3} />
+        <text x={e.origin.x} y={e.origin.y - 9} textAnchor="middle" fontSize={19}>{icon}</text>
+      </motion.g> : <>
+        <motion.g initial={{ x: e.origin.x, y: e.origin.y - 14, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 12, opacity: [1,1,0] }} transition={{ duration: e.move === 'slipper' ? .38 : .26 }}>
+          <text textAnchor="middle" fontSize={22}>{icon}</text>
+        </motion.g>
+        {e.target && <motion.g initial={{ x: e.destination.x, y: e.destination.y - 48, opacity: 1 }} animate={{ y: e.destination.y - 74, opacity: [1,1,0] }} transition={{ duration: .85 }}>
+          <text textAnchor="middle" fontSize={13} fontWeight={900} fill={e.ko ? '#ffe66d' : '#ff8a92'} stroke="#29354d" strokeWidth={2.8} paintOrder="stroke">
+            {e.ko ? 'KO!' : e.damage > 0 ? '-' + e.damage : e.outcome === 'dodged' ? 'DODGE' : 'SAFE'}
+          </text>
+        </motion.g>}
+      </>}
+    </g>
+  )
+}
+
+export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaEffects = [], arenaNow = 0, keeper, room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [, rerender] = useReducer((n: number) => n + 1, 0)
   const [popups, setPopups] = useState<Popup[]>([])
@@ -338,7 +377,7 @@ export function RoomView({ activeEmotes, questMarkers = [], keeper, room, posRef
   computeOrderRef.current = computeOrder
   const renderedOrder = useRef('')
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const apply = () => {
       const c = camRef.current
       const s = shakeRef.current
@@ -409,10 +448,12 @@ export function RoomView({ activeEmotes, questMarkers = [], keeper, room, posRef
     byKey.set(`n:${n.id}`, <MNpc key={n.id} npc={n} active={nearby?.kind === 'npc' && nearby.id === n.id} />)
   }
   const myTag = tags.get(myId ?? '~me') ?? DEFAULT_TAG
-  byKey.set(ME, <Mover key={ME} id={ME} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
+  const selfFighter = myId ? arena?.fighters[myId] : undefined
+  byKey.set(ME, <Mover fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
   for (const o of others) {
     const t = tags.get(o.id) ?? DEFAULT_TAG
-    byKey.set(o.id, <Mover key={o.id} id={o.id} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} emote={activeEmotes[o.id]} />)
+    const fighter = arena?.fighters[o.id]
+    byKey.set(o.id, <Mover fighter={fighter} arenaNow={fighter ? arenaNow : undefined} key={o.id} id={o.id} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} emote={activeEmotes[o.id]} />)
   }
 
   const order = computeOrder()
@@ -445,6 +486,7 @@ export function RoomView({ activeEmotes, questMarkers = [], keeper, room, posRef
         </g>
       ))}
       {order.map((k) => byKey.get(k))}
+      {arenaEffects.map(e => <FightEffect key={e.id} effect={e} />)}
       {keeper && (
         <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">
           <ellipse cy={11} rx={20} ry={6} fill="#280513" opacity={0.7} />

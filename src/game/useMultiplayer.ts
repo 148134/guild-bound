@@ -5,6 +5,8 @@ import type { EmoteId } from './emotes'
 import { useEmotes } from './useEmotes'
 import { decodeEvent } from './neighborhood'
 import type { EventClaim, EventState } from './neighborhood'
+import { ARENA_ROOM, decodeArena, decodeArenaEffect } from './arena'
+import type { ArenaEffect, ArenaMove, ArenaState } from './arena'
 
 export interface RemotePlayer {
   id: string
@@ -58,6 +60,9 @@ export function useMultiplayer(
   const remotesRef = useRef<Map<string, RemotePlayer>>(new Map())
   const [neighborhoodEvent, setNeighborhoodEvent] = useState<EventState | null>(null)
   const [eventClaim, setEventClaim] = useState<EventClaim | null>(null)
+  const [scope, setScope] = useState(roomId)
+  const [arena, setArena] = useState<ArenaState | null>(null)
+  const [arenaEffects, setArenaEffects] = useState<ArenaEffect[]>([])
   const [myId, setMyId] = useState<string | null>(null)
   const [others, setOthers] = useState<RemotePlayer[]>([])
   const [online, setOnline] = useState<number | null>(null)
@@ -80,7 +85,10 @@ export function useMultiplayer(
     const remotes = new Map<string, Tracked>()
     remotesRef.current = remotes
 
+    setScope(roomId)
     setOthers([])
+    setArena(null)
+    setArenaEffects([])
     setOnline(null)
     setMyId(null)
     setStatus('connecting')
@@ -120,7 +128,6 @@ export function useMultiplayer(
       socket.onopen = () => {
         retry = 0
         lastSent = ''
-        setStatus('online')
         send() // announce spawn position immediately
         sendTimer = window.setInterval(send, SEND_INTERVAL_MS)
         pingTimer = window.setInterval(() => {
@@ -138,7 +145,9 @@ export function useMultiplayer(
         switch (msg.type) {
           case 'welcome':
             myId = msg.guest_id
+            setStatus('online')
             setMyId(msg.guest_id)
+            setArena(roomId === ARENA_ROOM ? decodeArena(msg.arena) : null)
             setOnline(msg.online_count)
             setNeighborhoodEvent(decodeEvent(msg.neighborhood_event))
             for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true)
@@ -147,6 +156,31 @@ export function useMultiplayer(
           case 'player_left':
             if (typeof msg.online_count === 'number') setOnline(msg.online_count)
             if (msg.type === 'player_left' && remotes.delete(msg.guest_id)) structDirty = true
+            break
+          case 'arena_state': {
+            if (roomId !== ARENA_ROOM) break
+            const next = decodeArena(msg.arena)
+            if (next) setArena(old => !old || next.revision >= old.revision ? next : old)
+            break
+          }
+          case 'arena_effect': {
+            if (roomId !== ARENA_ROOM) break
+            const effect = decodeArenaEffect(msg.effect)
+            if (!effect) break
+            setArenaEffects(old => old.some(e => e.id === effect.id) ? old : [...old, effect].slice(-8))
+            if (effect.target === myId && (effect.ko || (effect.move === 'meme' && effect.outcome === 'hit'))) {
+              posRef.current = { ...effect.destination }
+              lastSent = ''
+            }
+            break
+          }
+          case 'arena_respawn':
+            if (roomId === ARENA_ROOM && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+              posRef.current = { x: msg.x, y: msg.y }
+              dirRef.current = { x: 0, y: 1 }
+              lastSent = ''
+              send()
+            }
             break
           case 'neighborhood_event': {
             const event = decodeEvent(msg.event)
@@ -184,6 +218,8 @@ export function useMultiplayer(
         setMyId(null)
         setOnline(null)
         setStatus('connecting')
+        setArena(null)
+        setArenaEffects([])
         const delay = Math.min(500 * 2 ** retry, MAX_BACKOFF_MS)
         retry += 1
         connectTimer = window.setTimeout(connect, delay)
@@ -233,6 +269,7 @@ export function useMultiplayer(
       window.clearInterval(pingTimer)
       cancelAnimationFrame(raf)
       if (ws) {
+        ws.onopen = null
         ws.onclose = null
         ws.onerror = null
         ws.onmessage = null
@@ -260,5 +297,29 @@ export function useMultiplayer(
     return true
   }, [neighborhoodEvent])
 
-  return { others, online, status, myId, sendSignal, signalRef, remotesRef, emotes, sendEmote, neighborhoodEvent, eventClaim, claimNeighborhood }
+  const joinArena = useCallback((join: boolean) => {
+    const w = wsRef.current
+    if (roomId !== ARENA_ROOM || scope !== roomId || !arena || !w || w.readyState !== WebSocket.OPEN) return false
+    w.send(JSON.stringify({ type: 'arena_join', join }))
+    return true
+  }, [roomId, scope, arena])
+
+  const actArena = useCallback((move: ArenaMove) => {
+    const w = wsRef.current
+    const fighter = myId ? arena?.fighters[myId] : undefined
+    if (roomId !== ARENA_ROOM || scope !== roomId || !w || w.readyState !== WebSocket.OPEN || !fighter || fighter.hp <= 0) return false
+    const now = performance.now()
+    if (fighter.stunUntil > now || (fighter.cooldowns[move] ?? 0) > now) return false
+    w.send(JSON.stringify({ type: 'arena_action', move }))
+    return true
+  }, [roomId, scope, arena, myId])
+
+  // Never expose the old room's sprites, identity or fight state on the first render after a door.
+  const current = scope === roomId
+  return {
+    others: current ? others : [], online: current ? online : null,
+    status: current ? status : WS_BASE ? 'connecting' as const : 'offline' as const,
+    myId: current ? myId : null, sendSignal, signalRef, remotesRef, emotes, sendEmote, neighborhoodEvent, eventClaim, claimNeighborhood,
+    arena: current ? arena : null, arenaEffects: current ? arenaEffects : [], joinArena, actArena,
+  }
 }

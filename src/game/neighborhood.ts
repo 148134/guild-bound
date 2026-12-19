@@ -90,8 +90,8 @@ export function decodeEvent(value: unknown): EventState | null {
   return { slot: e.slot!, event: event.id, endsAt: e.endsAt, collected: [...new Set(e.collected.filter(id => event.spots.some(s => s.id === id)))] }
 }
 
-export type Progress = { questId: string; step: number; points: number; completed: number; homework: number; huntWins: number; caught: number; emotes: number; idle: number; contributions: number }
-export const emptyProgress: Progress = { questId: '', step: 0, points: 0, completed: 0, homework: 0, huntWins: 0, caught: 0, emotes: 0, idle: 0, contributions: 0 }
+export type Progress = { questId: string; step: number; points: number; completed: number; homework: number; huntWins: number; caught: number; emotes: number; idle: number; contributions: number; brawlWins: number; brawlLosses: number }
+export const emptyProgress: Progress = { questId: '', step: 0, points: 0, completed: 0, homework: 0, huntWins: 0, caught: 0, emotes: 0, idle: 0, contributions: 0, brawlWins: 0, brawlLosses: 0 }
 export const ACHIEVEMENTS = [
   { id: 'first', label: 'Certified Tambay', hint: 'Stand still for 5 minutes', target: 1, stat: 'idle' },
   { id: 'student', label: 'Academic Weapon', hint: 'Complete Assignment Panic 10 times', target: 10, stat: 'homework' },
@@ -100,6 +100,9 @@ export const ACHIEVEMENTS = [
   { id: 'caught', label: 'Nine Lives Gone', hint: 'Get caught 9 times', target: 9, stat: 'caught' },
   { id: 'helper', label: 'Barangay Hero', hint: 'Complete 10 neighborhood missions', target: 10, stat: 'completed' },
   { id: 'team', label: 'Bayanihan', hint: 'Collect 10 shared or solo event items', target: 10, stat: 'contributions' },
+  { id: 'brawl1', label: 'Bardagulan Rookie', hint: 'Knock out 1 opponent', target: 1, stat: 'brawlWins' },
+  { id: 'brawl10', label: 'Tsinelas Champion', hint: 'Knock out 10 opponents', target: 10, stat: 'brawlWins' },
+  { id: 'brawl-loss', label: 'Bounce Back', hint: 'Recover from 5 arena knockouts', target: 5, stat: 'brawlLosses' },
 ] as const
 
 export function loadProgress(key: string): Progress {
@@ -107,7 +110,7 @@ export function loadProgress(key: string): Progress {
     const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
     if (!saved || typeof saved !== 'object') return { ...emptyProgress }
     const out = { ...emptyProgress }
-    for (const k of ['step', 'points', 'completed', 'homework', 'huntWins', 'caught', 'emotes', 'idle', 'contributions'] as const) {
+    for (const k of ['step', 'points', 'completed', 'homework', 'huntWins', 'caught', 'emotes', 'idle', 'contributions', 'brawlWins', 'brawlLosses'] as const) {
       if (Number.isSafeInteger(saved[k]) && saved[k] >= 0) out[k] = saved[k]
     }
     const q = QUESTS.find(q => q.id === saved.questId)

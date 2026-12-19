@@ -22,9 +22,9 @@ export const rooms: Record<string, RoomDef> = {
       obstacle('tricycle', 20, 305, 135, 86),
     ],
     doors: [
-      exit('to-west', 'School', 164, 88, 107, 91, 'west-chamber', 142, 222),
+      exit('to-west', 'School', 164, 88, 107, 91, 'west-chamber', 142, 251),
       exit('to-east', 'Barangay Hall', 558, 71, 133, 106, 'east-chamber', 621, 215),
-      exit('to-courtyard', 'Basketball Court', 344, 375, 112, 51, 'castle-courtyard', 400, 185),
+      exit('to-courtyard', 'Basketball Court', 344, 375, 112, 51, 'castle-courtyard', 400, 219),
     ],
     npcs: [
       { id: 'sage-mira', name: 'Ate Mimi', pos: { x: 456, y: 206 }, radius: 16, dialogueId: 'sage-mira', color: '#ff7182' },
@@ -69,7 +69,7 @@ export const rooms: Record<string, RoomDef> = {
       { ...obstacle('courtyard-sign', 665, 158, 40, 45), kind: 'signboard', interactionId: 'courtyard-sign' },
       { ...obstacle('courtyard-chest', 713, 388, 40, 30), kind: 'chest', interactionId: 'courtyard-chest' },
     ],
-    doors: [exit('to-hall', 'The Kanto', 350, 90, 95, 67, 'great-hall', 400, 340)],
+    doors: [exit('to-hall', 'The Kanto', 350, 90, 95, 67, 'great-hall', 400, 318)],
     npcs: [
       { id: 'captain-rowan', name: 'Kuya Pogi', pos: { x: 510, y: 257 }, radius: 16, dialogueId: 'captain-rowan', color: '#47c9b5' },
     ],

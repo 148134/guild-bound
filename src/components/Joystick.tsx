@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MutableRefObject, PointerEvent } from 'react'
 import type { Vec } from '../game/types'
 
@@ -16,6 +16,7 @@ export function Joystick({ joyRef }: { joyRef: MutableRefObject<Vec> }) {
   const [knob, setKnob] = useState<Vec>({ x: 0, y: 0 })
   const origin = useRef<Vec | null>(null)
   const pointerId = useRef<number | null>(null)
+  useEffect(() => () => { joyRef.current = { x: 0, y: 0 } }, [joyRef])
 
   const update = (e: PointerEvent) => {
     const o = origin.current
@@ -64,6 +65,7 @@ export function Joystick({ joyRef }: { joyRef: MutableRefObject<Vec> }) {
       onPointerMove={(e) => pointerId.current === e.pointerId && update(e)}
       onPointerUp={end}
       onPointerCancel={end}
+      onLostPointerCapture={end}
       aria-label="Move"
     >
       <div className="joystick-knob" style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }} />
