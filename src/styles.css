@@ -590,3 +590,46 @@ kbd { background: #29354d; color: white; }
   .quest-toast { bottom: 54px; font-size: .7rem; }
   .quest-shot { bottom: 53px; width: min(200px, 39%); padding: 5px; font-size: .66rem; }
 }
+
+/* Collapse the whole objective tracker without abandoning the active mission. */
+.quest-controls { display: flex; align-items: stretch; gap: 4px; min-width: 0; }
+.quest-controls .quest-toggle { flex: 1 1 auto; min-width: 0; flex-wrap: wrap; }
+.quest-controls .quest-toggle > span { min-width: 0; }
+.quest-hide, .quest-restore {
+  padding: 6px 9px; border: 2px solid #29354d; border-radius: 10px;
+  background: #fff9df; color: #29354d; box-shadow: 0 2px 0 #29354d;
+  font-weight: 800 !important; white-space: nowrap;
+}
+.quest-hide { flex: 0 0 auto; }
+.quest-hide:hover, .quest-restore:hover { background: #ffe66d; }
+.quest-board.is-hidden { width: max-content; max-width: 45%; }
+.quest-restore { text-align: left; }
+.quest-hide:focus-visible, .quest-restore:focus-visible { outline: 3px solid #8b5cf6; outline-offset: 2px; }
+
+/* Reserve separate space for the game stats and classroom navigation. In
+   portrait rotation this replaces display:contents + fixed, overlapping stats. */
+.game-header .game-classrooms { flex: 0 0 auto; white-space: nowrap; }
+@media (max-width: 760px), (max-height: 550px) {
+  .game-app .game-header {
+    display: flex; flex: 0 0 auto; flex-wrap: nowrap;
+    align-items: center; justify-content: space-between; gap: 8px; min-width: 0;
+  }
+  .game-app .game-header h1 { display: none; }
+  .game-app .game-header .stats {
+    position: static; inset: auto; transform: none; z-index: auto;
+    flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap;
+    justify-content: flex-start; align-items: center; gap: 4px;
+  }
+  .game-app .game-header .stats .chip {
+    flex: 0 0 auto; white-space: nowrap; padding: 2px 6px; font-size: .7rem;
+  }
+  .game-app .game-classrooms { margin-left: auto; min-height: 36px; padding: 5px 10px; font-size: .78rem; }
+  .quest-hide, .quest-restore { padding: 4px 6px; }
+}
+@media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
+  .game-app { padding: 6px; gap: 6px; }
+  .game-app > .voice-bar {
+    position: static; inset: auto; max-width: 100%; max-height: 28%;
+    flex: 0 0 auto; overflow: auto; gap: 4px;
+  }
+}

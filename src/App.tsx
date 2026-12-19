@@ -53,6 +53,14 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   const [nearby, setNearby] = useState<Nearby | null>(null)
   const [dialogue, setDialogue] = useState<ActiveDialogue | null>(null)
   const [transitioning, setTransitioning] = useState(false)
+  const [objectivesHidden, setObjectivesHidden] = useState(() => {
+    try { return localStorage.getItem('barangay:objectives-hidden') === 'yes' } catch { return false }
+  })
+  const toggleObjectives = () => {
+    const next = !objectivesHidden
+    setObjectivesHidden(next)
+    try { localStorage.setItem('barangay:objectives-hidden', next ? 'yes' : 'no') } catch { /* storage disabled */ }
+  }
 
   // Mutable game state read by the loop, the renderer and input handlers (avoids stale closures).
   // The player's position lives ONLY in refs: RoomView reads them every frame, so walking never re-renders React.
@@ -345,11 +353,11 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   const startHunt = () => { neighborhood.stopShot(); clearInput(); setPhase('intro') }
 
   return (
-    <div className="app">
-      <header className="app-header">
+    <div className="app game-app">
+      <header className="app-header game-header">
         <h1>Barangay Bizarre</h1>
         <GameStats state={game} />
-        <button className="btn btn-small" disabled={phase !== 'free' || transitioning} onClick={() => onClassrooms(roomId)}>
+        <button className="btn btn-small game-classrooms" disabled={phase !== 'free' || transitioning} onClick={() => onClassrooms(roomId)}>
           Classrooms
         </button>
       </header>
@@ -404,7 +412,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
         />
         <Hud roomName={room.name} online={online} status={status} />
         {phase === 'free' && !dialogue && !transitioning && (
-          <QuestBoard game={neighborhood} room={roomId} onShoot={interact} onHunt={startHunt} onOpen={clearInput} />
+          <QuestBoard game={neighborhood} room={roomId} hidden={objectivesHidden} onToggleVisibility={toggleObjectives} onShoot={interact} onHunt={startHunt} onOpen={clearInput} />
         )}
         {!modal && !dialogue && !transitioning && (
           <EmoteMenu onEmote={sendEmote} cooling={emotes.cooling} sound={emotes.sound} toggleSound={emotes.toggleSound} />

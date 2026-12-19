@@ -4,13 +4,15 @@ import type { useNeighborhood } from '../game/useNeighborhood'
 
 type BoardProps = {
   game: ReturnType<typeof useNeighborhood>
+  hidden: boolean
+  onToggleVisibility: () => void
   onShoot: () => void
   onHunt: () => void
   onOpen: () => void
   room: string
 }
 
-export function QuestBoard({ game, onShoot, onHunt, onOpen, room }: BoardProps) {
+export function QuestBoard({ game, hidden, onToggleVisibility, onShoot, onHunt, onOpen, room }: BoardProps) {
   const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<'missions' | 'event' | 'badges'>('missions')
   const { progress, quest, step, event, eventDef, eventComplete, shared, now, shot } = game
@@ -20,10 +22,16 @@ export function QuestBoard({ game, onShoot, onHunt, onOpen, room }: BoardProps) 
 
   return (
     <>
-      <aside className="quest-board" aria-label="Neighborhood objectives">
-        <button className="quest-toggle" type="button" aria-expanded={open} onClick={() => { if (!open) onOpen(); setOpen(!open) }}>
-          <span>📋 Objectives</span><span>{progress.points} pts · {badges} 🏆 {open ? '▴' : '▾'}</span>
-        </button>
+      <aside className={`quest-board${hidden ? ' is-hidden' : ''}`} aria-label="Neighborhood objectives">
+        {hidden ? (
+          <button className="quest-restore" type="button" aria-expanded={false} onClick={onToggleVisibility}>📋 Show objectives</button>
+        ) : <>
+        <div className="quest-controls">
+          <button className="quest-toggle" type="button" aria-expanded={open} onClick={() => { if (!open) onOpen(); setOpen(!open) }}>
+            <span>📋 Objectives</span><span>{progress.points} pts · {badges} 🏆 {open ? '▴' : '▾'}</span>
+          </button>
+          <button className="quest-hide" type="button" aria-label="Hide objectives" onClick={() => { setOpen(false); onToggleVisibility() }}>Hide</button>
+        </div>
         <button className="quest-event-preview" type="button" onClick={() => { onOpen(); setTab('event'); setOpen(true) }}>
           {eventDef.icon} {eventDef.title} · {eventComplete ? 'Complete!' : event.collected.length + '/' + eventDef.spots.length + ' · ' + time}
         </button>
@@ -84,6 +92,7 @@ export function QuestBoard({ game, onShoot, onHunt, onOpen, room }: BoardProps) 
             })}
           </div>}
         </div>}
+        </>}
       </aside>
       {shot && (
         <div className="quest-shot">
