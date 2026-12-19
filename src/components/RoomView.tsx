@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
@@ -17,6 +17,19 @@ interface Props {
 
 /** Camera zoom: 1 = whole room visible, 2 = half the room visible. */
 const CAMERA_ZOOM = 1.8
+/** On phone-width screens show the whole room (no cropping, no need to rotate the phone). */
+const MOBILE_QUERY = '(max-width: 700px)'
+
+function useIsMobile() {
+  const [mobile, setMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_QUERY)
+    const on = () => setMobile(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return mobile
+}
 /** Higher = camera catches up to the player faster. */
 const CAMERA_STIFFNESS = 8
 
@@ -236,8 +249,9 @@ export function RoomView({ room, player, name, others = [], nearby, onMoveTo }: 
   const patternId = `tiles-${room.id}`
 
   // Camera follows the player, smoothed and clamped so it never shows outside the room.
-  const viewW = WORLD_W / CAMERA_ZOOM
-  const viewH = WORLD_H / CAMERA_ZOOM
+  const zoom = useIsMobile() ? 1 : CAMERA_ZOOM
+  const viewW = WORLD_W / zoom
+  const viewH = WORLD_H / zoom
   const targetRef = useRef({ x: player.x, y: player.y })
   targetRef.current = { x: player.x, y: player.y }
   const camRef = useRef({ x: player.x, y: player.y, roomId: room.id })

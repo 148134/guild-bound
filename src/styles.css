@@ -29,6 +29,14 @@ body {
   gap: 12px;
 }
 
+.app-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
 .app-header h1 {
   margin: 0;
   font-size: clamp(1rem, 2.5vw, 1.4rem);
@@ -209,15 +217,9 @@ kbd {
 
 /* Game stats */
 .stats {
-  position: absolute;
-  top: 10px;
-  right: 10px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  justify-content: flex-end;
-  max-width: 55%;
-  pointer-events: none;
 }
 
 .name-gate { display: grid; place-items: center; min-height: 100vh; }
@@ -238,8 +240,7 @@ kbd {
 .name-card button:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .voice-bar {
-  position: absolute; left: 12px; bottom: 12px; z-index: 5;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 60%;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
 }
 .voice-btn {
   padding: 8px 12px; font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--text);
@@ -252,3 +253,14 @@ kbd {
 .voice-fx { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
 .voice-fx-btn { padding: 5px 10px; font-size: 0.78rem; border-width: 1px; border-color: var(--panel-border); }
 .voice-fx-btn.is-active { border-color: var(--accent); background: #2a2f58; color: var(--accent); }
+
+/* Phones: keep portrait, show the whole room, drop desktop-only hints. */
+@media (max-width: 700px) {
+  .app { padding: 10px; gap: 10px; }
+  .chip-hint { display: none; }
+  .hud { top: 6px; left: 6px; right: 6px; }
+  .prompt-wrap { bottom: 4px; }
+  .prompt { padding: 3px 10px; font-size: 0.7rem; border-width: 1px; }
+  .chip { padding: 2px 8px; }
+  .voice-fx-btn { padding: 6px 9px; }
+}

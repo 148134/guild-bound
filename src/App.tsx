@@ -228,13 +228,12 @@ function Game({ name }: { name: string }) {
     <div className="app">
       <header className="app-header">
         <h1>Agency Risk Defenders</h1>
+        <GameStats state={game} />
       </header>
 
       <div className="stage">
         <RoomView room={room} player={player} name={name} others={others} nearby={nearby} onMoveTo={moveTo} />
         <Hud roomName={room.name} online={online} status={status} />
-        <GameStats state={game} />
-        {status === 'online' && <VoiceControls voice={voice} />}
         {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
 
         <AnimatePresence>
@@ -256,6 +255,7 @@ function Game({ name }: { name: string }) {
         />
       </div>
 
+      {status === 'online' && <VoiceControls voice={voice} />}
     </div>
   )
 }
