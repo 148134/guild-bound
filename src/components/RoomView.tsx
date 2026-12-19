@@ -3,6 +3,7 @@ import type { MutableRefObject, ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
+import type { Marker } from '../game/useNeighborhood'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import type { ActiveEmote, EmoteMap } from '../game/emotes'
@@ -13,6 +14,7 @@ import type { DoorDef, Nearby, NpcDef, PropDef, RoomDef, Vec } from '../game/typ
 
 interface Props {
   activeEmotes: EmoteMap
+  questMarkers?: Marker[]
   keeper?: MutableRefObject<SVGGElement | null>
   room: RoomDef
   /** Live player position/direction. Read every frame; changing them does NOT re-render this component. */
@@ -254,7 +256,7 @@ const Mover = memo(function Mover({ id, skin, name, color, underline, bold, regi
   )
 })
 
-export function RoomView({ activeEmotes, keeper, room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
+export function RoomView({ activeEmotes, questMarkers = [], keeper, room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [, rerender] = useReducer((n: number) => n + 1, 0)
   const [popups, setPopups] = useState<Popup[]>([])
@@ -432,6 +434,16 @@ export function RoomView({ activeEmotes, keeper, room, posRef, dirRef, remotesRe
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
       ))}
 
+      {questMarkers.map(m => (
+        <g key={(m.shared ? 'event-' : 'quest-') + m.id} transform={`translate(${m.x} ${m.y})`} pointerEvents="none" className="quest-marker">
+          <ellipse rx={16} ry={7} fill={m.shared ? '#a78bfa' : '#ffe66d'} opacity={0.6} />
+          <g className="quest-marker-bob">
+            <path d="M -5 -14 L 0 -4 L 5 -14" fill={m.shared ? '#8b5cf6' : '#ffc845'} stroke="#29354d" strokeWidth={1.3} />
+            <circle cy={-26} r={14} fill={m.shared ? '#c4b5fd' : '#ffe66d'} stroke="#29354d" strokeWidth={2} />
+            <text y={-20.5} fontSize={17} textAnchor="middle">{m.emoji}</text>
+          </g>
+        </g>
+      ))}
       {order.map((k) => byKey.get(k))}
       {keeper && (
         <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">

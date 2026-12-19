@@ -54,7 +54,7 @@ export interface PlayerState {
 }
 
 export interface Nearby {
-  kind: 'door' | 'npc' | 'prop'
+  kind: 'door' | 'npc' | 'prop' | 'quest'
   id: string
   label: string
 }

@@ -529,3 +529,64 @@ kbd { background: #29354d; color: white; }
   .stage .emote-grid button { padding: 2px; font-size: .6rem; }
   .stage .emote-toggle { font-size: .7rem; padding: 3px 8px; }
 }
+
+/* Neighborhood missions: gold personal targets, violet shared-event targets. */
+.quest-board {
+  position: absolute; left: 12px; top: 50px; z-index: 5;
+  display: flex; flex-direction: column; gap: 4px; width: min(280px, 44%);
+  color: #29354d; font-size: .81rem; text-align: left;
+}
+.quest-board button { font: inherit; cursor: pointer; color: inherit; }
+.quest-toggle, .quest-event-preview, .quest-next {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 7px 9px; text-align: left; font-weight: 750 !important;
+  background: #fff9df; border: 2px solid #29354d; border-radius: 10px;
+  box-shadow: 0 2px 0 #29354d;
+}
+.quest-toggle span:last-child { font-size: .72rem; }
+.quest-event-preview { background: #ddd2ff; justify-content: flex-start; font-size: .76rem !important; }
+.quest-next { flex-direction: column; align-items: flex-start; background: #fff3ac; gap: 2px; }
+.quest-next small { font-weight: 600; }
+.quest-panel {
+  background: #fffaf0; color: #29354d; border: 2px solid #29354d;
+  border-radius: 12px; box-shadow: 0 4px 0 #29354d;
+  padding: 8px; max-height: min(350px, 51vh); overflow: auto; overscroll-behavior: contain;
+}
+.quest-tabs { display: flex; gap: 4px; margin-bottom: 7px; }
+.quest-tabs button { flex: 1; padding: 5px 3px; border: 1.5px solid #29354d; border-radius: 7px; background: #fff; font-weight: 800; }
+.quest-tabs button[aria-pressed="true"] { background: #ffe66d; }
+.quest-current { display: flex; flex-direction: column; gap: 5px; background: #fff4bf; border-radius: 8px; padding: 8px; margin-bottom: 7px; }
+.quest-current p { margin: 2px 0; }
+.quest-current progress, .quest-badges progress { width: 100%; height: 8px; accent-color: #5cbb88; }
+.quest-current small, .quest-list small, .quest-badges small { display: block; color: #52617a; font-size: .72rem; line-height: 1.3; }
+.quest-text-button { border: 0; padding: 2px; text-decoration: underline; background: transparent; align-self: start; }
+.quest-list { display: grid; gap: 5px; }
+.quest-list button { display: flex; gap: 7px; align-items: center; text-align: left; border: 1px solid #b8bcbf; background: #fff; border-radius: 8px; padding: 6px; }
+.quest-list button:hover:not(:disabled), .quest-list button:focus-visible { background: #ffe66d; }
+.quest-list button:disabled { opacity: .45; cursor: default; }
+.quest-icon { font-size: 1.4rem; }
+.quest-list button > span:nth-child(2) { flex: 1; min-width: 0; }
+.quest-reward { color: #27654c; font-size: .73rem; font-weight: 800; white-space: nowrap; }
+.quest-event-row { display: flex; align-items: center; justify-content: space-between; gap: 3px; border-top: 1px solid #d6ca9c; padding-top: 5px; }
+.quest-badges { display: grid; gap: 5px; }
+.quest-badges > div { display: flex; align-items: center; gap: 6px; background: #eeeaf2; padding: 6px; border-radius: 7px; }
+.quest-badges > div.unlocked { background: #ffeaa7; }
+.quest-badges > div > div { flex: 1; }
+.quest-toast { position: absolute; z-index: 6; bottom: 67px; left: 50%; transform: translateX(-50%); background: #29354d; color: #fff9df; border: 2px solid #ffe66d; box-shadow: 0 2px 0 #151d2d; font-weight: 750; border-radius: 10px; padding: 6px 12px; font-size: .85rem; max-width: 80%; text-align: center; pointer-events: none; }
+.quest-shot { position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%); width: min(260px, 40%); display: grid; gap: 6px; padding: 9px; background: #fff9df; color: #29354d; border: 2px solid #29354d; border-radius: 10px; z-index: 6; font-size: .78rem; }
+.quest-meter { height: 15px; position: relative; overflow: hidden; background: #ff9b9e; border-radius: 4px; border: 1px solid #29354d; }
+.quest-zone { position: absolute; left: 34%; width: 32%; height: 100%; background: #71d69c; }
+.quest-meter i { position: absolute; width: 3px; height: 100%; background: #29354d; left: 0; animation: quest-aim 1.4s linear infinite alternate; }
+@keyframes quest-aim { from { left: 0%; } to { left: 100%; } }
+.quest-marker-bob { animation: quest-bob 1.3s ease-in-out infinite alternate; }
+@keyframes quest-bob { to { transform: translateY(-4px); } }
+.brownout-event .room-svg > image { filter: brightness(.67) saturate(.83); }
+@media (prefers-reduced-motion: reduce) { .quest-marker-bob { animation: none; } }
+@media (max-width: 700px), (max-height: 550px) {
+  .quest-board { left: 6px; top: 34px; width: min(218px, 40%); gap: 3px; font-size: .7rem; }
+  .quest-toggle, .quest-event-preview, .quest-next { padding: 4px 6px; }
+  .quest-toggle span:last-child, .quest-event-preview, .quest-current small, .quest-list small, .quest-badges small { font-size: .62rem !important; }
+  .quest-panel { max-height: min(210px, 47vh); padding: 5px; }
+  .quest-toast { bottom: 54px; font-size: .7rem; }
+  .quest-shot { bottom: 53px; width: min(200px, 39%); padding: 5px; font-size: .66rem; }
+}

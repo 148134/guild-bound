@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .classroom import router as classroom_router
 from .emotes import EMOTE_INTERVAL, valid_emote
+from .neighborhood import NeighborhoodEvent
 
 # --- Config -----------------------------------------------------------------
 
@@ -110,6 +111,7 @@ class Player:
     state: dict | None = None  # last valid {x, y, dir}; None until first move
     last_update: float = 0.0
     last_emote: float = -EMOTE_INTERVAL
+    last_event_claim: float = -1.0
     sig_window: float = 0.0
     sig_count: int = 0
 
@@ -161,6 +163,12 @@ class ConnectionManager:
 
 
 manager = ConnectionManager()
+neighborhood = NeighborhoodEvent()
+
+
+async def broadcast_neighborhood():
+    message = {"type": "neighborhood_event", "event": neighborhood.snapshot()}
+    await asyncio.gather(*(manager.broadcast(room, message) for room in list(manager.rooms)))
 
 
 # --- Routes -------------------------------------------------------------------
@@ -211,6 +219,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 "room_id": room_id,
                 "online_count": manager.count(room_id),
                 "players": manager.snapshot(room_id, exclude=guest_id),
+                "neighborhood_event": neighborhood.snapshot(),
             }
         )
         await manager.broadcast(
@@ -233,7 +242,8 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 break
 
             if raw == PING:
-                continue  # heartbeat only
+                await websocket.send_json({"type": "neighborhood_event", "event": neighborhood.snapshot()})
+                continue
 
             # Reactions are ephemeral and never alter movement state.
             if len(raw) <= MAX_MESSAGE_CHARS:
@@ -241,6 +251,17 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                     packet = json.loads(raw)
                 except ValueError:
                     packet = None
+                if isinstance(packet, dict) and packet.get("type") == "neighborhood_claim":
+                    now = time.monotonic()
+                    if now - player.last_event_claim < 0.35:
+                        continue
+                    player.last_event_claim = now
+                    if neighborhood.claim(packet.get("slot"), packet.get("item"), room_id, player.state):
+                        await websocket.send_json({"type": "neighborhood_claimed", "slot": packet["slot"], "id": packet["item"]})
+                        await broadcast_neighborhood()
+                    else:
+                        await websocket.send_json({"type": "neighborhood_event", "event": neighborhood.snapshot()})
+                    continue
                 if isinstance(packet, dict) and packet.get("type") == "emote":
                     key = valid_emote(packet)
                     now = time.monotonic()

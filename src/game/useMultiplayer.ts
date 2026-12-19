@@ -3,6 +3,8 @@ import type { MutableRefObject } from 'react'
 import type { Vec } from './types'
 import type { EmoteId } from './emotes'
 import { useEmotes } from './useEmotes'
+import { decodeEvent } from './neighborhood'
+import type { EventClaim, EventState } from './neighborhood'
 
 export interface RemotePlayer {
   id: string
@@ -54,6 +56,8 @@ export function useMultiplayer(
   /** Set by the voice hook to receive WebRTC signaling relayed by the server. */
   const signalRef = useRef<((from: string, data: any) => void) | null>(null)
   const remotesRef = useRef<Map<string, RemotePlayer>>(new Map())
+  const [neighborhoodEvent, setNeighborhoodEvent] = useState<EventState | null>(null)
+  const [eventClaim, setEventClaim] = useState<EventClaim | null>(null)
   const [myId, setMyId] = useState<string | null>(null)
   const [others, setOthers] = useState<RemotePlayer[]>([])
   const [online, setOnline] = useState<number | null>(null)
@@ -136,12 +140,24 @@ export function useMultiplayer(
             myId = msg.guest_id
             setMyId(msg.guest_id)
             setOnline(msg.online_count)
+            setNeighborhoodEvent(decodeEvent(msg.neighborhood_event))
             for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true)
             break
           case 'player_joined':
           case 'player_left':
             if (typeof msg.online_count === 'number') setOnline(msg.online_count)
             if (msg.type === 'player_left' && remotes.delete(msg.guest_id)) structDirty = true
+            break
+          case 'neighborhood_event': {
+            const event = decodeEvent(msg.event)
+            if (event) setNeighborhoodEvent(old => !old || event.slot > old.slot ? event : event.slot === old.slot ? { ...event, collected: [...new Set([...old.collected, ...event.collected])] } : old)
+            break
+          }
+          case 'neighborhood_claimed':
+            if (Number.isSafeInteger(msg.slot) && typeof msg.id === 'string') {
+              setEventClaim({ slot: msg.slot, id: msg.id })
+              setNeighborhoodEvent(old => old && old.slot === msg.slot ? { ...old, collected: [...new Set([...old.collected, msg.id as string])] } : old)
+            }
             break
           case 'emote':
             if (msg.guest_id !== myId) receive(msg.guest_id, msg.emote)
@@ -237,5 +253,12 @@ export function useMultiplayer(
     })
   }, [trigger])
 
-  return { others, online, status, myId, sendSignal, signalRef, remotesRef, emotes, sendEmote }
+  const claimNeighborhood = useCallback((item: string, slot: number) => {
+    const w = wsRef.current
+    if (!w || w.readyState !== WebSocket.OPEN || !neighborhoodEvent || neighborhoodEvent.slot !== slot) return false
+    w.send(JSON.stringify({ type: 'neighborhood_claim', item, slot }))
+    return true
+  }, [neighborhoodEvent])
+
+  return { others, online, status, myId, sendSignal, signalRef, remotesRef, emotes, sendEmote, neighborhoodEvent, eventClaim, claimNeighborhood }
 }
