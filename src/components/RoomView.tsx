@@ -162,7 +162,7 @@ function GuildHallSet() {
       {/* Left library and registrar's desk */}
       <g>
         <rect x="42" y="155" width="105" height="92" rx="4" fill="url(#guild-wood)" stroke="#4d3020" strokeWidth="5" />
-        {[178, 200, 222].map((y, row) => <g key={y}>
+        {[178, 200, 222].map((y) => <g key={y}>
           <rect x="48" y={y} width="93" height="4" fill="#4b2e1e" />
           {Array.from({length:10},(_,i)=><rect key={i} x={52+i*8.5} y={y-17+(i%2)*2} width="6" height="16" rx="1" fill={['#b94739','#52758d','#6d8a56','#d1a258'][i%4]} />)}
         </g>)}
@@ -711,7 +711,7 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
       {!room.outside && (
         <g>
           <rect x={0} y={0} width={WORLD_W} height={room.id === 'great-hall' ? 155 : WALL_TOP} fill={room.wallColor} />
-          {room.id === 'great-hall' && <rect x="0" y="0" width={WORLD_W} height="155" fill={`url(#guild-stone-${room.id})`} />
+          {isGuildHall && <rect x="0" y="0" width={WORLD_W} height="155" fill={`url(#guild-stone-${room.id})`} />}
           <rect x={0} y={WALL_TOP - 6} width={WORLD_W} height={6} fill="rgba(0,0,0,0.35)" />
           <rect x={0} y={0} width={WALL_SIDE} height={WORLD_H} fill={room.wallColor} />
           <rect x={WORLD_W - WALL_SIDE} y={0} width={WALL_SIDE} height={WORLD_H} fill={room.wallColor} />
