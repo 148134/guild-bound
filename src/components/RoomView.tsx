@@ -5,9 +5,11 @@ import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
 import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
+import { BOSS_ID } from '../game/arena'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
+import { BossLayer } from './BossLayer'
 import type { ActiveEmote, EmoteMap } from '../game/emotes'
 import { ACTIVITY_SCORE } from '../game/state'
 import type { GameState } from '../game/state'
@@ -494,6 +496,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
           </g>
         </g>
       ))}
+      {arena?.boss && <BossLayer boss={arena.boss} hitId={[...arenaEffects].reverse().find(e => e.target === BOSS_ID && e.damage > 0)?.id} />}
       {order.map((k) => byKey.get(k))}
       {arenaEffects.map(e => <FightEffect key={e.id} effect={e} />)}
       {keeper && (

@@ -6,7 +6,7 @@ import { useEmotes } from './useEmotes'
 import { decodeEvent } from './neighborhood'
 import type { EventClaim, EventState } from './neighborhood'
 import { ARENA_ROOM, decodeArena, decodeArenaEffect } from './arena'
-import type { ArenaEffect, ArenaMove, ArenaState } from './arena'
+import type { ArenaEffect, ArenaMode, ArenaMove, ArenaState } from './arena'
 
 export interface RemotePlayer {
   id: string
@@ -297,10 +297,10 @@ export function useMultiplayer(
     return true
   }, [neighborhoodEvent])
 
-  const joinArena = useCallback((join: boolean) => {
+  const joinArena = useCallback((join: boolean, mode: ArenaMode = 'pvp') => {
     const w = wsRef.current
     if (roomId !== ARENA_ROOM || scope !== roomId || !arena || !w || w.readyState !== WebSocket.OPEN) return false
-    w.send(JSON.stringify({ type: 'arena_join', join }))
+    w.send(JSON.stringify({ type: 'arena_join', join, mode }))
     return true
   }, [roomId, scope, arena])
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
 import type { ArenaEffect } from '../game/arena'
+import { BOSS_ID } from '../game/arena'
 import type { Vec } from '../game/types'
 
 // Baked using the original MIT-licensed PixelFX effect modules; see public/fx/NOTICE.txt.
@@ -284,7 +285,11 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
   const add = (name: FxName, at: Vec, size = 112, delay = 0, directional = false, duration?: number) => {
     bursts.push({ name, at, size, delay, flip: directional && flip, duration })
   }
-  if (e.move === 'block') {
+  if (e.attacker === BOSS_ID && !e.target) {
+    // Large signature sweep/charge animation for the quiz hologram.
+    add(e.move === 'slap' ? 'spin-slash' : 'charge-up',origin,220,0,false,690)
+    add(e.move === 'slap' ? 'ground-slam' : 'thunderclap',origin,245,90,false,900)
+  } else if (e.move === 'block') {
     add(choose(['force-field','divine-shield'],e.id),origin,110,0,false,720)
     add('shield-block',origin,85,40,true,520)
   } else if (e.move === 'dodge') {
@@ -334,7 +339,7 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
     {e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>😹</text></motion.g>}
     {e.target && <motion.g initial={{ x:e.destination.x,y:e.destination.y-52, opacity:1,scale:.8 }} animate={{ y:e.destination.y-88,opacity:[1,1,0],scale:[.8,1.25,1] }} transition={{duration:.95}}>
       <text textAnchor="middle" fontSize={e.ko?20:15} fontWeight={950} fill={e.ko?'#ffe66d':e.damage?'#ff9ba2':'#a3edff'} stroke="#29354d" strokeWidth={3.2} paintOrder="stroke">
-        {e.ko?'KO!':e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
+        {e.ko?(e.target === BOSS_ID ? 'CLEAR!' : 'KO!'):e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
       </text>
     </motion.g>}
   </g>

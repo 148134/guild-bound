@@ -23,3 +23,16 @@ Complete campus missions (Campus Rush, Deadline Dash, Canteen Rush, Campus Hoops
 ## Deployment
 
 Deploy the updated frontend and backend together. The backend now only accepts `umtc-campus`, `umtc-landmark`, `umtc-canteen`, and `umtc-court`. Old clients must refresh. Proximity voice still uses the existing per-location WebSocket signaling and WebRTC implementation.
+
+### Campus Court · Prof. El Jay boss raid
+
+Choose **Boss raid** on the Campus Court to join the shared Pop Quiz hologram
+encounter (solo or co-op). Regular Bardagulan PvP runs separately.
+Use **F** (slap), **G** (tsinelas), **Q** (meme), **R** (block), and **Space**
+(dodge), or the matching on-screen buttons. Step out of the warning circle,
+dodge spreading quiz orbs, and attack during the recovery window for bonus
+damage. The hologram has two phases and clears at zero power. Players can
+leave at any time; the raid resets when all participants leave.
+The portrait is a user-supplied reference for a fictional campus game character.
+
+Run the server raid tests with `PYTHONPATH=backend python -m unittest discover -s backend/tests -v`.

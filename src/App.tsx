@@ -15,8 +15,8 @@ import { RoomView } from './components/RoomView'
 import { EmoteMenu } from './components/EmoteMenu'
 import { QuestBoard } from './components/QuestBoard'
 import { ArenaPanel } from './components/ArenaPanel'
-import { ARENA_KEYS, ARENA_ROOM } from './game/arena'
-import type { ArenaEffect, ArenaMove } from './game/arena'
+import { ARENA_KEYS, ARENA_ROOM, BOSS_ID } from './game/arena'
+import type { ArenaEffect, ArenaMode, ArenaMove } from './game/arena'
 import { emoteAsset } from './game/emotes'
 import { useNeighborhood } from './game/useNeighborhood'
 import { GameStats } from './components/GameStats'
@@ -141,8 +141,8 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
     for (const e of arenaEffects) {
       if (seenEffects.current.has(e)) continue
       seenEffects.current.add(e)
-      if (e.ko && e.attacker === myId) neighborhood.bump('brawlWins', 100)
-      if (e.ko && e.target === myId) neighborhood.bump('brawlLosses')
+      if (e.ko && e.attacker === myId && e.target !== BOSS_ID) neighborhood.bump('brawlWins', 100)
+      if (e.ko && e.target === myId && e.attacker !== BOSS_ID) neighborhood.bump('brawlLosses')
       if (e.target === myId && (e.ko || (e.move === 'meme' && e.outcome === 'hit'))) {
         targetRef.current = null
         keysRef.current.clear()
@@ -184,11 +184,11 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
     if (!emotes.sound || !window.AudioContext) return
     try { audioRef.current ??= new AudioContext(); void audioRef.current.resume().catch(() => {}) } catch { /* silent if unavailable */ }
   }
-  const enterArena = () => {
+  const enterArena = (mode: ArenaMode = 'pvp') => {
     if (phase !== 'free' || transitioning || dialogueRef.current || fighter) return
     resumeFightAudio()
     neighborhood.stopShot(); clearInput()
-    joinArena(true)
+    joinArena(true, mode)
   }
   const exitArena = () => { clearInput(); joinArena(false) }
   const combatAction = (move: ArenaMove) => {
@@ -462,7 +462,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
       </header>
 
       <div className={`stage${phase === 'running' ? ' night' : ''}${danger && !modal ? ' danger' : ''}${phase === 'free' && neighborhood.eventDef.id === 'brownout' && !neighborhood.eventComplete ? ' brownout-event' : ''}`}>
-        {phase === 'free' && !dialogue && !fighter && (
+        {phase === 'free' && !dialogue && !fighter && roomId !== ARENA_ROOM && (
           <button className="hunt-launch" disabled={transitioning} onClick={startHunt}>
             Campus Chase · Play
           </button>
@@ -514,7 +514,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
         />
         <Hud roomName={room.name} online={online} status={status} />
         {phase === 'free' && roomId === ARENA_ROOM && !dialogue && !transitioning && (
-          <ArenaPanel arena={arena} fighter={fighter} myId={myId} status={status} now={arenaNow} effects={arenaEffects} onJoin={enterArena} onLeave={exitArena} onMove={combatAction} />
+          <ArenaPanel arena={arena} fighter={fighter} myId={myId} status={status} now={arenaNow} effects={arenaEffects} onJoin={() => enterArena('pvp')} onRaid={() => enterArena('raid')} onLeave={exitArena} onMove={combatAction} />
         )}
         {phase === 'free' && !dialogue && !transitioning && !fighter && (
           <QuestBoard game={neighborhood} room={roomId} hidden={objectivesHidden} onToggleVisibility={toggleObjectives} onShoot={interact} onHunt={startHunt} onOpen={clearInput} />

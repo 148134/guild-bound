@@ -68,8 +68,8 @@ export const rooms: Record<string, RoomDef> = {
       obstacle('landmark-right-edge-bed', 737, 166, 63, 45),
     ],
     doors: [
-      exit('landmark-to-canteen', 'Canteen', 495, 119, 50, 37, UMTC_CANTEEN_ROOM_ID, 360, 290),
-      exit('landmark-to-court', 'Campus Court', 695, 317, 86, 40, UMTC_COURT_ROOM_ID, 400, 270),
+      exit('landmark-to-canteen', 'Canteen', 695, 317, 86, 40, UMTC_CANTEEN_ROOM_ID, 360, 290),
+      exit('landmark-to-court', 'Campus Court', 151, 171, 100, 38, UMTC_COURT_ROOM_ID, 400, 270),
       exit('landmark-to-campus', 'UMTC Campus', 78, 397, 108, 31, UMTC_ROOM_ID, 400, 300),
     ],
     npcs: [],

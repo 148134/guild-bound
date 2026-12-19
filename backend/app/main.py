@@ -4,6 +4,7 @@ import math
 import os
 import time
 from dataclasses import dataclass
+from contextlib import asynccontextmanager, suppress
 from uuid import uuid4
 
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -39,7 +40,17 @@ ALLOWED_ORIGINS = [
     if o.strip()
 ]
 
-app = FastAPI(title="UMTC Campus Sim Multiplayer Server")
+@asynccontextmanager
+async def lifespan(_app):
+    task = asyncio.create_task(boss_loop())
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
+
+app = FastAPI(title="UMTC Campus Sim Multiplayer Server", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
@@ -188,6 +199,29 @@ async def respawn_fighter(guest_id: str, player: Player, fighter: Fighter):
     await broadcast_arena()
 
 
+async def boss_loop():
+    # Server clock continues even while every player stands still.
+    while True:
+        await asyncio.sleep(.10)
+        players = manager.rooms.get(ARENA_ROOM, {})
+        was_active = arena.boss is not None
+        arena.sync_boss(players)
+        if arena.boss is None:
+            if was_active:
+                await broadcast_arena()
+            continue
+        if arena.boss.stage == "cleared":
+            continue
+        events = arena.tick_boss(players)
+        for effect in events:
+            if effect["ko"]:
+                target = players.get(effect["target"])
+                if target is not None and target.fighter is not None:
+                    asyncio.create_task(respawn_fighter(effect["target"], target, target.fighter))
+            await manager.broadcast(ARENA_ROOM, {"type": "arena_effect", "effect": effect})
+        await broadcast_arena()
+
+
 async def broadcast_neighborhood():
     message = {"type": "neighborhood_event", "event": neighborhood.snapshot()}
     await asyncio.gather(*(manager.broadcast(room, message) for room in list(manager.rooms)))
@@ -283,8 +317,11 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                     now = time.monotonic()
                     if packet["type"] == "arena_join":
                         join = packet.get("join")
-                        if join is True and player.fighter is None and in_court(player.state) and now - player.last_arena_toggle >= 3:
-                            player.fighter = new_fighter()
+                        mode = packet.get("mode", "pvp")
+                        if mode not in ("pvp", "raid"):
+                            continue
+                        if join is True and player.fighter is None and (mode != "raid" or arena.boss is None or arena.boss.stage != "cleared") and in_court(player.state) and now - player.last_arena_toggle >= 3:
+                            player.fighter = new_fighter(mode)
                             player.last_arena_toggle = now
                             arena.changed()
                             await broadcast_arena()

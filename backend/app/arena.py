@@ -5,6 +5,7 @@ status effects and knockout rewards are calculated here, not by the browser.
 import math
 import time
 from dataclasses import dataclass, field
+from .boss import BOSS_ID, Boss
 
 ARENA_ROOM = "umtc-court"
 RESPAWN_SECONDS = 3.0
@@ -22,6 +23,7 @@ SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 
 @dataclass
 class Fighter:
+    mode: str = "pvp"
     hp: int = MAX_HP
     wins: int = 0
     losses: int = 0
@@ -31,10 +33,11 @@ class Fighter:
     stun_until: float = 0.0
     down_until: float = 0.0
     shield_until: float = 0.0
+    raid_hit_until: float = 0.0
 
 
-def new_fighter() -> Fighter:
-    return Fighter(shield_until=time.monotonic() + 1.5)
+def new_fighter(mode: str = "pvp") -> Fighter:
+    return Fighter(mode=mode, shield_until=time.monotonic() + 1.5)
 
 
 def _remaining(deadline: float, now: float) -> int:
@@ -44,6 +47,7 @@ def _remaining(deadline: float, now: float) -> int:
 def fighter_wire(f: Fighter, now: float) -> dict:
     return {
         "hp": f.hp,
+        "mode": f.mode,
         "wins": f.wins,
         "losses": f.losses,
         "blockMs": _remaining(f.block_until, now),
@@ -62,14 +66,26 @@ def in_court(state: dict | None) -> bool:
 class Arena:
     def __init__(self):
         self.revision = 0
+        self.boss: Boss | None = None
 
     def changed(self):
         self.revision += 1
 
+    def sync_boss(self, players: dict):
+        active = any(p.fighter is not None and p.fighter.mode == "raid" for p in players.values())
+        if active and self.boss is None:
+            self.boss = Boss()
+            self.changed()
+        elif not active and self.boss is not None:
+            self.boss = None
+            self.changed()
+
     def snapshot(self, players: dict) -> dict:
+        self.sync_boss(players)
         now = time.monotonic()
         return {
             "revision": self.revision,
+            "boss": self.boss.wire(now) if self.boss else None,
             "fighters": {gid: fighter_wire(p.fighter, now) for gid, p in players.items() if p.fighter is not None},
         }
 
@@ -79,7 +95,7 @@ class Arena:
             return None
         f = player.fighter
         now = time.monotonic()
-        if f is None or f.hp <= 0 or f.stun_until > now or f.cooldowns.get(move, 0) > now:
+        if f is None or (f.mode == "raid" and self.boss is not None and self.boss.stage == "cleared") or f.hp <= 0 or f.stun_until > now or f.cooldowns.get(move, 0) > now:
             return None
         cooldown, reach, damage = MOVES[move]
         f.cooldowns[move] = now + cooldown
@@ -98,10 +114,31 @@ class Arena:
         else:
             # Attacking ends the spawn shield. Pick the nearest eligible fighter.
             f.shield_until = 0
+            if f.mode == "raid":
+                boss = self.boss
+                if boss and boss.hp > 0 and math.hypot(boss.x-px, boss.y-py) <= reach + 26:
+                    event["target"] = BOSS_ID
+                    event["destination"] = {"x": boss.x, "y": boss.y}
+                    # Recovery is the attack window; boosted counter damage.
+                    dealt = min(boss.hp, damage + (6 if boss.stage == "recover" else 0))
+                    boss.hp -= dealt
+                    event["damage"] = dealt
+                    event["outcome"] = "hit"
+                    if boss.hp == 0:
+                        boss.defeat()
+                        event["ko"] = True
+                else:
+                    direction = player.state["dir"]
+                    length = math.hypot(direction["x"], direction["y"]) or 1
+                    event["destination"] = {"x": px + direction["x"]/length*min(reach,100),
+                                            "y": py + direction["y"]/length*min(reach,100)}
+                self.changed()
+                event["id"] = self.revision
+                return event
             candidates = []
             for other_id, other in players.items():
                 target = other.fighter
-                if other_id == gid or target is None or target.hp <= 0 or not in_court(other.state):
+                if other_id == gid or target is None or target.mode != "pvp" or target.hp <= 0 or not in_court(other.state):
                     continue
                 gap = math.hypot(other.state["x"] - px, other.state["y"] - py)
                 if gap <= reach:
@@ -141,6 +178,48 @@ class Arena:
         event["id"] = self.revision
         return event
 
+    def tick_boss(self, players: dict) -> list[dict]:
+        self.sync_boss(players)
+        boss = self.boss
+        if boss is None or boss.stage == "cleared":
+            return []
+        now = time.monotonic()
+        events = []
+        def event(gid, destination, move, damage=0, outcome="miss", ko=False):
+            self.changed()
+            events.append({"id": self.revision, "attacker": BOSS_ID, "target": gid,
+                           "origin": {"x": boss.x, "y": boss.y}, "destination": destination,
+                           "move": move, "damage": damage, "outcome": outcome, "ko": ko})
+        def hit(gid, player, damage, move):
+            f = player.fighter
+            if f is None or f.mode != "raid" or f.hp <= 0 or not in_court(player.state):
+                return
+            # A short grace period prevents several overlapping orbs deleting a cat in one frame.
+            if move == "slipper" and f.raid_hit_until > now:
+                return
+            dest = {"x": player.state["x"], "y": player.state["y"]}
+            if f.shield_until > now:
+                event(gid, dest, move, outcome="shield")
+            elif f.dodge_until > now:
+                event(gid, dest, move, outcome="dodged")
+            else:
+                blocked = f.block_until > now
+                damage = min(f.hp, max(1, round(damage*.35)) if blocked else damage)
+                f.hp -= damage
+                if move == "slipper":
+                    f.raid_hit_until = now + .30
+                ko = f.hp == 0
+                if ko:
+                    f.down_until = now + RESPAWN_SECONDS
+                    f.stun_until = f.block_until = f.dodge_until = 0
+                    f.losses += 1
+                event(gid, dest, move, damage, "blocked" if blocked else "hit", ko)
+        def cast(attack):
+            event(None, {"x": boss.x, "y": boss.y}, "slap" if attack == "sweep" else "meme")
+        boss.tick(players, now, hit, cast)
+        self.changed()
+        return events
+
     def respawn(self, player, fighter: Fighter) -> dict | None:
         if player.fighter is not fighter or fighter.hp != 0:
             return None
@@ -148,6 +227,7 @@ class Arena:
         fighter.hp = MAX_HP
         fighter.down_until = fighter.stun_until = fighter.block_until = fighter.dodge_until = 0
         fighter.shield_until = time.monotonic() + 1.8
+        fighter.raid_hit_until = 0
         fighter.cooldowns.clear()
         player.state = {"x": x, "y": y, "dir": {"x": 0, "y": 1}}
         self.changed()

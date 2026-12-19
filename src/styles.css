@@ -706,3 +706,28 @@ kbd { background: #29354d; color: white; }
 .campus-travel:disabled { cursor: not-allowed; }
 @media (max-width: 760px), (max-height: 550px) { .game-app .campus-travel { max-width: 140px; } }
 .pixel-fx-atlas { image-rendering: pixelated; pointer-events: none; }
+
+
+/* Shared campus boss challenge — the battle HUD stays clear of mobile movement. */
+.boss-join { display:flex; align-items:center; gap:8px; justify-content:center; background:#b6d8ff !important; }
+.boss-join img { width:28px; height:28px; object-fit:cover; border-radius:50%; border:2px solid #29354d; }
+.boss-hud { position:absolute; z-index:9; left:50%; top:38px; transform:translateX(-50%); width:min(310px,45%); padding:7px; border:2px solid #29354d; border-radius:11px; background:#fff5db; color:#29354d; box-shadow:0 3px 0 #29354d; display:flex; gap:8px; align-items:center; pointer-events:none; }
+.boss-hud img { width:40px; height:40px; object-fit:cover; border:2px solid #29354d; border-radius:8px; }
+.boss-hud-body { flex:1; min-width:0; display:grid; gap:3px; }
+.boss-hud-title { display:flex; align-items:center; justify-content:space-between; gap:4px; font-size:.82rem; }
+.boss-hud-title span,.boss-hud small { font-weight:800; font-size:.65rem; }
+.boss-health { position:relative; height:17px; overflow:hidden; border-radius:5px; border:2px solid #29354d; background:#d5cbe6; }
+.boss-health span { position:absolute; inset:0 auto 0 0; background:linear-gradient(90deg,#8558c9,#ff719b); transition:width .15s linear; }
+.boss-health b { position:absolute; inset:0; display:grid; place-items:center; font-size:.68rem; color:#fff; text-shadow:0 1px 2px #222; }
+.boss-hologram.cleared { opacity:.7; }
+@media (max-width:700px), (max-height:500px) and (orientation:landscape) {
+  .boss-hud { top:35px; left:60%; width:min(215px,37%); padding:4px; gap:4px; }
+  .boss-hud img { width:26px; height:26px; border-radius:5px; }
+  .boss-hud-title { font-size:.64rem; }
+  .boss-hud-title span,.boss-hud small { font-size:.55rem; }
+  .boss-health { height:13px; }
+  .boss-health b { font-size:.55rem; }
+  .boss-join img { width:20px; height:20px; }
+  .arena-entry { bottom:8px; }
+}
+@media(prefers-reduced-motion:reduce) { .boss-health span { transition:none; } }
