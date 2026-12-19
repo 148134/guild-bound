@@ -11,7 +11,6 @@ import { DialogBox } from './components/DialogBox'
 import { Hud, InteractPrompt } from './components/Hud'
 import { RoomView } from './components/RoomView'
 import { GameStats } from './components/GameStats'
-import { DevPanel } from './components/DevPanel'
 import { useVoice } from './game/useVoice'
 import { VoiceControls } from './components/VoiceControls'
 import { useGameState } from './game/useGameState'
@@ -29,7 +28,7 @@ export default function App() {
 }
 
 function Game({ name }: { name: string }) {
-  const { state: game, dispatch } = useGameState()
+  const { state: game } = useGameState()
   const [roomId, setRoomId] = useState(START_ROOM_ID)
   const [player, setPlayer] = useState<PlayerState>(() => ({
     ...rooms[START_ROOM_ID].spawn,
@@ -257,7 +256,6 @@ function Game({ name }: { name: string }) {
         />
       </div>
 
-      <DevPanel dispatch={dispatch} />
     </div>
   )
 }
