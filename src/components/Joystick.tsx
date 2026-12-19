@@ -39,6 +39,8 @@ export function Joystick({ joyRef }: { joyRef: MutableRefObject<Vec> }) {
   }
 
   const start = (e: PointerEvent) => {
+    // Only the original finger owns movement. Other fingers can press attack buttons.
+    if (pointerId.current !== null || e.button !== 0) return
     const r = baseRef.current?.getBoundingClientRect()
     if (!r) return
     e.preventDefault()
@@ -61,6 +63,7 @@ export function Joystick({ joyRef }: { joyRef: MutableRefObject<Vec> }) {
     <div
       ref={baseRef}
       className="joystick"
+      onContextMenu={e => e.preventDefault()}
       onPointerDown={start}
       onPointerMove={(e) => pointerId.current === e.pointerId && update(e)}
       onPointerUp={end}

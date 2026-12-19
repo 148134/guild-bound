@@ -6,6 +6,7 @@ import type { RemotePlayer } from '../game/useMultiplayer'
 import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { BOSS_ID } from '../game/arena'
+import { advanceShake, cameraSize, combatImpulse } from '../game/camera'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
@@ -43,8 +44,6 @@ interface Props {
   chestsReady?: number
 }
 
-/** Camera zoom: 1 = whole room visible, 2 = half the room visible. */
-const CAMERA_ZOOM = 1.8
 /** Higher = camera catches up to the player faster. */
 const CAMERA_STIFFNESS = 8
 
@@ -290,6 +289,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   const handledSeq = useRef(lastEvent?.seq ?? 0)
   const onPopupDone = useCallback((id: number) => setPopups((list) => list.filter((p) => p.id !== id)), [])
 
+  const raiding = !!myId && arena?.fighters[myId]?.mode === 'raid'
   const seenCombat = useRef(new WeakSet<ArenaEffect>())
   const combatPoses = useRef(new Map<string, CombatPose>())
   useEffect(() => {
@@ -306,12 +306,15 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       const started = performance.now()
       if (event.move !== 'block' && event.move !== 'dodge') combatPoses.current.set(event.attacker === myId ? ME : event.attacker, { started, dir: direction, hit: false })
       if (event.target && event.damage) combatPoses.current.set(event.target === myId ? ME : event.target, { started, dir: direction, hit: true })
-      if (!event.damage || (event.attacker !== myId && event.target !== myId)) continue
-      const dur = event.ko ? .34 : .16
-      const amp = event.ko ? 5 : event.outcome === 'blocked' ? 1.5 : 2.8
-      shakeRef.current = { ...shakeRef.current, t: dur, dur, amp }
+      const distance = Math.hypot(event.origin.x - posRef.current.x, event.origin.y - posRef.current.y)
+      const kick = combatImpulse(event, myId, raiding, distance)
+      const shake = shakeRef.current
+      // A simultaneous smaller hit must not cancel a heavy impact.
+      if (kick && kick.amp >= shake.amp * (shake.t / shake.dur) ** 1.5) {
+        Object.assign(shake, kick, { t: kick.dur })
+      }
     }
-  }, [arenaEffects, myId])
+  }, [arenaEffects, myId, raiding, posRef])
 
   // React to game events: shake the camera, float the XP gained above your cat.
   useEffect(() => {
@@ -337,10 +340,21 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   }, [lastEvent])
 
   // Camera follows the player, smoothed and clamped so it never shows outside the room.
-  const zoom = room.cameraZoom ?? CAMERA_ZOOM
-  const cameraLift = room.cameraLift ?? 0
-  const viewW = WORLD_W / zoom
-  const viewH = WORLD_H / zoom
+  const cameraLift = raiding ? 32 : (room.cameraLift ?? 12)
+  const [{ viewW, viewH }, setView] = useState(() => cameraSize(WORLD_W, WORLD_H))
+  useLayoutEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    // Use local layout dimensions, which stay in game axes even when CSS rotates a phone.
+    const measure = () => {
+      const size = cameraSize(svg.clientWidth, svg.clientHeight)
+      setView(prev => prev.viewW === size.viewW && prev.viewH === size.viewH ? prev : size)
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [])
   const camRef = useRef({ x: posRef.current.x, y: posRef.current.y - cameraLift, roomId: room.id })
 
   const nodes = useRef(new Map<string, Node>())
@@ -395,8 +409,12 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       const c = camRef.current
       const s = shakeRef.current
       const limits = room.cameraBounds ?? { x: 0, y: 0, w: WORLD_W, h: WORLD_H }
-      const x = Math.min(Math.max(c.x - viewW / 2, limits.x), Math.max(limits.x, limits.x + limits.w - viewW)) + s.ox
-      const y = Math.min(Math.max(c.y - viewH / 2, limits.y), Math.max(limits.y, limits.y + limits.h - viewH)) + s.oy
+      const edgeX = Math.max(limits.x, limits.x + limits.w - viewW)
+      const edgeY = Math.max(limits.y, limits.y + limits.h - viewH)
+      const baseX = Math.min(Math.max(c.x - viewW / 2, limits.x), edgeX)
+      const baseY = Math.min(Math.max(c.y - viewH / 2, limits.y), edgeY)
+      const x = Math.min(edgeX, Math.max(limits.x, baseX + s.ox))
+      const y = Math.min(edgeY, Math.max(limits.y, baseY + s.oy))
       // Fade the entire sign as it scrolls out instead of leaving a sliver at the edge.
       if (labels) for (let i = 0; i < labels.length; i++) {
         const label = labels[i] as SVGGElement
@@ -424,17 +442,8 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       c.x += (target.x - c.x) * k
       c.y += (target.y - cameraLift - c.y) * k
 
-      // Screen shake: random offset that decays quadratically to nothing.
       const s = shakeRef.current
-      if (s.t > 0) {
-        s.t = Math.max(0, s.t - dt)
-        const m = s.amp * (s.t / s.dur) ** 2
-        s.ox = (Math.random() * 2 - 1) * m
-        s.oy = (Math.random() * 2 - 1) * m
-      } else {
-        s.ox = 0
-        s.oy = 0
-      }
+      if (s.t > 0) advanceShake(s, dt)
       apply()
 
       for (const id of nodes.current.keys()) {

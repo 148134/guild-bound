@@ -844,3 +844,40 @@ body {
 @media (min-width:901px) and (min-height:551px) {
   .boss-hud { top:48px; }
 }
+
+/* Independent movement and action pointers, including iOS long presses. */
+.stage .joystick, .stage .arena-actions, .stage .arena-actions button {
+  touch-action:none;
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+.arena-actions button > * { pointer-events:none; }
+
+/* Landscape phones need the same bounded play area as portrait-locked phones. */
+@media (orientation:landscape) and (pointer:coarse) and (max-height:550px) {
+  .app.game-app { height:100vh; height:100dvh; padding:5px; gap:5px; overflow:hidden; }
+  .game-app .stage { flex:1; min-height:0; aspect-ratio:auto; }
+  .game-app .game-voice-slot { flex:0 0 34px; min-height:0; overflow:auto; }
+  .game-voice-slot > .voice-bar { flex-wrap:nowrap; white-space:nowrap; }
+  .game-app .chip-hint { display:none; }
+  .game-app .hud { top:5px; left:6px; right:6px; }
+  .game-app .joystick { left:12px; bottom:10px; }
+}
+/* Fit the stage inside short windows without scaling the HUD with the world. */
+@media (orientation:landscape) {
+  .app.game-app { max-height:100vh; max-height:100dvh; }
+  .game-app .stage { min-height:0; flex-shrink:1; }
+  .game-header,.game-voice-slot { flex-shrink:0; }
+}
+@media (max-height:550px), (orientation:portrait) and (max-width:700px) and (pointer:coarse) {
+  .stage:has(.boss-hud) .hud { display:none; }
+  .stage:has(.boss-hud) .arena-status { top:5px; }
+  .stage:has(.boss-hud) .emote-menu { top:5px; }
+  .stage .boss-hud { top:5px; left:53%; width:min(230px,36%); padding:3px 5px; }
+  .stage .boss-hud img { width:25px; height:25px; }
+  .stage .boss-hud-body { gap:1px; }
+  .stage .boss-hud small { display:none; }
+  .stage .boss-hud-title { font-size:.67rem; }
+  .stage .boss-health { height:13px; }
+}

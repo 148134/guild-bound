@@ -76,7 +76,22 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, onJoin,
     <div className="arena-actions" aria-label="Combat controls">
       {ARENA_MOVES.map(m => {
         const cd = Math.max(0, (fighter.cooldowns[m.id] ?? 0) - now)
-        return <button key={m.id} type="button" title={m.description} disabled={cleared || down || stunned || cd > 0} onClick={() => onMove(m.id)}>
+        const disabled = cleared || down || stunned || cd > 0
+        return <button key={m.id} type="button" title={m.description} disabled={disabled}
+          onPointerDown={e => {
+            // A second finger often produces no click while the stick is captured.
+            // Accept non-primary pointers and dispatch exactly once, on contact.
+            if (disabled || e.button !== 0) return
+            e.preventDefault()
+            e.stopPropagation()
+            onMove(m.id)
+          }}
+          onClick={e => {
+            // Keyboard and assistive activation have no preceding pointer press.
+            if (!disabled && e.detail === 0) onMove(m.id)
+          }}
+          onContextMenu={e => e.preventDefault()}
+        >
           <span>{m.icon}</span><b>{m.title}</b><small>{cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
         </button>
       })}

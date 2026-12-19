@@ -20,9 +20,7 @@ export const rooms: Record<string, RoomDef> = {
   [UMTC_ROOM_ID]: {
     id: UMTC_ROOM_ID,
     name: 'UMTC · Campus Commons',
-    // A wider, upward-biased camera keeps the campus sign and covered walkway in view.
-    cameraZoom: 1.35,
-    cameraLift: 50,
+    cameraLift: 24,
     bounds: { x: 16, y: 178, w: 768, h: 268 },
     spawn: { x: 400, y: 300 },
     props: [
@@ -50,9 +48,7 @@ export const rooms: Record<string, RoomDef> = {
   [UMTC_LANDMARK_ROOM_ID]: {
     id: UMTC_LANDMARK_ROOM_ID,
     name: 'UMTC · Landmark Plaza',
-    // Wide 16:9 landmark artwork: show the courtyard at a sensible scale for the cats.
-    cameraZoom: 1.12,
-    cameraLift: 55,
+    cameraLift: 24,
     bounds: { x: 18, y: 150, w: 764, h: 297 },
     spawn: { x: 400, y: 305 },
     props: [
@@ -77,7 +73,7 @@ export const rooms: Record<string, RoomDef> = {
   [UMTC_CANTEEN_ROOM_ID]: {
     id: UMTC_CANTEEN_ROOM_ID,
     name: 'UMTC · Canteen',
-    cameraZoom: 1.3, cameraLift: 50,
+    cameraLift: 24,
     bounds: { x: 18, y: 165, w: 764, h: 282 },
     spawn: { x: 360, y: 290 },
     props: [
@@ -101,7 +97,7 @@ export const rooms: Record<string, RoomDef> = {
   [UMTC_COURT_ROOM_ID]: {
     id: UMTC_COURT_ROOM_ID,
     name: 'UMTC · Campus Court',
-    cameraZoom: 1.22, cameraLift: 36,
+    cameraLift: 12,
     bounds: { x: 18, y: 203, w: 764, h: 244 },
     spawn: { x: 400, y: 270 },
     props: [

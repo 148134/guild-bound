@@ -41,7 +41,6 @@ export interface PropDef {
 export interface RoomDef {
   id: string
   name: string
-  cameraZoom?: number
   cameraLift?: number
   /** Optional camera limits for a photo that does not span the entire world. */
   cameraBounds?: Rect
