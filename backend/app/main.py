@@ -9,6 +9,8 @@ from uuid import uuid4
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
+from .classroom import router as classroom_router
+
 # --- Config -----------------------------------------------------------------
 
 WORLD_W, WORLD_H = 800, 500
@@ -44,6 +46,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(classroom_router)
 
 
 # --- Validation ---------------------------------------------------------------
