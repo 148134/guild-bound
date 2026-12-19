@@ -6,17 +6,18 @@ import type { Seated } from './useClassroom'
 const layouts = {
   west: {
     name: 'Library', board: [722, 98, 255, 124], lecturer: [608, 323],
-    seats: [[720, 617], [844, 650], [966, 617], [670, 514], [1017, 514], [844, 407]],
+    seats: [[720, 589], [844, 607], [966, 589], [670, 506], [1017, 506], [844, 400]],
   },
   east: {
     name: 'Observatory', board: [658, 106, 352, 152], lecturer: [556, 367],
-    seats: [[619, 652], [836, 652], [1052, 652], [619, 465], [836, 465], [1052, 465]],
+    seats: [[619, 617], [836, 617], [1052, 617], [619, 466], [836, 466], [1052, 466]],
   },
 }
 
 function Cat({ skin, cx, bottom, h, back = false, dim = false }: { skin: number; cx: number; bottom: number; h: number; back?: boolean; dim?: boolean }) {
   const def = SKINS[skin] ?? SKINS[0]
-  const w = h * def.aspect
+  // Seated sprites share a 154 × 224 canvas. Standing skins vary in width.
+  const w = h * (back ? 154 / 224 : def.aspect)
   return (
     <image
       href={back ? def.src.replace('skins/cat', 'skins/back/cat') : def.src}
@@ -26,7 +27,7 @@ function Cat({ skin, cx, bottom, h, back = false, dim = false }: { skin: number;
       height={h}
       preserveAspectRatio="xMidYMax meet"
       opacity={dim ? 0.45 : 1}
-      style={{ imageRendering: 'pixelated' }}
+      style={{ imageRendering: 'auto' }}
     />
   )
 }
@@ -75,7 +76,7 @@ export function ClassroomView({
           <Cat skin={lecturerSkin} cx={lx} bottom={ly} h={142} dim={!lecturerOnline} />
           {students.map(student => {
             const seat = layout.seats[student.seat]
-            return seat && <Cat key={student.id} skin={student.skin} cx={seat[0]} bottom={seat[1]} h={106} back />
+            return seat && <Cat key={student.id} skin={student.skin} cx={seat[0]} bottom={seat[1]} h={112} back />
           })}
         </svg>
         <button className="class-board-text" type="button" onClick={() => setExpanded(!expanded)}
