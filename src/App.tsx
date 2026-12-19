@@ -29,6 +29,7 @@ import type { Profile } from './components/NameGate'
 import { Lobby } from './classroom/Lobby'
 import type { Entry } from './classroom/Lobby'
 import { ClassroomPage } from './classroom/ClassroomPage'
+import { ClassroomEntrance } from './classroom/ClassroomEntrance'
 
 const FADE_MS = 140
 const mapCache = new Map<string, Promise<void>>()
@@ -54,18 +55,19 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
 
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
-  const [mode, setMode] = useState<'game' | 'lobby'>('game')
+  const [mode, setMode] = useState<'game' | 'entrance' | 'lobby'>('game')
   const [worldRoom, setWorldRoom] = useState(START_ROOM_ID)
   const [scenery, setScenery] = useState<'west' | 'east'>('west')
   const [entry, setEntry] = useState<Entry | null>(null)
 
   if (!profile) return <NameGate onSubmit={setProfile} />
   if (entry) return <ClassroomPage initialRoom={scenery} code={entry.code} name={profile.name} skin={profile.skin} token={entry.token} onLeave={() => setEntry(null)} />
+  if (mode === 'entrance') return <ClassroomEntrance onContinue={() => setMode('lobby')} onBack={() => setMode('game')} />
   if (mode === 'lobby') return <Lobby name={profile.name} skin={profile.skin} onEnter={setEntry} onBack={() => setMode('game')} />
   return <Game initialRoom={worldRoom} name={profile.name} skin={profile.skin} onClassrooms={(roomId) => {
     setWorldRoom(roomId)
     setScenery(roomId === 'east-chamber' ? 'east' : 'west')
-    setMode('lobby')
+    setMode('entrance')
   }} />
 }
 
