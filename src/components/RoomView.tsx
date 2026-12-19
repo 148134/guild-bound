@@ -367,6 +367,9 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     return () => observer.disconnect()
   }, [])
   const camRef = useRef({ x: posRef.current.x, y: posRef.current.y - cameraLift, roomId: room.id })
+  // Cinematic ultimate: close-up while charging, snap back out ~350ms before release for the strike.
+  const castClock = useRef<{ start: number; total: number } | null>(null)
+  const zoomRef = useRef(1)
 
   const nodes = useRef(new Map<string, Node>())
   const anims = useRef(new Map<string, Anim>())
@@ -419,23 +422,25 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     const apply = () => {
       const c = camRef.current
       const s = shakeRef.current
+      const z = zoomRef.current
+      const vw = viewW / z, vh = viewH / z
       const limits = room.cameraBounds ?? { x: 0, y: 0, w: WORLD_W, h: WORLD_H }
-      const edgeX = Math.max(limits.x, limits.x + limits.w - viewW)
-      const edgeY = Math.max(limits.y, limits.y + limits.h - viewH)
-      const baseX = Math.min(Math.max(c.x - viewW / 2, limits.x), edgeX)
-      const baseY = Math.min(Math.max(c.y - viewH / 2, limits.y), edgeY)
+      const edgeX = Math.max(limits.x, limits.x + limits.w - vw)
+      const edgeY = Math.max(limits.y, limits.y + limits.h - vh)
+      const baseX = Math.min(Math.max(c.x - vw / 2, limits.x), edgeX)
+      const baseY = Math.min(Math.max(c.y - vh / 2, limits.y), edgeY)
       const x = Math.min(edgeX, Math.max(limits.x, baseX + s.ox))
       const y = Math.min(edgeY, Math.max(limits.y, baseY + s.oy))
       // Fade the entire sign as it scrolls out instead of leaving a sliver at the edge.
       if (labels) for (let i = 0; i < labels.length; i++) {
         const label = labels[i] as SVGGElement
         const cx = Number(label.dataset.cx), cy = Number(label.dataset.cy)
-        const margin = Math.min(cx - x, x + viewW - cx) - Number(label.dataset.half)
-        const vertical = Math.min(cy - y, y + viewH - cy) - 10
+        const margin = Math.min(cx - x, x + vw - cx) - Number(label.dataset.half)
+        const vertical = Math.min(cy - y, y + vh - cy) - 10
         const opacity = String(Math.min(1, Math.max(0, Math.min(margin, vertical) / 6)))
         if (label.style.opacity !== opacity) label.style.opacity = opacity
       }
-      svgRef.current?.setAttribute('viewBox', `${x} ${y} ${viewW} ${viewH}`)
+      svgRef.current?.setAttribute('viewBox', `${x} ${y} ${vw} ${vh}`)
     }
     if (camRef.current.roomId !== room.id) {
       camRef.current = { x: posRef.current.x, y: posRef.current.y - cameraLift, roomId: room.id } // snap on room change
@@ -452,6 +457,12 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       const target = posRef.current
       c.x += (target.x - c.x) * k
       c.y += (target.y - cameraLift - c.y) * k
+
+      const clock = castClock.current
+      const left = clock ? clock.total - (now - clock.start) : 0
+      const closeUp = clock && left > 350 && !prefersReducedMotion()
+      const zk = 1 - Math.exp(-(closeUp ? 6 : 14) * dt)
+      zoomRef.current += ((closeUp ? 1.45 : 1) - zoomRef.current) * zk
 
       const s = shakeRef.current
       if (s.t > 0) advanceShake(s, dt)
@@ -504,6 +515,10 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
 
   const casts = Object.entries(arena?.fighters ?? {}).flatMap(([key, f]) =>
     f.cast ? [{key, cast:f.cast, skin:f.skin ?? 0}] : [])
+  const myCast = selfFighter?.cast
+  if (myCast && KITS[selfFighter?.skin ?? 0]) {
+    if (!castClock.current) castClock.current = { start: performance.now(), total: myCast.remainingMs }
+  } else castClock.current = null
   const boss = arena?.boss
   if (boss) {
     const hit = [...arenaEffects].reverse().find(e => e.target === BOSS_ID && e.damage > 0)
