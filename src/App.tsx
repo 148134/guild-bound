@@ -13,6 +13,7 @@ import { RoomView } from './components/RoomView'
 import { GameStats } from './components/GameStats'
 import { DevPanel } from './components/DevPanel'
 import { useGameState } from './game/useGameState'
+import { NameGate, loadName } from './components/NameGate'
 
 const FADE_MS = 260
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'])
@@ -21,6 +22,11 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
   a === b || (!!a && !!b && a.kind === b.kind && a.id === b.id)
 
 export default function App() {
+  const [name, setName] = useState(loadName)
+  return name ? <Game name={name} /> : <NameGate onSubmit={setName} />
+}
+
+function Game({ name }: { name: string }) {
   const { state: game, dispatch } = useGameState()
   const [roomId, setRoomId] = useState(START_ROOM_ID)
   const [player, setPlayer] = useState<PlayerState>(() => ({
@@ -41,7 +47,7 @@ export default function App() {
   const transitionRef = useRef(false)
   const timersRef = useRef<number[]>([])
 
-  const { others, online, status } = useMultiplayer(roomId, posRef, dirRef)
+  const { others, online, status } = useMultiplayer(roomId, name, posRef, dirRef)
 
   const room = rooms[roomId]
 
@@ -223,16 +229,9 @@ export default function App() {
       </header>
 
       <div className="stage">
-        <RoomView room={room} player={player} others={others} nearby={nearby} onMoveTo={moveTo} />
-        <Hud roomName={room.name} />
+        <RoomView room={room} player={player} name={name} others={others} nearby={nearby} onMoveTo={moveTo} />
+        <Hud roomName={room.name} online={online} status={status} />
         <GameStats state={game} />
-        <span className="chip net-chip">
-          {status === 'online'
-            ? `🟢 ${online ?? 1} in room`
-            : status === 'connecting'
-              ? '🟡 Connecting…'
-              : '⚪ Offline'}
-        </span>
         {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
 
         <AnimatePresence>
