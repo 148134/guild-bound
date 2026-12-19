@@ -3,12 +3,14 @@ import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
+import { RemotePlayerShape } from './RemotePlayerShape'
 import type { DoorDef, Nearby, NpcDef, PlayerState, PropDef, RoomDef, Vec } from '../game/types'
 
 interface Props {
   room: RoomDef
   player: PlayerState
   others?: RemotePlayer[]
+  name?: string
   nearby: Nearby | null
   onMoveTo: (p: Vec) => void
 }
@@ -213,33 +215,23 @@ function Npc({ npc, active }: { npc: NpcDef; active: boolean }) {
   )
 }
 
-function Player({ player }: { player: PlayerState }) {
+function Player({ player, name }: { player: PlayerState; name?: string }) {
   const R = PLAYER_RADIUS
   return (
     <g transform={`translate(${player.x} ${player.y})`}>
       <ellipse cy={R - 2} rx={R} ry={5} fill="rgba(0,0,0,0.35)" />
       <circle r={R} fill="#4cc9f0" stroke="#0b3954" strokeWidth={2} />
       <circle cx={player.dir.x * 6} cy={player.dir.y * 6 - 1} r={3.5} fill="#fff" />
+      {name && (
+        <text y={-R - 6} textAnchor="middle" fontSize={10} fontWeight={700} fill="#bdf0ff" style={{ pointerEvents: 'none' }}>
+          {name}
+        </text>
+      )}
     </g>
   )
 }
 
-function OtherPlayer({ other }: { other: RemotePlayer }) {
-  const R = PLAYER_RADIUS
-  const dir = other.dir ?? { x: 0, y: 1 }
-  return (
-    <g transform={`translate(${other.x} ${other.y})`}>
-      <ellipse cy={R - 2} rx={R} ry={5} fill="rgba(0,0,0,0.35)" />
-      <circle r={R} fill="#f72585" stroke="#7a0f3f" strokeWidth={2} />
-      <circle cx={dir.x * 6} cy={dir.y * 6 - 1} r={3.5} fill="#fff" />
-      <text y={-R - 6} textAnchor="middle" fontSize={10} fill="#ffd6e8" style={{ pointerEvents: 'none' }}>
-        {other.id.replace('Guest-', 'G-').slice(0, 7)}
-      </text>
-    </g>
-  )
-}
-
-export function RoomView({ room, player, others = [], nearby, onMoveTo }: Props) {
+export function RoomView({ room, player, name, others = [], nearby, onMoveTo }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const patternId = `tiles-${room.id}`
 
@@ -299,8 +291,8 @@ export function RoomView({ room, player, others = [], nearby, onMoveTo }: Props)
       y: n.pos.y + n.radius,
       node: <Npc key={n.id} npc={n} active={nearby?.kind === 'npc' && nearby.id === n.id} />,
     })),
-    ...others.map((o) => ({ y: o.y + PLAYER_RADIUS, node: <OtherPlayer key={o.id} other={o} /> })),
-    { y: player.y + PLAYER_RADIUS, node: <Player key="player" player={player} /> },
+    ...others.map((o) => ({ y: o.y + PLAYER_RADIUS, node: <RemotePlayerShape key={o.id} player={o} /> })),
+    { y: player.y + PLAYER_RADIUS, node: <Player key="player" player={player} name={name} /> },
   ].sort((a, b) => a.y - b.y)
 
   return (

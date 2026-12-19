@@ -16,6 +16,7 @@ ROOM_IDS = {"great-hall", "west-chamber", "east-chamber", "castle-courtyard"}
 MAX_PLAYERS_PER_ROOM = 30
 MAX_MESSAGE_CHARS = 256
 MIN_UPDATE_INTERVAL = 1 / 30  # updates faster than ~30 Hz are dropped
+MAX_NAME_CHARS = 16
 MAX_STRIKES = 20  # invalid messages tolerated before the connection is closed
 
 # Comma-separated list, override in production: ALLOWED_ORIGINS=https://my-site.com,https://other.com
@@ -23,7 +24,7 @@ ALLOWED_ORIGINS = [
     o.strip()
     for o in os.getenv(
         "ALLOWED_ORIGINS",
-        "http://localhost:5173,https://guild-bound.vercel.app",
+        "http://localhost:5173,http://127.0.0.1:5173,https://guild-bound.vercel.app",
     ).split(",")
     if o.strip()
 ]
@@ -40,6 +41,14 @@ app.add_middleware(
 
 
 # --- Validation ---------------------------------------------------------------
+
+def clean_name(raw: str | None) -> str | None:
+    """Collapse whitespace, drop control chars, cap length. None if nothing usable is left."""
+    if not raw:
+        return None
+    name = " ".join("".join(c for c in raw if c.isprintable()).split())[:MAX_NAME_CHARS].strip()
+    return name or None
+
 
 def _is_number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
@@ -77,6 +86,7 @@ def parse_move(raw: str) -> dict | None:
 @dataclass
 class Player:
     ws: WebSocket
+    name: str = ""
     state: dict | None = None  # last valid {x, y, dir}; None until first move
     last_update: float = 0.0
 
@@ -85,7 +95,7 @@ class ConnectionManager:
     def __init__(self):
         self.rooms: dict[str, dict[str, Player]] = {}
 
-    def add(self, room_id: str, ws: WebSocket) -> tuple[str, Player] | None:
+    def add(self, room_id: str, ws: WebSocket, name: str | None) -> tuple[str, Player] | None:
         """Register a connection synchronously (no awaits) so the capacity check can't race."""
         room = self.rooms.setdefault(room_id, {})
         if len(room) >= MAX_PLAYERS_PER_ROOM:
@@ -93,7 +103,7 @@ class ConnectionManager:
                 self.rooms.pop(room_id, None)
             return None
         guest_id = f"Guest-{uuid4().hex[:8]}"
-        player = Player(ws)
+        player = Player(ws, name=name or guest_id)
         room[guest_id] = player
         return guest_id, player
 
@@ -110,7 +120,7 @@ class ConnectionManager:
 
     def snapshot(self, room_id: str, exclude: str) -> list[dict]:
         return [
-            {"guest_id": gid, **p.state}
+            {"guest_id": gid, "name": p.name, **p.state}
             for gid, p in self.rooms.get(room_id, {}).items()
             if gid != exclude and p.state is not None
         ]
@@ -155,7 +165,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
         await websocket.close(code=1008)
         return
 
-    joined = manager.add(room_id, websocket)
+    joined = manager.add(room_id, websocket, clean_name(websocket.query_params.get("name")))
     if joined is None:  # room full
         await websocket.close(code=1008)
         return
@@ -168,6 +178,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
             {
                 "type": "welcome",
                 "guest_id": guest_id,
+                "name": player.name,
                 "room_id": room_id,
                 "online_count": manager.count(room_id),
                 "players": manager.snapshot(room_id, exclude=guest_id),
@@ -178,6 +189,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
             {
                 "type": "player_joined",
                 "guest_id": guest_id,
+                "name": player.name,
                 "online_count": manager.count(room_id),
             },
             exclude=guest_id,
@@ -202,7 +214,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
             player.state = state
             await manager.broadcast(
                 room_id,
-                {"type": "player_update", "guest_id": guest_id, "data": state},
+                {"type": "player_update", "guest_id": guest_id, "name": player.name, "data": state},
                 exclude=guest_id,
             )
 
