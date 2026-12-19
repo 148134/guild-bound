@@ -31,11 +31,44 @@ export const dialogues: Record<string, DialogueTree> = {
     },
     where: {
       speaker: 'Ate Mimi',
-      text: 'Welcome to the kanto! The school and barangay hall are up the street. Head down to the basketball court for a tambay session.',
+      text: 'Welcome to the kanto! The school and barangay hall are up the street. Head down to the basketball court for a tambay session, or go east to the UMTC Visayan Campus.',
       choices: [
         { label: 'Anything else?', next: 'start' },
         { label: 'Goodbye', next: null },
       ],
+    },
+  },
+  'umtc-guide': {
+    start: {
+      speaker: 'Campus Guide',
+      text: 'Welcome, Ga! This is Barangay Bizarre’s game version of UMTC Visayan Campus. Come tambay in the commons or head inside for class.',
+      choices: [
+        { label: 'Where are the classrooms?', next: 'rooms' },
+        { label: 'How do I get back?', next: 'kanto' },
+        { label: 'See you!', next: null },
+      ],
+    },
+    rooms: {
+      speaker: 'Campus Guide',
+      text: 'Walk up to the main academic building and press E or tap Enter Classrooms. You can join a live discussion room from there.',
+      choices: [{ label: 'Thanks, Ga!', next: null }, { label: 'Anything else?', next: 'start' }],
+    },
+    kanto: {
+      speaker: 'Campus Guide',
+      text: 'The path at the bottom of the plaza leads back to The Kanto. Bardagulan stays at the basketball court, so there’s no PvP here.',
+      choices: [{ label: 'Salamat!', next: null }],
+    },
+  },
+  'umtc-rep': {
+    start: {
+      speaker: 'Class Rep',
+      text: 'Ga, class is about to start! Did you bring your ID and notebook? Check the Campus Rush mission in Objectives.',
+      choices: [{ label: 'I’m on it!', next: null }, { label: 'What is Campus Rush?', next: 'rush' }],
+    },
+    rush: {
+      speaker: 'Class Rep',
+      text: 'Find your ID near the notice area, pick up your notebook by the waiting shed, then check in near the entrance. No actual attendance is recorded—it’s just for fun.',
+      choices: [{ label: 'Let’s go!', next: null }],
     },
   },
   'captain-rowan': {

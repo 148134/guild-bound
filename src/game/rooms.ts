@@ -2,6 +2,7 @@ import type { DoorDef, PropDef, RoomDef } from './types'
 
 // Retain the existing server room IDs so multiplayer and saved clients stay compatible.
 export const START_ROOM_ID = 'great-hall'
+export const UMTC_ROOM_ID = 'umtc-campus'
 
 function obstacle(id: string, x: number, y: number, w: number, h: number): PropDef {
   return { id, kind: 'scenery', rect: { x, y, w, h }, solid: true }
@@ -25,6 +26,7 @@ export const rooms: Record<string, RoomDef> = {
       exit('to-west', 'School', 164, 88, 107, 91, 'west-chamber', 142, 251),
       exit('to-east', 'Barangay Hall', 558, 71, 133, 106, 'east-chamber', 621, 215),
       exit('to-courtyard', 'Basketball Court', 344, 375, 112, 51, 'castle-courtyard', 400, 219),
+      exit('to-umtc', 'UMTC Campus', 708, 321, 74, 65, UMTC_ROOM_ID, 400, 220),
     ],
     npcs: [
       { id: 'sage-mira', name: 'Ate Mimi', pos: { x: 456, y: 206 }, radius: 16, dialogueId: 'sage-mira', color: '#ff7182' },
@@ -57,6 +59,29 @@ export const rooms: Record<string, RoomDef> = {
     ],
     doors: [exit('to-hall', 'The Kanto', 583, 42, 76, 120, 'great-hall', 625, 221)],
     npcs: [],
+  },
+  [UMTC_ROOM_ID]: {
+    id: UMTC_ROOM_ID,
+    name: 'UMTC · Visayan Campus',
+    // A slightly wider, upward-biased camera shows the campus name above the entrance.
+    cameraZoom: 1.45,
+    cameraLift: 50,
+    bounds: { x: 16, y: 178, w: 768, h: 268 },
+    spawn: { x: 400, y: 220 },
+    props: [
+      obstacle('campus-left-notices', 0, 148, 135, 77),
+      obstacle('campus-right-shelter', 665, 149, 135, 81),
+      obstacle('campus-front-left-plants', 0, 335, 174, 115),
+      obstacle('campus-front-right-plants', 638, 335, 162, 115),
+    ],
+    doors: [
+      { id: 'umtc-classrooms', label: 'Classrooms', rect: { x: 315, y: 112, w: 170, h: 48 }, kind: 'classrooms' },
+      exit('umtc-to-kanto', 'The Kanto', 343, 424, 114, 26, 'great-hall', 650, 334),
+    ],
+    npcs: [
+      { id: 'umtc-guide', name: 'Campus Guide', pos: { x: 285, y: 245 }, radius: 16, dialogueId: 'umtc-guide', color: '#9b3349', skin: 2 },
+      { id: 'umtc-rep', name: 'Class Rep', pos: { x: 555, y: 318 }, radius: 16, dialogueId: 'umtc-rep', color: '#e1b74d', skin: 6 },
+    ],
   },
   'castle-courtyard': {
     id: 'castle-courtyard',

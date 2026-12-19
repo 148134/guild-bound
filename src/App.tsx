@@ -55,21 +55,23 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
   const [mode, setMode] = useState<'game' | 'lobby'>('game')
+  const [worldRoom, setWorldRoom] = useState(START_ROOM_ID)
   const [scenery, setScenery] = useState<'west' | 'east'>('west')
   const [entry, setEntry] = useState<Entry | null>(null)
 
   if (!profile) return <NameGate onSubmit={setProfile} />
   if (entry) return <ClassroomPage initialRoom={scenery} code={entry.code} name={profile.name} skin={profile.skin} token={entry.token} onLeave={() => setEntry(null)} />
   if (mode === 'lobby') return <Lobby name={profile.name} skin={profile.skin} onEnter={setEntry} onBack={() => setMode('game')} />
-  return <Game name={profile.name} skin={profile.skin} onClassrooms={(roomId) => {
+  return <Game initialRoom={worldRoom} name={profile.name} skin={profile.skin} onClassrooms={(roomId) => {
+    setWorldRoom(roomId)
     setScenery(roomId === 'east-chamber' ? 'east' : 'west')
     setMode('lobby')
   }} />
 }
 
-function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClassrooms: (roomId: string) => void }) {
+function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: number; initialRoom: string; onClassrooms: (roomId: string) => void }) {
   const { state: game } = useGameState()
-  const [roomId, setRoomId] = useState(START_ROOM_ID)
+  const [roomId, setRoomId] = useState(initialRoom)
   const [nearby, setNearby] = useState<Nearby | null>(null)
   const [dialogue, setDialogue] = useState<ActiveDialogue | null>(null)
   const [transitioning, setTransitioning] = useState(false)
@@ -85,7 +87,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   // Mutable game state read by the loop, the renderer and input handlers (avoids stale closures).
   // The player's position lives ONLY in refs: RoomView reads them every frame, so walking never re-renders React.
   const roomIdRef = useRef(roomId)
-  const posRef = useRef<Vec>({ ...rooms[START_ROOM_ID].spawn })
+  const posRef = useRef<Vec>({ ...rooms[initialRoom].spawn })
   const dirRef = useRef<Vec>({ x: 0, y: 1 })
   const nearbyRef = useRef<Nearby | null>(null)
   const targetRef = useRef<Vec | null>(null)
@@ -250,6 +252,11 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
 
   const enterDoor = (door: DoorDef) => {
     if (transitionRef.current) return
+    if (door.kind === 'classrooms') {
+      if (phase === 'free' && !fighter) { clearInput(); onClassrooms(roomIdRef.current) }
+      return
+    }
+    const destination = door.to
     if (fighter) joinArena(false)
     transitionRef.current = true
     clearInput()
@@ -257,17 +264,17 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
 
     timersRef.current.push(
       window.setTimeout(async () => {
-        await Promise.race([warmMap(door.to.roomId), new Promise<void>(resolve => {
+        await Promise.race([warmMap(destination.roomId), new Promise<void>(resolve => {
           timersRef.current.push(window.setTimeout(resolve, 1800))
         })])
         if (!mountedRef.current || !transitionRef.current) return
         if (huntRef.current) {
-          crossDoor(huntRef.current, rooms[roomIdRef.current], posRef.current, rooms[door.to.roomId], door.to.spawn)
+          crossDoor(huntRef.current, rooms[roomIdRef.current], posRef.current, rooms[destination.roomId], destination.spawn)
         }
-        posRef.current = { ...door.to.spawn }
+        posRef.current = { ...destination.spawn }
         dirRef.current = { x: 0, y: 1 }
-        roomIdRef.current = door.to.roomId
-        setRoomId(door.to.roomId)
+        roomIdRef.current = destination.roomId
+        setRoomId(destination.roomId)
 
         timersRef.current.push(
           window.setTimeout(() => {
@@ -290,7 +297,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
       }
     }
     const current = rooms[roomIdRef.current]
-    const target = findInteractable(posRef.current, current)
+    const target = findInteractable(posRef.current, current, !huntRef.current && !fighter)
     if (!target || ((huntRef.current || fighter) && target.kind !== 'door')) return
 
     if (target.kind === 'prop') {
@@ -445,7 +452,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
     }
 
     const marker = !hunt && !fighter ? neighborhood.nearby() : undefined
-    const candidate = findInteractable(posRef.current, current)
+    const candidate = findInteractable(posRef.current, current, !huntRef.current && !fighter)
     const found: Nearby | null = marker ? { kind: 'quest', id: marker.id, label: marker.action === 'shoot' && neighborhood.shot ? 'Shoot!' : marker.label } : (hunt || fighter) && candidate?.kind !== 'door' ? null : candidate
     if (!sameNearby(nearbyRef.current, found)) {
       nearbyRef.current = found

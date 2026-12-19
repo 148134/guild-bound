@@ -16,3 +16,7 @@ A neighborhood-wide event changes every 10 minutes (brownout, chicken uprising, 
 ## Bardagulan Arena
 
 The basketball court is an opt-in cartoon PvP arena. Join Bardagulan to fight other opted-in players. Use F (slap), G (tsinelas), Q (meme stun), R (block), and Space (dodge), or tap the five combat buttons. Attacks automatically target the nearest eligible player in range. The server owns HP, cooldowns, damage and knockout outcomes; positioning still uses the game's existing client-reported movement. After a knockout, cats respawn at full health with brief protection. Leave Bardagulan to return to missions; classrooms and all other areas are safe. Knockouts award local fun points and achievements. Combat requires the updated multiplayer backend.
+
+## UMTC Visayan Campus
+
+The UMTC Campus exit at the east end of The Kanto leads to an original, fictionalized campus-inspired background (not an exact architectural rendering or an official university game). Explore the student commons, talk to the Campus Guide and Class Rep, or use the main building's Classrooms entrance to open the existing live classroom lobby. The Campus Rush personal mission awards 90 fun points. Room movement, voice and emotes use the same multiplayer connection as the other maps; PvP remains restricted to the basketball court.

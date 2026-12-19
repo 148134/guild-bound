@@ -182,7 +182,7 @@ function Npc({ npc, active }: { npc: NpcDef; active: boolean }) {
     <g transform={`translate(${npc.pos.x} ${npc.pos.y})`}>
       <ellipse cy={r - 2} rx={r} ry={5} fill="rgba(0,0,0,0.35)" />
       {active && <circle r={r + 6} fill="none" stroke="#ffd166" strokeWidth={2} strokeDasharray="4 3" />}
-      <SkinShape skin={npc.id === 'sage-mira' ? 4 : 1} />
+      <SkinShape skin={npc.skin ?? (npc.id === 'sage-mira' ? 4 : 1)} />
       <motion.g
         animate={{ y: [0, -4, 0] }}
         transition={{ repeat: Infinity, duration: 1.6, ease: 'easeInOut' }}
@@ -327,10 +327,11 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   }, [lastEvent])
 
   // Camera follows the player, smoothed and clamped so it never shows outside the room.
-  const zoom = CAMERA_ZOOM
+  const zoom = room.cameraZoom ?? CAMERA_ZOOM
+  const cameraLift = room.cameraLift ?? 0
   const viewW = WORLD_W / zoom
   const viewH = WORLD_H / zoom
-  const camRef = useRef({ x: posRef.current.x, y: posRef.current.y, roomId: room.id })
+  const camRef = useRef({ x: posRef.current.x, y: posRef.current.y - cameraLift, roomId: room.id })
 
   const nodes = useRef(new Map<string, Node>())
   const anims = useRef(new Map<string, Anim>())
@@ -386,7 +387,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       svgRef.current?.setAttribute('viewBox', `${x} ${y} ${viewW} ${viewH}`)
     }
     if (camRef.current.roomId !== room.id) {
-      camRef.current = { x: posRef.current.x, y: posRef.current.y, roomId: room.id } // snap on room change
+      camRef.current = { x: posRef.current.x, y: posRef.current.y - cameraLift, roomId: room.id } // snap on room change
     }
     apply()
     let raf = 0
@@ -399,7 +400,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       const c = camRef.current
       const target = posRef.current
       c.x += (target.x - c.x) * k
-      c.y += (target.y - c.y) * k
+      c.y += (target.y - cameraLift - c.y) * k
 
       // Screen shake: random offset that decays quadratically to nothing.
       const s = shakeRef.current
@@ -425,7 +426,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [room.id, viewW, viewH, posRef, lookup])
+  }, [room.id, viewW, viewH, cameraLift, posRef, lookup])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current

@@ -46,10 +46,11 @@ export function clampToBounds(p: Vec, room: RoomDef): Vec {
 }
 
 /** The closest door or NPC within interaction range, if any. */
-export function findInteractable(pos: Vec, room: RoomDef): Nearby | null {
+export function findInteractable(pos: Vec, room: RoomDef, allowClassrooms = true): Nearby | null {
   let best: { gap: number; nearby: Nearby } | null = null
 
   for (const door of room.doors) {
+    if (door.kind === 'classrooms' && !allowClassrooms) continue
     const gap = distanceToRect(pos, door.rect) - PLAYER_RADIUS
     if (gap <= INTERACT_GAP && (!best || gap < best.gap)) {
       best = { gap, nearby: { kind: 'door', id: door.id, label: `Enter ${door.label}` } }

@@ -11,8 +11,8 @@ export type Spot = Vec & {
 const spot = (id: string, room: string, x: number, y: number, emoji: string, label: string, action?: Spot['action']): Spot =>
   ({ id, room, x, y, emoji, label, action })
 
-const K = 'great-hall', S = 'west-chamber', H = 'east-chamber', C = 'castle-courtyard'
-export const ROOM_LABELS: Record<string, string> = { [K]: 'The Kanto', [S]: 'School', [H]: 'Barangay Hall', [C]: 'Basketball Court' }
+const K = 'great-hall', S = 'west-chamber', H = 'east-chamber', C = 'castle-courtyard', U = 'umtc-campus'
+export const ROOM_LABELS: Record<string, string> = { [K]: 'The Kanto', [S]: 'School', [H]: 'Barangay Hall', [C]: 'Basketball Court', [U]: 'UMTC Visayan Campus' }
 export const GRAB_RANGE = 33
 export const EVENT_MS = 600_000
 // A reproducible pseudo-random pick, mirrored by the server, changes every ten minutes.
@@ -45,6 +45,11 @@ export const QUESTS = [
     spot('hen-1', K, 720, 284, '🐔', 'Catch the chicken'),
     spot('hen-2', C, 230, 378, '🐔', 'Catch the chicken'),
     spot('hen-3', H, 590, 377, '🐔', 'Catch the last chicken'),
+  ] },
+  { id: 'campus-rush', title: 'Campus Rush', icon: '🎓', reward: 90, detail: 'Race to UMTC, recover your ID and notebook, then check in for class.', steps: [
+    spot('campus-id', U, 180, 252, '🪪', 'Find your student ID'),
+    spot('campus-notebook', U, 622, 251, '📓', 'Pick up your notebook'),
+    spot('campus-checkin', U, 400, 206, '🎓', 'Check in for class'),
   ] },
   { id: 'distraction', title: 'Distraction Squad', icon: '😹', reward: 60, detail: 'Stand by Kuya Pogi and perform three cat emotes.', steps: [
     spot('meme-1', C, 485, 300, '😹', 'Use an emote here', 'emote'),

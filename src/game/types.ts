@@ -10,12 +10,11 @@ export interface Rect {
   h: number
 }
 
-export interface DoorDef {
+export type DoorDef = {
   id: string
   label: string
   rect: Rect
-  to: { roomId: string; spawn: Vec }
-}
+} & ({ kind?: 'room'; to: { roomId: string; spawn: Vec } } | { kind: 'classrooms' })
 
 export interface NpcDef {
   id: string
@@ -24,6 +23,7 @@ export interface NpcDef {
   radius: number
   dialogueId: string
   color: string
+  skin?: number
 }
 
 export type PropKind = 'scenery' | 'tree' | 'signboard' | 'chest'
@@ -40,6 +40,8 @@ export interface PropDef {
 export interface RoomDef {
   id: string
   name: string
+  cameraZoom?: number
+  cameraLift?: number
   bounds: Rect
   spawn: Vec
   props: PropDef[]
