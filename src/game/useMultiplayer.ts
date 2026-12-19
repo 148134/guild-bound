@@ -5,6 +5,7 @@ import type { Vec } from './types'
 export interface RemotePlayer {
   id: string
   name: string
+  skin: number
   x: number
   y: number
   dir: Vec
@@ -35,6 +36,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 export function useMultiplayer(
   roomId: string,
   name: string,
+  skin: number,
   posRef: MutableRefObject<Vec>,
   dirRef: MutableRefObject<Vec>,
 ) {
@@ -65,15 +67,16 @@ export function useMultiplayer(
     setMyId(null)
     setStatus('connecting')
 
-    const upsert = (id: string, name: string, x: number, y: number, dir: Vec, snap: boolean) => {
+    const upsert = (id: string, name: string, skin: number, x: number, y: number, dir: Vec, snap: boolean) => {
       const existing = remotes.get(id)
       if (existing && !snap) {
         existing.tx = x
         existing.ty = y
         existing.dir = dir
         existing.name = name
+        existing.skin = skin
       } else {
-        remotes.set(id, { id, name, x, y, dir, tx: x, ty: y })
+        remotes.set(id, { id, name, skin, x, y, dir, tx: x, ty: y })
         dirty = true
       }
     }
@@ -90,7 +93,7 @@ export function useMultiplayer(
 
     const connect = () => {
       if (cancelled) return
-      const socket = new WebSocket(`${WS_BASE}/ws/${encodeURIComponent(roomId)}?name=${encodeURIComponent(name)}`)
+      const socket = new WebSocket(`${WS_BASE}/ws/${encodeURIComponent(roomId)}?name=${encodeURIComponent(name)}&skin=${skin}`)
       ws = socket
       wsRef.current = socket
       let myId: string | null = null
@@ -118,7 +121,7 @@ export function useMultiplayer(
             myId = msg.guest_id
             setMyId(msg.guest_id)
             setOnline(msg.online_count)
-            for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.x, p.y, p.dir, true)
+            for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true)
             break
           case 'player_joined':
           case 'player_left':
@@ -131,7 +134,7 @@ export function useMultiplayer(
           case 'player_update': {
             if (msg.guest_id === myId) break
             const d = msg.data
-            if (d) upsert(msg.guest_id, msg.name ?? msg.guest_id, d.x, d.y, d.dir, false)
+            if (d) upsert(msg.guest_id, msg.name ?? msg.guest_id, msg.skin ?? 0, d.x, d.y, d.dir, false)
             break
           }
         }
@@ -176,7 +179,7 @@ export function useMultiplayer(
       }
       if (dirty) {
         dirty = false
-        setOthers(Array.from(remotes.values(), ({ id, name, x, y, dir }) => ({ id, name, x, y, dir })))
+        setOthers(Array.from(remotes.values(), ({ id, name, skin, x, y, dir }) => ({ id, name, skin, x, y, dir })))
       }
       raf = requestAnimationFrame(tick)
     }
@@ -199,7 +202,7 @@ export function useMultiplayer(
         ws.close()
       }
     }
-  }, [roomId, name, posRef, dirRef])
+  }, [roomId, name, skin, posRef, dirRef])
 
   const sendSignal = useCallback((to: string, data: unknown) => {
     const w = wsRef.current

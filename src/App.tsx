@@ -15,7 +15,8 @@ import { Joystick } from './components/Joystick'
 import { useVoice } from './game/useVoice'
 import { VoiceControls } from './components/VoiceControls'
 import { useGameState } from './game/useGameState'
-import { NameGate, loadName } from './components/NameGate'
+import { NameGate, loadProfile } from './components/NameGate'
+import type { Profile } from './components/NameGate'
 
 const FADE_MS = 260
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'])
@@ -24,11 +25,11 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
   a === b || (!!a && !!b && a.kind === b.kind && a.id === b.id)
 
 export default function App() {
-  const [name, setName] = useState(loadName)
-  return name ? <Game name={name} /> : <NameGate onSubmit={setName} />
+  const [profile, setProfile] = useState<Profile | null>(loadProfile)
+  return profile ? <Game name={profile.name} skin={profile.skin} /> : <NameGate onSubmit={setProfile} />
 }
 
-function Game({ name }: { name: string }) {
+function Game({ name, skin }: { name: string; skin: number }) {
   const { state: game } = useGameState()
   const [roomId, setRoomId] = useState(START_ROOM_ID)
   const [player, setPlayer] = useState<PlayerState>(() => ({
@@ -50,7 +51,7 @@ function Game({ name }: { name: string }) {
   const transitionRef = useRef(false)
   const timersRef = useRef<number[]>([])
 
-  const { others, online, status, myId, sendSignal, signalRef } = useMultiplayer(roomId, name, posRef, dirRef)
+  const { others, online, status, myId, sendSignal, signalRef } = useMultiplayer(roomId, name, skin, posRef, dirRef)
   const voice = useVoice({ myId, others, posRef, sendSignal, signalRef })
 
   const room = rooms[roomId]
@@ -234,7 +235,7 @@ function Game({ name }: { name: string }) {
       </header>
 
       <div className="stage">
-        <RoomView room={room} player={player} name={name} others={others} nearby={nearby} onMoveTo={moveTo} />
+        <RoomView room={room} player={player} name={name} skin={skin} myId={myId} others={others} nearby={nearby} onMoveTo={moveTo} />
         <Hud roomName={room.name} online={online} status={status} />
         {!dialogue && <Joystick joyRef={joyRef} />}
         {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}

@@ -4,6 +4,9 @@ import { motion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
 import { RemotePlayerShape } from './RemotePlayerShape'
+import { NameLabel, SkinShape } from './SkinShape'
+import { nameTags } from '../game/skins'
+import type { NameTag } from '../game/skins'
 import type { DoorDef, Nearby, NpcDef, PlayerState, PropDef, RoomDef, Vec } from '../game/types'
 
 interface Props {
@@ -11,6 +14,8 @@ interface Props {
   player: PlayerState
   others?: RemotePlayer[]
   name?: string
+  skin?: number
+  myId?: string | null
   nearby: Nearby | null
   onMoveTo: (p: Vec) => void
 }
@@ -215,23 +220,18 @@ function Npc({ npc, active }: { npc: NpcDef; active: boolean }) {
   )
 }
 
-function Player({ player, name }: { player: PlayerState; name?: string }) {
+function Player({ player, name, skin, tag }: { player: PlayerState; name?: string; skin: number; tag?: NameTag }) {
   const R = PLAYER_RADIUS
   return (
     <g transform={`translate(${player.x} ${player.y})`}>
       <ellipse cy={R - 2} rx={R} ry={5} fill="rgba(0,0,0,0.35)" />
-      <circle r={R} fill="#4cc9f0" stroke="#0b3954" strokeWidth={2} />
-      <circle cx={player.dir.x * 6} cy={player.dir.y * 6 - 1} r={3.5} fill="#fff" />
-      {name && (
-        <text y={-R - 6} textAnchor="middle" fontSize={10} fontWeight={700} fill="#bdf0ff" style={{ pointerEvents: 'none' }}>
-          {name}
-        </text>
-      )}
+      <SkinShape skin={skin} dir={player.dir} />
+      {name && <NameLabel name={name} tag={tag} bold />}
     </g>
   )
 }
 
-export function RoomView({ room, player, name, others = [], nearby, onMoveTo }: Props) {
+export function RoomView({ room, player, name, skin = 0, myId = null, others = [], nearby, onMoveTo }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const patternId = `tiles-${room.id}`
 
@@ -281,6 +281,8 @@ export function RoomView({ room, player, name, others = [], nearby, onMoveTo }: 
     onMoveTo({ x: p.x, y: p.y })
   }
 
+  // Players sharing a skin get distinct colored, underlined names.
+  const tags = nameTags([{ id: myId ?? '~me', skin }, ...others.map((o) => ({ id: o.id, skin: o.skin }))])
   const rugs = room.props.filter((p) => p.kind === 'rug' || p.kind === 'path')
   const wallDecor = room.props.filter((p) => p.kind === 'banner' || p.kind === 'shelf' || p.kind === 'torch')
   const solids = room.props.filter((p) => p.solid)
@@ -292,8 +294,8 @@ export function RoomView({ room, player, name, others = [], nearby, onMoveTo }: 
       y: n.pos.y + n.radius,
       node: <Npc key={n.id} npc={n} active={nearby?.kind === 'npc' && nearby.id === n.id} />,
     })),
-    ...others.map((o) => ({ y: o.y + PLAYER_RADIUS, node: <RemotePlayerShape key={o.id} player={o} /> })),
-    { y: player.y + PLAYER_RADIUS, node: <Player key="player" player={player} name={name} /> },
+    ...others.map((o) => ({ y: o.y + PLAYER_RADIUS, node: <RemotePlayerShape key={o.id} player={o} tag={tags.get(o.id)} /> })),
+    { y: player.y + PLAYER_RADIUS, node: <Player key="player" player={player} name={name} skin={skin} tag={tags.get(myId ?? '~me')} /> },
   ].sort((a, b) => a.y - b.y)
 
   return (

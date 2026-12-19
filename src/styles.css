@@ -304,7 +304,8 @@ kbd {
     overflow: hidden;
   }
   .app.name-gate { display: grid; place-items: center; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-  .name-card { width: min(360px, 60vh); max-height: 100%; padding: 16px 20px; gap: 8px; overflow: auto; }
+  .name-card { width: min(560px, 92vh); max-height: 100%; padding: 14px 18px; gap: 8px; overflow: auto; }
+  .name-card .skin-grid { grid-template-columns: repeat(8, 1fr); gap: 6px; }
   .name-card h1 { font-size: 1rem; }
   /* The map takes the whole screen; stats and voice float over its bottom corners. */
   .stage { flex: 1; min-height: 0; width: 100%; aspect-ratio: auto; }
@@ -320,3 +321,14 @@ kbd {
   .chip { padding: 2px 9px; }
   .voice-btn, .voice-fx-btn { padding: 5px 9px; font-size: 0.72rem; }
 }
+
+/* Skin picker */
+.skin-label { font-size: 0.9rem; }
+.skin-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.name-card .skin-slot {
+  padding: 4px; aspect-ratio: 1; display: grid; place-items: center;
+  background: var(--bg); border: 2px solid var(--panel-border); border-radius: 10px; cursor: pointer;
+}
+.name-card .skin-slot svg { width: 100%; height: 100%; }
+.name-card .skin-slot:hover { border-color: var(--muted); }
+.name-card .skin-slot.is-selected { border-color: var(--accent); background: #232950; box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.35); }
