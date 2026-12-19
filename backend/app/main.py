@@ -16,6 +16,9 @@ ROOM_IDS = {"great-hall", "west-chamber", "east-chamber", "castle-courtyard"}
 MAX_PLAYERS_PER_ROOM = 30
 MAX_MESSAGE_CHARS = 256
 MIN_UPDATE_INTERVAL = 1 / 30  # updates faster than ~30 Hz are dropped
+MAX_SIGNAL_CHARS = 8000  # WebRTC offers/answers/ICE candidates (SDP is a few KB)
+SIGNAL_LIMIT = 100  # signaling messages allowed per SIGNAL_WINDOW seconds
+SIGNAL_WINDOW = 5.0
 PING = '{"type":"ping"}'
 MAX_NAME_CHARS = 16
 IDLE_TIMEOUT = float(os.getenv("IDLE_TIMEOUT", "30"))  # drop connections silent this long (clients ping every 10s)
@@ -91,6 +94,8 @@ class Player:
     name: str = ""
     state: dict | None = None  # last valid {x, y, dir}; None until first move
     last_update: float = 0.0
+    sig_window: float = 0.0
+    sig_count: int = 0
 
 
 class ConnectionManager:
@@ -206,6 +211,28 @@ async def multiplayer(websocket: WebSocket, room_id: str):
 
             if raw == PING:
                 continue  # heartbeat only
+
+            # Voice chat signaling: relay a WebRTC message to one player in the same room.
+            if raw.startswith('{"type":"signal"'):
+                now = time.monotonic()
+                if now - player.sig_window > SIGNAL_WINDOW:
+                    player.sig_window, player.sig_count = now, 0
+                player.sig_count += 1
+                if len(raw) > MAX_SIGNAL_CHARS or player.sig_count > SIGNAL_LIMIT:
+                    continue
+                try:
+                    msg = json.loads(raw)
+                except ValueError:
+                    continue
+                to, data = msg.get("to"), msg.get("data")
+                target = manager.rooms.get(room_id, {}).get(to) if isinstance(to, str) else None
+                if target is None or to == guest_id or not isinstance(data, dict):
+                    continue
+                try:
+                    await target.ws.send_json({"type": "signal", "from": guest_id, "data": data})
+                except Exception:
+                    pass  # target is gone; its own handler cleans up
+                continue
 
             now = time.monotonic()
             if now - player.last_update < MIN_UPDATE_INTERVAL:

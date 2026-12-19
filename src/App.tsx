@@ -12,6 +12,8 @@ import { Hud, InteractPrompt } from './components/Hud'
 import { RoomView } from './components/RoomView'
 import { GameStats } from './components/GameStats'
 import { DevPanel } from './components/DevPanel'
+import { useVoice } from './game/useVoice'
+import { VoiceControls } from './components/VoiceControls'
 import { useGameState } from './game/useGameState'
 import { NameGate, loadName } from './components/NameGate'
 
@@ -47,7 +49,8 @@ function Game({ name }: { name: string }) {
   const transitionRef = useRef(false)
   const timersRef = useRef<number[]>([])
 
-  const { others, online, status } = useMultiplayer(roomId, name, posRef, dirRef)
+  const { others, online, status, myId, sendSignal, signalRef } = useMultiplayer(roomId, name, posRef, dirRef)
+  const voice = useVoice({ myId, others, posRef, sendSignal, signalRef })
 
   const room = rooms[roomId]
 
@@ -232,6 +235,7 @@ function Game({ name }: { name: string }) {
         <RoomView room={room} player={player} name={name} others={others} nearby={nearby} onMoveTo={moveTo} />
         <Hud roomName={room.name} online={online} status={status} />
         <GameStats state={game} />
+        {status === 'online' && <VoiceControls voice={voice} />}
         {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
 
         <AnimatePresence>

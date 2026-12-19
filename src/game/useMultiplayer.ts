@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { Vec } from './types'
 
@@ -38,6 +38,10 @@ export function useMultiplayer(
   posRef: MutableRefObject<Vec>,
   dirRef: MutableRefObject<Vec>,
 ) {
+  const wsRef = useRef<WebSocket | null>(null)
+  /** Set by the voice hook to receive WebRTC signaling relayed by the server. */
+  const signalRef = useRef<((from: string, data: any) => void) | null>(null)
+  const [myId, setMyId] = useState<string | null>(null)
   const [others, setOthers] = useState<RemotePlayer[]>([])
   const [online, setOnline] = useState<number | null>(null)
   const [status, setStatus] = useState<MultiplayerStatus>(WS_BASE ? 'connecting' : 'offline')
@@ -58,6 +62,7 @@ export function useMultiplayer(
 
     setOthers([])
     setOnline(null)
+    setMyId(null)
     setStatus('connecting')
 
     const upsert = (id: string, name: string, x: number, y: number, dir: Vec, snap: boolean) => {
@@ -87,6 +92,7 @@ export function useMultiplayer(
       if (cancelled) return
       const socket = new WebSocket(`${WS_BASE}/ws/${encodeURIComponent(roomId)}?name=${encodeURIComponent(name)}`)
       ws = socket
+      wsRef.current = socket
       let myId: string | null = null
 
       socket.onopen = () => {
@@ -110,6 +116,7 @@ export function useMultiplayer(
         switch (msg.type) {
           case 'welcome':
             myId = msg.guest_id
+            setMyId(msg.guest_id)
             setOnline(msg.online_count)
             for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.x, p.y, p.dir, true)
             break
@@ -117,6 +124,9 @@ export function useMultiplayer(
           case 'player_left':
             if (typeof msg.online_count === 'number') setOnline(msg.online_count)
             if (msg.type === 'player_left' && remotes.delete(msg.guest_id)) dirty = true
+            break
+          case 'signal':
+            if (typeof msg.from === 'string' && msg.data) signalRef.current?.(msg.from, msg.data)
             break
           case 'player_update': {
             if (msg.guest_id === myId) break
@@ -133,6 +143,8 @@ export function useMultiplayer(
         if (cancelled) return
         remotes.clear()
         dirty = true
+        wsRef.current = null
+        setMyId(null)
         setOnline(null)
         setStatus('connecting')
         const delay = Math.min(500 * 2 ** retry, MAX_BACKOFF_MS)
@@ -175,6 +187,7 @@ export function useMultiplayer(
 
     return () => {
       cancelled = true
+      wsRef.current = null
       window.clearTimeout(connectTimer)
       window.clearInterval(sendTimer)
       window.clearInterval(pingTimer)
@@ -188,5 +201,10 @@ export function useMultiplayer(
     }
   }, [roomId, name, posRef, dirRef])
 
-  return { others, online, status }
+  const sendSignal = useCallback((to: string, data: unknown) => {
+    const w = wsRef.current
+    if (w && w.readyState === WebSocket.OPEN) w.send(JSON.stringify({ type: 'signal', to, data }))
+  }, [])
+
+  return { others, online, status, myId, sendSignal, signalRef }
 }
