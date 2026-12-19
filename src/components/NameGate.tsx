@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { SKINS, clampSkin } from '../game/skins'
-import { SkinShape } from './SkinShape'
 
 const NAME_KEY = 'guildbound:name'
 const SKIN_KEY = 'guildbound:skin'
@@ -61,7 +60,7 @@ export function NameGate({ onSubmit }: { onSubmit: (p: Profile) => void }) {
           autoFocus
           autoComplete="off"
         />
-        <span className="skin-label">Pick your skin</span>
+        <span className="skin-label">Pick your cat</span>
         <div className="skin-grid" role="radiogroup" aria-label="Skin">
           {SKINS.map((s, i) => (
             <button
@@ -74,11 +73,7 @@ export function NameGate({ onSubmit }: { onSubmit: (p: Profile) => void }) {
               className={`skin-slot${skin === i ? ' is-selected' : ''}`}
               onClick={() => setSkin(i)}
             >
-              <svg viewBox="-24 -46 48 64" aria-hidden="true">
-                <g transform="scale(1.35)">
-                  <SkinShape skin={i} />
-                </g>
-              </svg>
+              <img src={s.src} alt="" draggable={false} />
             </button>
           ))}
         </div>
