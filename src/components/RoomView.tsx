@@ -9,7 +9,8 @@ import { BOSS_ID } from '../game/arena'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
-import { BossLayer } from './BossLayer'
+import { BossLayer, BossWarning, QuizOrbs, JAY_FRAMES } from './BossLayer'
+import { AfterDark } from './AfterDark'
 import type { ActiveEmote, EmoteMap } from '../game/emotes'
 import { ACTIVITY_SCORE } from '../game/state'
 import type { GameState } from '../game/state'
@@ -174,7 +175,7 @@ function Door({ door, active }: { door: DoorDef; active: boolean }) {
   const { x, y, w, h } = door.rect
   const width = door.label.length * 6.7 + 24
   return (
-    <g transform={`translate(${x + w / 2} ${y + h - 12})`}>
+    <g className={active ? "campus-door active" : "campus-door"} transform={`translate(${x + w / 2} ${y + h - 12})`}>
       <rect x={-width / 2} y={-10} width={width} height={20} rx={4}
         fill={active ? "#ffe45a" : "#fff9df"} stroke="#283149" strokeWidth={active ? 2 : 1} />
       <text textAnchor="middle" y={4} fontSize={11} fontWeight={700} fill="#283149">
@@ -292,7 +293,9 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   const seenCombat = useRef(new WeakSet<ArenaEffect>())
   const combatPoses = useRef(new Map<string, CombatPose>())
   useEffect(() => {
-    if (room.id === 'umtc-court') { const image = new Image(); image.src = PIXEL_FX_ATLAS }
+    if (room.id === 'umtc-court') {
+      for (const src of [PIXEL_FX_ATLAS, JAY_FRAMES]) { const image = new Image(); image.src = src }
+    }
   }, [room.id])
   useEffect(() => {
     for (const event of arenaEffects) {
@@ -378,6 +381,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   )
   const computeOrder = () => {
     const list = [...statics, { key: ME, y: posRef.current.y + PLAYER_RADIUS }]
+    if (arena?.boss) list.push({ key: BOSS_ID, y: arena.boss.y + 10 })
     for (const o of othersRef.current) list.push({ key: o.id, y: (lookup(o.id) ?? o).y + PLAYER_RADIUS })
     return list.sort((a, b) => a.y - b.y).map((e) => e.key)
   }
@@ -467,22 +471,29 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     byKey.set(o.id, <Mover fighter={fighter} arenaNow={fighter ? arenaNow : undefined} key={o.id} id={o.id} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} emote={activeEmotes[o.id]} />)
   }
 
+  const boss = arena?.boss
+  if (boss) {
+    const hit = [...arenaEffects].reverse().find(e => e.target === BOSS_ID && e.damage > 0)
+    byKey.set(BOSS_ID, <BossLayer key={BOSS_ID} boss={boss} hitId={hit?.id} />)
+  }
   const order = computeOrder()
   renderedOrder.current = order.join('|')
 
   return (
     <svg
       ref={svgRef}
-      className="room-svg"
+      className={boss && boss.stage !== 'cleared' ? 'room-svg raid-active' : 'room-svg'}
       viewBox={`0 0 ${viewW} ${viewH}`}
       preserveAspectRatio="xMidYMid meet"
       onPointerDown={handlePointerDown}
       role="img"
       aria-label={`${room.name}. Click or tap the floor to walk.`}
     >
-      <image href={`${import.meta.env.BASE_URL}maps/neighborhood/${room.id}.webp`} width={WORLD_W} height={WORLD_H} />
+      <image className="campus-map" href={`${import.meta.env.BASE_URL}maps/neighborhood/${room.id}.webp`} width={WORLD_W} height={WORLD_H} preserveAspectRatio="none" />
+      <AfterDark room={room.id} />
+      {boss && <BossWarning boss={boss} />}
 
-      {room.doors.map((d) => (
+      {room.doors.filter(d => !selfFighter || (nearby?.kind === 'door' && nearby.id === d.id)).map((d) => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
       ))}
 
@@ -496,9 +507,9 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
           </g>
         </g>
       ))}
-      {arena?.boss && <BossLayer boss={arena.boss} hitId={[...arenaEffects].reverse().find(e => e.target === BOSS_ID && e.damage > 0)?.id} />}
       {order.map((k) => byKey.get(k))}
       {arenaEffects.map(e => <FightEffect key={e.id} effect={e} />)}
+      {boss && <QuizOrbs boss={boss} />}
       {keeper && (
         <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">
           <ellipse cy={11} rx={20} ry={6} fill="#280513" opacity={0.7} />

@@ -15,6 +15,25 @@ class BossTest(unittest.TestCase):
                   "p1":player("pvp",410,310),"p2":player("pvp",440,310),
                   "spectator":SimpleNamespace(fighter=None,state={"x":410,"y":310,"dir":{"x":1,"y":0}})}
         self.a.snapshot(self.p)
+        self.a.boss.x = 400  # Place close for the melee and sweep fixtures.
+
+    def test_approach_and_windup(self):
+        a = Arena()
+        a.snapshot(self.p)
+        boss = a.boss
+        start = boss.x
+        boss.last_tick -= .1
+        a.tick_boss(self.p)
+        self.assertLess(boss.x, start)
+        self.assertEqual(boss.wire(time.monotonic())["facing"], -1)
+        self.p["r1"].state["x"] = self.p["r2"].state["x"] = 665
+        boss.deadline = 0
+        a.tick_boss(self.p)
+        self.assertEqual(boss.facing, 1)
+        self.assertEqual(boss.stage, "warning")
+        start = boss.x
+        a.tick_boss(self.p)
+        self.assertEqual(boss.x, start)
 
     def test_targeting_and_clear(self):
         a, p = self.a, self.p

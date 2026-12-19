@@ -429,7 +429,7 @@ kbd {
   .stage:has(.hunt-launch, .hunt-clock) .prompt-wrap { bottom: 50px; }
 }
 
-/* Bright mixed-media sitcom styling for UMTC Campus Sim. */
+/* Base control layout. The after-dark palette follows the component styles. */
 :root {
   color-scheme: light;
   --bg: #d6f2ff;
@@ -719,7 +719,7 @@ kbd { background: #29354d; color: white; }
 .boss-health { position:relative; height:17px; overflow:hidden; border-radius:5px; border:2px solid #29354d; background:#d5cbe6; }
 .boss-health span { position:absolute; inset:0 auto 0 0; background:linear-gradient(90deg,#8558c9,#ff719b); transition:width .15s linear; }
 .boss-health b { position:absolute; inset:0; display:grid; place-items:center; font-size:.68rem; color:#fff; text-shadow:0 1px 2px #222; }
-.boss-hologram.cleared { opacity:.7; }
+
 @media (max-width:700px), (max-height:500px) and (orientation:landscape) {
   .boss-hud { top:35px; left:60%; width:min(215px,37%); padding:4px; gap:4px; }
   .boss-hud img { width:26px; height:26px; border-radius:5px; }
@@ -731,3 +731,106 @@ kbd { background: #29354d; color: white; }
   .arena-entry { bottom:8px; }
 }
 @media(prefers-reduced-motion:reduce) { .boss-health span { transition:none; } }
+
+/* UMTC after dark. Light only the scenery down, never the sprites or combat tells. */
+:root {
+  color-scheme:dark;
+  --bg:#0e0c1e; --panel:#19152e; --panel-border:#564872;
+  --text:#f6eeff; --muted:#c0b4db; --accent:#ffcf79;
+  --edge:#56496e; --ink:#110e20; --glass:#18142af5; --mint:#82f0d4;
+}
+body {
+  color:var(--text);
+  background:radial-gradient(ellipse at 15% 0%,#42305a80,transparent 48%),
+             radial-gradient(ellipse at 90% 10%,#742c443d,transparent 45%),#0c0a19;
+}
+.app-header h1,.name-card h1 {
+  color:#ffdfa1; letter-spacing:-.04em; text-shadow:0 2px #a14346,0 4px #210e26;
+}
+.game-app .stage { border-radius:9px; border:2px solid #736084; background:#100e20; box-shadow:0 0 0 3px #0b0918,0 12px 40px #0008; }
+.room-svg > .campus-map, .jay-sheet { image-rendering:pixelated; }
+.room-svg > .campus-map { filter:brightness(.9); transition:filter .45s; }
+.night .room-svg > .campus-map { filter:brightness(.64) saturate(.9); }
+.brownout-event .room-svg > .campus-map { filter:brightness(.72) saturate(.82); }
+.stage .room-svg.raid-active > .campus-map { filter:brightness(.55) saturate(.88); }
+.raid-active .campus-gust { opacity:.57; }
+.raid-active .lurker { display:none; }
+.campus-door rect { fill:#191329ed; stroke:#ecb883; }
+.campus-door text { fill:#ffebc9; }
+.campus-door.active rect { fill:#ffca79; stroke:#ffeccd; }
+.campus-door.active text { fill:#241535; }
+@keyframes jay-hit { 0% { filter:brightness(2.5); transform:translateX(-5px) } 100% {filter:brightness(1);transform:translateX(0)} }
+.jay-recoil { animation:jay-hit .17s ease-out; }
+@keyframes slash-trail { 0% { opacity:0 } 15% { opacity:1 } 85%,100% { opacity:0 } }
+.ruler-arc { animation:slash-trail .38s both; }
+@keyframes blink-in-shadows {
+  0%,30%,94%,100% { opacity:0; }
+  40%,65%,69%,84% { opacity:.87; }
+  67% { opacity:0; }
+}
+.lurker { animation:blink-in-shadows 7.4s infinite; }
+.name-card,.dialog,.chip,.voice-btn,.emote-panel,.quest-panel,.quest-shot,.quest-toast,
+.arena-entry small,.arena-status,.boss-hud,.quest-controls .quest-toggle,
+.quest-board .quest-hide,.quest-board .quest-restore,.quest-board .quest-next {
+  background:var(--glass); color:var(--text); border:1px solid var(--edge); border-radius:6px;
+  box-shadow:0 2px 0 #090817, inset 0 1px #ffffff0d;
+}
+.game-app .chip-muted,.dialog .dialog-close,.quest-list small,.quest-current small,.quest-badges small,
+.emote-panel small,.arena-status small,.arena-actions button small,.name-card .skin-label { color:var(--muted); }
+.game-app .chip { font-weight:650; }
+.game-header .campus-travel,.name-card button[type="submit"],.prompt,.emote-toggle,.arena-entry .arena-join {
+  color:#28182a; background:#ffca79; border:1px solid #ffe0aa; border-radius:5px;
+  box-shadow:0 3px 0 #803a42; font-weight:850;
+}
+.game-header .campus-travel option { color:#fff3df; background:var(--panel); }
+.name-card .skin-slot,.name-card input,.choice,.emote-grid button,.emote-sound,.quest-list button,
+.quest-current,.quest-tabs button,.quest-badges > div,.arena-leave {
+  background:#28213f; color:var(--text); border-color:#55486b; border-radius:5px;
+}
+.name-card .skin-slot.is-selected,.name-card .skin-slot:hover,
+.quest-tabs button[aria-pressed="true"],.quest-badges > div.unlocked,.quest-list button:hover:not(:disabled),
+.quest-list button:focus-visible,.emote-grid button:hover:not(:disabled),.emote-grid button:focus-visible,
+.voice-btn:hover,.voice-fx-btn.is-active,.choice:hover,.quest-board .quest-hide:hover,.quest-board .quest-restore:hover {
+  color:#fff5eb; border-color:#e29a67; background:#573045; box-shadow:inset 0 0 0 1px #ffbc6c66;
+}
+.name-card input:focus { border-color:#ffbd77; }
+.quest-board .quest-event-preview { color:#efdfff; background:#35264bee; border:1px solid #9376c2; border-radius:6px; box-shadow:0 2px #0c091a; }
+.quest-board .quest-next,.quest-board .quest-toggle { color:#ffda97; }
+.quest-reward,.quest-board .quest-text-button,.dialog .dialog-speaker { color:var(--mint); }
+.quest-panel .quest-event-row { border-color:var(--edge); }
+.game-app .hunt-launch,.arena-entry .boss-join {
+  background:#ab3749 !important; color:#fff2cf; border:1px solid #ff9f76; border-radius:5px; box-shadow:0 3px #47182f;
+}
+.stage .joystick { background:#14112e99; border-color:#d4bef18f; }
+.stage .joystick-knob { background:#ffca79d9; border-color:#311934; }
+.arena-entry { bottom:12px; gap:7px; }
+.arena-status { border-color:#588c91; }
+.arena-status-line strong { color:var(--mint); }
+.arena-status .arena-message { color:#ffdf9c !important; }
+.arena-status .arena-leave { border:1px solid #775775; color:#ffb6a0; }
+.boss-hud { border-color:#d06c64; background:linear-gradient(95deg,#391829f7,#1b142ef7); }
+.boss-hud img,.boss-join img { border:1px solid #ffb081; }
+.boss-hud-title strong { color:#ffce95; }
+.boss-hud-title span { color:#ffb4ba; }
+.boss-hud small { color:#ffe4cb; }
+.boss-health,.arena-health { border-radius:3px; border:1px solid #100d1e; background:#3a253e; }
+.boss-health span { background:linear-gradient(90deg,#b52657,#f05c62); }
+.arena-health > span { background:linear-gradient(90deg,#126d6a,#2a9c83); }
+.arena-health > b,.boss-health b { color:#fff; text-shadow:0 1px 2px #110c24,1px 0 #110c24; }
+.arena-actions button,.arena-actions button:nth-child(4),.arena-actions button:nth-child(5) {
+  background:#1b152eef; color:#ffddaa; border:1px solid #c48064; border-radius:6px; box-shadow:0 3px #0b081b;
+}
+.arena-actions button:nth-child(4),.arena-actions button:nth-child(5) { color:#a6f2e4; border-color:#608e9a; }
+.arena-actions button:disabled { background:#221d36; color:#bdb3d3; opacity:.86; border-color:#514765; }
+.arena-actions button:hover:not(:disabled) { background:#372749; }
+.game-app :focus-visible { outline:2px solid #ffd584; outline-offset:2px; }
+@media(max-width:900px), (max-height:550px) {
+  .stage .arena-status { width:min(185px,32%); }
+  .stage .boss-hud { left:54%; width:min(250px,38%); }
+  .arena-entry { bottom:7px; gap:4px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .room-svg > .campus-map { transition:none; }
+  .jay-recoil,.lurker { animation:none; }
+  .campus-gust,.ruler-arc { display:none; }
+}

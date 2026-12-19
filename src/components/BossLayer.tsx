@@ -1,46 +1,75 @@
-import { motion } from 'framer-motion'
+import { useLayoutEffect, useRef } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { BossState } from '../game/arena'
 
-/** Shared positions are server-owned; this layer only draws the game hologram and hazards. */
+export const JAY_FRAMES = `${import.meta.env.BASE_URL}bosses/el-jay-frames.webp`
+const travel = { duration: .10, ease: 'linear' } as const
+
+// The atlas has a common foot pivot at (80,119) in every 160×128 cell.
 export function BossLayer({ boss, hitId }: { boss: BossState; hitId?: number }) {
-  const warning = boss.stage === 'warning'
+  const reduced = useReducedMotion()
+  const frame = useRef<SVGSVGElement>(null)
+  const facing = useRef<SVGGElement>(null)
+  const last = useRef({ x: boss.x, y: boss.y, distance: 0, dir: -1, walkingUntil: 0 })
   const cleared = boss.stage === 'cleared'
-  const phaseColor = boss.phase === 2 ? '#ff759b' : '#91dcff'
-  const portrait = `${import.meta.env.BASE_URL}bosses/prof-el-jay.webp`
+  const warning = boss.stage === 'warning'
+  const swing = boss.stage === 'recover' && boss.warningMs > (boss.phase === 1 ? 1260 : 780)
+  const color = cleared ? '#8efdd6' : boss.phase === 2 ? '#ff839d' : '#ffdc8c'
+  useLayoutEffect(() => {
+    const prev = last.current
+    const dx = boss.x - prev.x, dy = boss.y - prev.y
+    const gap = Math.hypot(dx, dy)
+    const now = performance.now()
+    if (gap > .05) {
+      prev.distance += gap
+      prev.walkingUntil = now + 145
+      if (Math.abs(dx) > .1) prev.dir = Math.sign(dx)
+    }
+    prev.x = boss.x
+    prev.y = boss.y
+    facing.current?.setAttribute('transform', 'scale(' + (boss.facing ?? prev.dir) + ' 1)')
+    const walking = !reduced && boss.stage === 'idle' && now < prev.walkingUntil
+    const cell = cleared ? 7 : warning ? 5 : swing ? 6 : walking ? Math.floor(prev.distance / 7) % 4 : 4
+    frame.current?.setAttribute('viewBox', `${cell%4*160} ${Math.floor(cell/4)*128} 160 128`)
+  }, [boss, cleared, warning, swing, reduced])
+  const label = cleared ? 'PASSED!' : warning ? boss.attack === 'sweep' ? 'RULER SWEEP!' : 'QUIZ STORM!' :
+    boss.stage === 'recover' && !swing ? 'COUNTER!' : 'Prof. El Jay'
+  return <motion.g initial={false} animate={{x:boss.x,y:boss.y}} transition={travel} pointerEvents="none" aria-hidden="true">
+    <ellipse cy={10} rx={39} ry={9} fill="#07031e" opacity=".72" />
+    <ellipse cy={10} rx={30} ry={5} fill={color} opacity=".16" />
+    <g ref={facing}>
+      <g key={hitId ?? 'idle'} className={hitId && !cleared ? 'jay-recoil' : undefined}>
+        <svg ref={frame} x={-72} y={-97} width={144} height={115.2} overflow="hidden" viewBox="0 128 160 128">
+          <image href={JAY_FRAMES} width={640} height={256} className="jay-sheet" />
+        </svg>
+      </g>
+    </g>
+    <text y={cleared ? -77 : -101} textAnchor="middle" fontWeight={950} fontSize={12} fill={warning ? '#fff3ac' : color}
+      stroke="#110e24" strokeWidth={4} paintOrder="stroke">{label}</text>
+  </motion.g>
+}
+
+// Paint the exact server danger radius on the floor. Projectiles stay above every player.
+export function BossWarning({ boss }: { boss: BossState }) {
+  if (boss.stage !== 'warning') return null
+  const radius = boss.attack === 'sweep' ? boss.radius : 39
+  const progress = 1 - Math.min(1, boss.warningMs / (boss.phase === 1 ? 1050 : 780))
+  return <g transform={`translate(${boss.x} ${boss.y})`} pointerEvents="none">
+    <circle r={radius} fill="#ff2958" fillOpacity={.12 + progress*.16} stroke="#ff5673" strokeWidth={3} />
+    <circle r={radius} fill="none" stroke="#fff5be" strokeDasharray="8 6" strokeWidth={1.5} />
+    <circle r={radius * progress} fill="none" stroke="#ffcc73" strokeWidth={2} />
+    {boss.attack === 'orbs' && Array.from({length:boss.phase === 1 ? 12 : 18}, (_, i) =>
+      <path key={i} d="M50 -3L57 0L50 3Z" fill="#ffdf8c" transform={`rotate(${i * (boss.phase === 1 ? 30 : 20)})`} />)}
+  </g>
+}
+
+export function QuizOrbs({ boss }: { boss: BossState }) {
   return <g pointerEvents="none" aria-hidden="true">
-    <defs>
-      <clipPath id="quiz-portrait"><circle cx={0} cy={-58} r={30} /></clipPath>
-      <radialGradient id="quiz-orb">
-        <stop offset="0" stopColor="#fffcec" />
-        <stop offset=".45" stopColor="#ffd376" />
-        <stop offset="1" stopColor="#ff3879" />
-      </radialGradient>
-      <linearGradient id="quiz-base" x1="0" x2="0" y1="0" y2="1">
-        <stop stopColor="#9cddff" stopOpacity=".08" />
-        <stop offset="1" stopColor="#6b85ff" stopOpacity=".65" />
-      </linearGradient>
-    </defs>
-    <motion.g initial={false} animate={{x: boss.x, y: boss.y}} transition={{duration: .10, ease: 'linear'}}>
-      <ellipse rx={39} ry={13} fill="#1f2546" opacity={.52} />
-      {warning && <>
-        <circle r={boss.attack === 'sweep' ? boss.radius : 55} fill="#ff457b" fillOpacity={.16} stroke="#ffdf7d" strokeWidth={3} strokeDasharray="9 6" />
-        <text y={boss.attack === 'sweep' ? boss.radius+13 : 51} textAnchor="middle" fontSize={12} fontWeight={900} fill="#fff3cc" stroke="#22283d" strokeWidth={3} paintOrder="stroke">{boss.attack === 'sweep' ? 'MOVE OUT!' : 'ORB STORM!'}</text>
-      </>}
-      <motion.g key={hitId ?? 'idle'} initial={hitId == null ? false : {scale: .88, rotate: -4}} animate={{scale: 1, rotate: 0}} transition={{duration:.2}} className={cleared ? 'boss-hologram cleared' : 'boss-hologram'}>
-        <ellipse rx={34} ry={11} fill="url(#quiz-base)" stroke={phaseColor} strokeWidth={2.5} />
-        <path d="M -34 0 L -36 -64 L 36 -64 L 34 0 Z" fill="url(#quiz-base)" />
-        <circle cy={-58} r={36} fill="#192946" stroke="#151d31" strokeWidth={4} />
-        <circle cy={-58} r={34} fill={phaseColor} stroke={warning ? '#ffe4a0' : '#fff8e4'} strokeWidth={3} strokeDasharray={warning ? '6 3' : undefined} />
-        <image href={portrait} x={-30} y={-88} width={60} height={60} preserveAspectRatio="xMidYMid slice" clipPath="url(#quiz-portrait)" />
-        {hitId != null && <motion.circle cy={-58} r={31} fill="#fff" initial={{opacity:.7}} animate={{opacity:0}} transition={{duration:.22}} />}
-        <text y={-102} textAnchor="middle" fill="#fff5d8" stroke="#202943" strokeWidth={3} paintOrder="stroke" fontWeight={900} fontSize={13}>Prof. El Jay</text>
-        <text y={-14} textAnchor="middle" fill={cleared ? '#9affb7' : '#fff9dd'} stroke="#202943" strokeWidth={2.8} paintOrder="stroke" fontWeight={900} fontSize={12}>{cleared ? 'PASSED!' : boss.stage === 'recover' ? 'OPEN!' : 'POP QUIZ'}</text>
-      </motion.g>
-    </motion.g>
-    {boss.orbs.map(o => <motion.g key={o.id} initial={false} animate={{x:o.x,y:o.y}} transition={{duration:.10,ease:'linear'}}>
-      <circle r={11} fill="#ff466b" opacity={.22} />
-      <circle r={6.5} fill="url(#quiz-orb)" stroke="#fff5c9" strokeWidth={1.5} />
-      <text textAnchor="middle" y={3} fill="#7d243e" fontSize={8} fontWeight={900}>?</text>
+    {boss.orbs.map(o => <motion.g key={o.id} initial={false} animate={{x:o.x,y:o.y}} transition={travel}>
+      <circle r={13} fill="#ff325e" opacity={.24} />
+      <circle r={9} fill="#ff4774" opacity={.7} />
+      <circle r={6.5} fill="#ffce76" stroke="#fffddd" strokeWidth={1.5} />
+      <text textAnchor="middle" y={3.5} fill="#651638" fontSize={10} fontWeight={950}>?</text>
     </motion.g>)}
   </g>
 }

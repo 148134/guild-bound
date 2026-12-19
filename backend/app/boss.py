@@ -1,4 +1,4 @@
-"""Opt-in co-op Pop Quiz hologram challenge. Server simulates all hazards."""
+"""Opt-in co-op Pop Quiz challenge. Server simulates all hazards."""
 import math
 import time
 from dataclasses import dataclass, field
@@ -17,7 +17,8 @@ class Orb:
 
 @dataclass
 class Boss:
-    x: float = 400
+    x: float = 530
+    facing: int = -1
     y: float = 310
     hp: int = MAX_POWER
     stage: str = "idle"
@@ -34,7 +35,7 @@ class Boss:
 
     def wire(self, now):
         return {
-            "x": self.x, "y": self.y, "hp": self.hp, "maxHp": MAX_POWER,
+            "x": self.x, "y": self.y, "facing": self.facing, "hp": self.hp, "maxHp": MAX_POWER,
             "phase": self.phase, "stage": self.stage, "attack": self.attack,
             "warningMs": max(0, round((self.deadline-now)*1000)),
             "radius": 88 if self.phase == 1 else 108,
@@ -57,6 +58,8 @@ class Boss:
             _, target = min(alive, key=lambda t: math.hypot(t[1].state["x"]-self.x, t[1].state["y"]-self.y))
             dx, dy = target.state["x"]-self.x, target.state["y"]-self.y
             gap = math.hypot(dx,dy)
+            if abs(dx) > 3:
+                self.facing = 1 if dx > 0 else -1
             if gap > 55:
                 step = min(gap-55, dt*(46 if self.phase == 1 else 68))
                 self.x = max(85, min(715, self.x + dx/gap*step))

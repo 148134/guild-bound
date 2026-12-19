@@ -39,24 +39,24 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, onJoin,
   const down = fighter.hp <= 0
   const stunned = fighter.stunUntil > now
   const latest = [...effects].reverse().find(e => e.attacker === myId || e.target === myId)
-  const message = cleared ? '🎉 Pop Quiz passed! Leave to explore.' : down
+  const message = cleared ? '🎉 Class dismissed! Leave to explore.' : down
     ? 'Knocked out! Respawning…'
     : stunned ? '😹 Stunned!'
     : fighter.shieldUntil > now ? '🛡 Spawn protection'
-    : raiding && boss?.stage === 'warning' ? boss.attack === 'sweep' ? 'Pop Quiz Sweep! Move out of the ring.' : 'Quiz Orb Storm! Dodge the orbs.'
+    : raiding && boss?.stage === 'warning' ? boss.attack === 'sweep' ? 'Ruler sweep! Get out of the ring.' : 'Quiz storm! Dodge the orbs.'
     : raiding && boss?.stage === 'recover' ? 'Counter window! Unleash your combo.'
     : latest?.ko && latest.attacker === myId ? '🏆 KO! +100 fun points'
-    : latest?.attacker === myId && latest.outcome === 'miss' ? raiding ? 'Get closer to the hologram' : 'No opponent in range'
+    : latest?.attacker === myId && latest.outcome === 'miss' ? raiding ? 'Get closer to Prof. El Jay' : 'No opponent in range'
     : latest?.attacker === myId && latest.outcome === 'dodged' ? 'Opponent dodged!'
     : latest?.attacker === myId && latest.outcome === 'shield' ? 'Opponent is protected'
-    : raiding ? 'Dodge the patterns, attack the hologram!' : count < 2 ? 'Waiting for another fighter' : 'Nearest fighter auto-targeted'
+    : raiding ? 'Dodge, then counter the prof!' : count < 2 ? 'Waiting for another fighter' : 'Nearest fighter auto-targeted'
 
   return <>
     {raiding && boss && <section className="boss-hud" aria-label="Boss power">
       <img src={`${import.meta.env.BASE_URL}bosses/prof-el-jay.webp`} alt="" />
       <div className="boss-hud-body">
         <div className="boss-hud-title"><strong>Prof. El Jay</strong><span>{cleared ? 'CLEARED!' : `Phase ${boss.phase}/2`}</span></div>
-        <div className="boss-health" role="progressbar" aria-label="Hologram power" aria-valuenow={boss.hp} aria-valuemin={0} aria-valuemax={boss.maxHp}>
+        <div className="boss-health" role="progressbar" aria-label="Prof. El Jay’s power" aria-valuenow={boss.hp} aria-valuemin={0} aria-valuemax={boss.maxHp}>
           <span style={{width: 100 * boss.hp / boss.maxHp + '%'}} /><b>{boss.hp}/{boss.maxHp}</b>
         </div>
         <small>{cleared ? 'Pop Quiz passed!' : boss.stage === 'warning' ? boss.attack === 'sweep' ? '⚠ SWEEP' : '⚠ ORB STORM' : boss.stage === 'recover' ? '⚡ COUNTER NOW' : 'POP QUIZ · ' + raidCount + ' raiding'}</small>

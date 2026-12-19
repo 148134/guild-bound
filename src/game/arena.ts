@@ -4,7 +4,7 @@ export const ARENA_ROOM = 'umtc-court'
 export const BOSS_ID = 'prof-el-jay'
 export type ArenaMode = 'pvp' | 'raid'
 export type BossState = Vec & {
-  hp: number; maxHp: number; phase: 1 | 2; stage: 'idle' | 'warning' | 'recover' | 'cleared'
+  facing?: -1 | 1; hp: number; maxHp: number; phase: 1 | 2; stage: 'idle' | 'warning' | 'recover' | 'cleared'
   attack: 'sweep' | 'orbs'; warningMs: number; radius: number
   orbs: (Vec & { id: number })[]
 }
@@ -66,7 +66,7 @@ function decodeBoss(value: unknown): BossState | null {
   if (!Number.isFinite(b.maxHp) || b.maxHp <= 0 || !Number.isFinite(b.hp) ||
       !['idle', 'warning', 'recover', 'cleared'].includes(b.stage) ||
       !['sweep', 'orbs'].includes(b.attack) || (b.phase !== 1 && b.phase !== 2)) return null
-  return { ...b, hp: Math.min(b.maxHp, count(b.hp)), warningMs: count(b.warningMs),
+  return { ...b, facing: b.facing === -1 || b.facing === 1 ? b.facing : undefined, hp: Math.min(b.maxHp, count(b.hp)), warningMs: count(b.warningMs),
     radius: Math.max(20, Math.min(150, count(b.radius))),
     orbs: Array.isArray(b.orbs) ? b.orbs.filter(o => vec(o) && Number.isSafeInteger(o.id)).slice(0,100) : [] }
 }

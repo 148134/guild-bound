@@ -30,7 +30,7 @@ export const rooms: Record<string, RoomDef> = {
       obstacle('campus-left-tree', 17, 165, 38, 77),
       obstacle('campus-left-bench', 65, 195, 77, 38),
       obstacle('campus-left-inner-tree', 126, 162, 24, 48),
-      obstacle('campus-sign', 167, 148, 75, 39),
+      obstacle('campus-sign', 176, 148, 122, 51),
       obstacle('campus-back-left-tree', 277, 155, 24, 36),
       obstacle('campus-back-right-palm', 538, 151, 24, 41),
       obstacle('campus-right-bench', 665, 196, 84, 40),
@@ -57,7 +57,7 @@ export const rooms: Record<string, RoomDef> = {
     spawn: { x: 400, y: 305 },
     props: [
       // The small UMTC monument is at the back; leave the huge foreground open.
-      obstacle('landmark-sign-and-planter', 311, 150, 175, 61),
+      obstacle('landmark-sign-and-planter', 252, 150, 279, 72),
       obstacle('landmark-left-entrance-bed', 0, 176, 65, 31),
       obstacle('landmark-left-tree', 84, 155, 18, 37),
       obstacle('landmark-left-center-tree', 147, 148, 19, 29),
@@ -81,17 +81,17 @@ export const rooms: Record<string, RoomDef> = {
     bounds: { x: 18, y: 165, w: 764, h: 282 },
     spawn: { x: 360, y: 290 },
     props: [
-      obstacle('canteen-counter', 0, 139, 260, 84),
+      obstacle('canteen-counter', 0, 139, 303, 84),
       obstacle('canteen-left-tables', 0, 203, 123, 178),
       obstacle('canteen-back-left-table', 266, 135, 62, 38),
-      obstacle('canteen-back-middle-table', 409, 135, 84, 38),
+      obstacle('canteen-back-middle-table', 326, 135, 78, 48),
       obstacle('canteen-back-right-table', 507, 135, 95, 38),
       obstacle('canteen-side-pillar', 618, 141, 30, 56),
       obstacle('canteen-right-table', 635, 168, 94, 61),
       obstacle('canteen-edge-table', 730, 192, 70, 92),
     ],
     doors: [
-      exit('canteen-to-commons', 'Campus Commons', 332, 119, 50, 50, UMTC_ROOM_ID, 400, 300),
+      exit('canteen-to-commons', 'Campus Commons', 411, 119, 53, 56, UMTC_ROOM_ID, 400, 300),
       exit('canteen-to-landmark', 'Landmark Plaza', 440, 411, 130, 33, UMTC_LANDMARK_ROOM_ID, 400, 305),
     ],
     npcs: [

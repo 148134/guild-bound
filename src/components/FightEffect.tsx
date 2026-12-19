@@ -286,9 +286,11 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
     bursts.push({ name, at, size, delay, flip: directional && flip, duration })
   }
   if (e.attacker === BOSS_ID && !e.target) {
-    // Large signature sweep/charge animation for the quiz hologram.
+    // One visible cast per attack, independent of the number of players hit.
     add(e.move === 'slap' ? 'spin-slash' : 'charge-up',origin,220,0,false,690)
     add(e.move === 'slap' ? 'ground-slam' : 'thunderclap',origin,245,90,false,900)
+  } else if (e.attacker === BOSS_ID && e.outcome === 'hit') {
+    add(e.move === 'slap' ? 'crit-hit' : 'zap-hit',impact,112,0,true,380)
   } else if (e.move === 'block') {
     add(choose(['force-field','divine-shield'],e.id),origin,110,0,false,720)
     add('shield-block',origin,85,40,true,520)
@@ -334,9 +336,15 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
     add('achievement',{x:origin.x,y:origin.y-76},100,360,false,950)
   }
   return <g pointerEvents="none" aria-hidden="true">
+    {e.attacker === BOSS_ID && !e.target && e.move === 'slap' && (
+      <g transform={`translate(${e.origin.x} ${e.origin.y-18})`} className="ruler-arc">
+        <path fill="#ff7744" d="M-91 -38C-129 29 -48 72 51 44L101 12C43 46 -114 45 -91 -38Z" />
+        <path fill="#fff6ce" d="M-90 -43C-128 34 -23 62 72 29L101 12C7 43 -103 32 -90 -43Z" />
+      </g>
+    )}
     {bursts.map((b,i) => <PixelBurst key={i} {...b} />)}
-    {e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>🩴</text></motion.g>}
-    {e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>😹</text></motion.g>}
+    {e.attacker !== BOSS_ID && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>🩴</text></motion.g>}
+    {e.attacker !== BOSS_ID && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>😹</text></motion.g>}
     {e.target && <motion.g initial={{ x:e.destination.x,y:e.destination.y-52, opacity:1,scale:.8 }} animate={{ y:e.destination.y-88,opacity:[1,1,0],scale:[.8,1.25,1] }} transition={{duration:.95}}>
       <text textAnchor="middle" fontSize={e.ko?20:15} fontWeight={950} fill={e.ko?'#ffe66d':e.damage?'#ff9ba2':'#a3edff'} stroke="#29354d" strokeWidth={3.2} paintOrder="stroke">
         {e.ko?(e.target === BOSS_ID ? 'CLEAR!' : 'KO!'):e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
