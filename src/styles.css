@@ -834,3 +834,13 @@ body {
   .jay-recoil,.lurker { animation:none; }
   .campus-gust,.ruler-arc { display:none; }
 }
+
+/* Keep intrinsic source-image sizes from expanding the cat picker. */
+.name-card .skin-grid { min-width:0; width:100%; grid-template-columns:repeat(4,minmax(0,1fr)); }
+.name-card .skin-slot,.name-card .skin-slot img { min-width:0; min-height:0; width:100%; max-width:100%; }
+@media (orientation:portrait) and (max-width:700px) and (pointer:coarse) {
+  .name-card .skin-grid { grid-template-columns:repeat(8,minmax(0,1fr)); }
+}
+@media (min-width:901px) and (min-height:551px) {
+  .boss-hud { top:48px; }
+}

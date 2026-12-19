@@ -175,7 +175,7 @@ function Door({ door, active }: { door: DoorDef; active: boolean }) {
   const { x, y, w, h } = door.rect
   const width = door.label.length * 6.7 + 24
   return (
-    <g className={active ? "campus-door active" : "campus-door"} transform={`translate(${x + w / 2} ${y + h - 12})`}>
+    <g data-cx={x + w/2} data-cy={y + h - 12} data-half={width/2} className={active ? "campus-door active" : "campus-door"} transform={`translate(${x + w / 2} ${y + h - 12})`}>
       <rect x={-width / 2} y={-10} width={width} height={20} rx={4}
         fill={active ? "#ffe45a" : "#fff9df"} stroke="#283149" strokeWidth={active ? 2 : 1} />
       <text textAnchor="middle" y={4} fontSize={11} fontWeight={700} fill="#283149">
@@ -390,12 +390,22 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   const renderedOrder = useRef('')
 
   useLayoutEffect(() => {
+    const labels = svgRef.current?.getElementsByClassName('campus-door')
     const apply = () => {
       const c = camRef.current
       const s = shakeRef.current
       const limits = room.cameraBounds ?? { x: 0, y: 0, w: WORLD_W, h: WORLD_H }
       const x = Math.min(Math.max(c.x - viewW / 2, limits.x), Math.max(limits.x, limits.x + limits.w - viewW)) + s.ox
       const y = Math.min(Math.max(c.y - viewH / 2, limits.y), Math.max(limits.y, limits.y + limits.h - viewH)) + s.oy
+      // Fade the entire sign as it scrolls out instead of leaving a sliver at the edge.
+      if (labels) for (let i = 0; i < labels.length; i++) {
+        const label = labels[i] as SVGGElement
+        const cx = Number(label.dataset.cx), cy = Number(label.dataset.cy)
+        const margin = Math.min(cx - x, x + viewW - cx) - Number(label.dataset.half)
+        const vertical = Math.min(cy - y, y + viewH - cy) - 10
+        const opacity = String(Math.min(1, Math.max(0, Math.min(margin, vertical) / 6)))
+        if (label.style.opacity !== opacity) label.style.opacity = opacity
+      }
       svgRef.current?.setAttribute('viewBox', `${x} ${y} ${viewW} ${viewH}`)
     }
     if (camRef.current.roomId !== room.id) {
