@@ -4,7 +4,7 @@ import { PLAYER_SPEED } from './game/constants'
 import { dialogues } from './game/dialogues'
 import { clampToBounds, findInteractable, stepMove } from './game/physics'
 import { rooms, START_ROOM_ID } from './game/rooms'
-import type { ActiveDialogue, DoorDef, Nearby, PlayerState, Vec } from './game/types'
+import type { ActiveDialogue, DoorDef, Nearby, Vec } from './game/types'
 import { useGameLoop } from './game/useGameLoop'
 import { useMultiplayer } from './game/useMultiplayer'
 import { DialogBox } from './components/DialogBox'
@@ -41,18 +41,16 @@ export default function App() {
 function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClassrooms: () => void }) {
   const { state: game } = useGameState()
   const [roomId, setRoomId] = useState(START_ROOM_ID)
-  const [player, setPlayer] = useState<PlayerState>(() => ({
-    ...rooms[START_ROOM_ID].spawn,
-    dir: { x: 0, y: 1 },
-  }))
   const [nearby, setNearby] = useState<Nearby | null>(null)
   const [dialogue, setDialogue] = useState<ActiveDialogue | null>(null)
   const [transitioning, setTransitioning] = useState(false)
 
-  // Mutable game state read by the loop and input handlers (avoids stale closures).
+  // Mutable game state read by the loop, the renderer and input handlers (avoids stale closures).
+  // The player's position lives ONLY in refs: RoomView reads them every frame, so walking never re-renders React.
   const roomIdRef = useRef(roomId)
   const posRef = useRef<Vec>({ ...rooms[START_ROOM_ID].spawn })
   const dirRef = useRef<Vec>({ x: 0, y: 1 })
+  const nearbyRef = useRef<Nearby | null>(null)
   const targetRef = useRef<Vec | null>(null)
   const keysRef = useRef(new Set<string>())
   const joyRef = useRef<Vec>({ x: 0, y: 0 })
@@ -60,7 +58,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   const transitionRef = useRef(false)
   const timersRef = useRef<number[]>([])
 
-  const { others, online, status, myId, sendSignal, signalRef } = useMultiplayer(roomId, name, skin, posRef, dirRef)
+  const { others, online, status, myId, sendSignal, signalRef, remotesRef } = useMultiplayer(roomId, name, skin, posRef, dirRef)
   const voice = useVoice({ myId, others, posRef, sendSignal, signalRef })
 
   const room = rooms[roomId]
@@ -86,6 +84,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
     transitionRef.current = true
     targetRef.current = null
     setTransitioning(true)
+    nearbyRef.current = null
     setNearby(null)
 
     timersRef.current.push(
@@ -94,7 +93,6 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
         dirRef.current = { x: 0, y: 1 }
         roomIdRef.current = door.to.roomId
         setRoomId(door.to.roomId)
-        setPlayer({ ...door.to.spawn, dir: { x: 0, y: 1 } })
 
         timersRef.current.push(
           window.setTimeout(() => {
@@ -226,12 +224,15 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
       } else {
         posRef.current = next
         dirRef.current = { x: ix, y: iy }
-        setPlayer({ x: next.x, y: next.y, dir: dirRef.current })
       }
     }
 
+    // Only touch React state when the nearby target actually changes (not every frame).
     const found = findInteractable(posRef.current, current)
-    setNearby((prev) => (sameNearby(prev, found) ? prev : found))
+    if (!sameNearby(nearbyRef.current, found)) {
+      nearbyRef.current = found
+      setNearby(found)
+    }
   })
 
   const activeNode = dialogue ? dialogues[dialogue.dialogueId]?.[dialogue.nodeId] : undefined
@@ -247,7 +248,18 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
       </header>
 
       <div className="stage">
-        <RoomView room={room} player={player} name={name} skin={skin} myId={myId} others={others} nearby={nearby} onMoveTo={moveTo} />
+        <RoomView
+          room={room}
+          posRef={posRef}
+          dirRef={dirRef}
+          remotesRef={remotesRef}
+          name={name}
+          skin={skin}
+          myId={myId}
+          others={others}
+          nearby={nearby}
+          onMoveTo={moveTo}
+        />
         <Hud roomName={room.name} online={online} status={status} />
         {!dialogue && <Joystick joyRef={joyRef} />}
         {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}

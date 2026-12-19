@@ -1,17 +1,20 @@
-import { useEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
+import type { MutableRefObject, ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
-import { RemotePlayerShape } from './RemotePlayerShape'
 import { NameLabel, SkinShape } from './SkinShape'
-import { nameTags } from '../game/skins'
-import type { NameTag } from '../game/skins'
-import type { DoorDef, Nearby, NpcDef, PlayerState, PropDef, RoomDef, Vec } from '../game/types'
+import { DEFAULT_TAG, nameTags } from '../game/skins'
+import type { DoorDef, Nearby, NpcDef, PropDef, RoomDef, Vec } from '../game/types'
 
 interface Props {
   room: RoomDef
-  player: PlayerState
+  /** Live player position/direction. Read every frame; changing them does NOT re-render this component. */
+  posRef: MutableRefObject<Vec>
+  dirRef: MutableRefObject<Vec>
+  /** Live (smoothed) remote players, keyed by id. Written by useMultiplayer every frame. */
+  remotesRef: MutableRefObject<Map<string, RemotePlayer>>
+  /** Remote players, updated on join/leave/rename and throttled otherwise. Used for structure only. */
   others?: RemotePlayer[]
   name?: string
   skin?: number
@@ -27,6 +30,69 @@ const CAMERA_STIFFNESS = 8
 
 const WALL_SIDE = 30
 const WALL_TOP = 90
+
+// --- Walk animation ---------------------------------------------------------
+/** Radians of walk-cycle phase per world px travelled (one hop every ~30px). */
+const STRIDE = Math.PI / 30
+/** Below this speed (px/s) a character counts as standing still. */
+const WALK_MIN_SPEED = 8
+/** A jump bigger than this in one frame is a teleport (door/spawn), not walking. */
+const TELEPORT_PX = 60
+/** Peak vertical lift of a hop, in world px. */
+const BOB_PX = 2.5
+const ME = 'me'
+
+interface Anim {
+  x: number
+  y: number
+  phase: number
+  /** 0 = idle, 1 = fully walking; eased so starting/stopping blends smoothly. */
+  amp: number
+  face: number
+}
+
+interface Node {
+  root: SVGGElement
+  sprite: SVGGElement | null
+}
+
+/**
+ * Positions a character and applies its walk cycle straight to the DOM (no React render).
+ * Walking = hop (lift) + squash/stretch + a slight sway; standing = a slow breathing wobble.
+ */
+function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p: Vec, dir: Vec, dt: number, now: number) {
+  const n = nodes.get(id)
+  if (!n) return
+  let a = anims.get(id)
+  if (!a) {
+    a = { x: p.x, y: p.y, phase: 0, amp: 0, face: 1 }
+    anims.set(id, a)
+  }
+  const dist = Math.hypot(p.x - a.x, p.y - a.y)
+  a.x = p.x
+  a.y = p.y
+  const teleported = dist > TELEPORT_PX
+  const moving = !teleported && dt > 0 && dist / dt > WALK_MIN_SPEED
+  if (dt > 0) a.amp += ((moving ? 1 : 0) - a.amp) * (1 - Math.exp(-14 * dt))
+  if (!teleported) a.phase += dist * STRIDE
+  if (dir.x < -0.3) a.face = -1
+  else if (dir.x > 0.3) a.face = 1 // between the thresholds keep facing, so vertical walking doesn't flip the cat
+
+  const lift = Math.abs(Math.sin(a.phase)) // 0 = foot down, 1 = top of the hop
+  const squash = a.amp * (0.1 * lift - 0.06) + (1 - a.amp) * 0.015 * Math.sin(now / 400 + a.x * 0.05)
+  const sy = 1 + squash
+  const sx = 1 - squash * 0.8
+  const sway = a.amp * Math.sin(a.phase) * 3
+
+  n.root.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`)
+  // Pivot at the feet (local y = PLAYER_RADIUS) so squash/sway grow from the ground.
+  n.sprite?.setAttribute(
+    'transform',
+    `translate(0 ${(PLAYER_RADIUS - a.amp * lift * BOB_PX).toFixed(2)}) rotate(${sway.toFixed(2)}) scale(${(a.face * sx).toFixed(3)} ${sy.toFixed(3)}) translate(0 ${-PLAYER_RADIUS})`,
+  )
+}
+
+// --- Static shapes ----------------------------------------------------------
 
 function PropShape({ prop, active = false }: { prop: PropDef; active?: boolean }) {
   const { x, y, w, h } = prop.rect
@@ -220,28 +286,92 @@ function Npc({ npc, active }: { npc: NpcDef; active: boolean }) {
   )
 }
 
-function Player({ player, name, skin, tag }: { player: PlayerState; name?: string; skin: number; tag?: NameTag }) {
-  const R = PLAYER_RADIUS
-  return (
-    <g transform={`translate(${player.x} ${player.y})`}>
-      <ellipse cy={R - 2} rx={R} ry={5} fill="rgba(0,0,0,0.35)" />
-      <SkinShape skin={skin} dir={player.dir} />
-      {name && <NameLabel name={name} tag={tag} bold />}
-    </g>
-  )
+// These only re-render when their own props change (room data objects are module constants).
+const MPropShape = memo(PropShape)
+const MDoor = memo(Door)
+const MNpc = memo(Npc)
+
+interface MoverProps {
+  id: string
+  skin: number
+  name?: string
+  color: string
+  underline: boolean
+  bold?: boolean
+  register: (id: string, el: SVGGElement | null) => void
 }
 
-export function RoomView({ room, player, name, skin = 0, myId = null, others = [], nearby, onMoveTo }: Props) {
+/**
+ * A walking character (you or another player). Its position, flip and walk cycle are applied to the
+ * DOM by RoomView's frame loop, so this only re-renders when skin / name / name colour change.
+ */
+const Mover = memo(function Mover({ id, skin, name, color, underline, bold, register }: MoverProps) {
+  return (
+    <g ref={(el) => register(id, el)}>
+      <ellipse cy={PLAYER_RADIUS - 2} rx={PLAYER_RADIUS} ry={5} fill="rgba(0,0,0,0.35)" />
+      <g className="sprite">
+        <SkinShape skin={skin} />
+      </g>
+      {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
+    </g>
+  )
+})
+
+export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const patternId = `tiles-${room.id}`
+  const [, rerender] = useReducer((n: number) => n + 1, 0)
 
   // Camera follows the player, smoothed and clamped so it never shows outside the room.
   const zoom = CAMERA_ZOOM
   const viewW = WORLD_W / zoom
   const viewH = WORLD_H / zoom
-  const targetRef = useRef({ x: player.x, y: player.y })
-  targetRef.current = { x: player.x, y: player.y }
-  const camRef = useRef({ x: player.x, y: player.y, roomId: room.id })
+  const camRef = useRef({ x: posRef.current.x, y: posRef.current.y, roomId: room.id })
+
+  const nodes = useRef(new Map<string, Node>())
+  const anims = useRef(new Map<string, Anim>())
+  const othersRef = useRef(others)
+  othersRef.current = others
+
+  /** Live position + facing for 'me' or a remote id. */
+  const lookup = useCallback(
+    (id: string): { x: number; y: number; dir: Vec } | undefined => {
+      if (id === ME) return { x: posRef.current.x, y: posRef.current.y, dir: dirRef.current }
+      return remotesRef.current.get(id) ?? othersRef.current.find((o) => o.id === id)
+    },
+    [posRef, dirRef, remotesRef],
+  )
+
+  const register = useCallback(
+    (id: string, el: SVGGElement | null) => {
+      if (!el) {
+        nodes.current.delete(id)
+        anims.current.delete(id)
+        return
+      }
+      nodes.current.set(id, { root: el, sprite: el.querySelector<SVGGElement>('.sprite') })
+      const e = lookup(id)
+      if (e) pose(nodes.current, anims.current, id, e, e.dir, 0, performance.now()) // place before first paint
+    },
+    [lookup],
+  )
+
+  // Depth order of everything standing on the floor. Statics never move; the movers' y is read live.
+  const statics = useMemo(
+    () => [
+      ...room.props.filter((p) => p.solid).map((p) => ({ key: `p:${p.id}`, y: p.rect.y + p.rect.h })),
+      ...room.npcs.map((n) => ({ key: `n:${n.id}`, y: n.pos.y + n.radius })),
+    ],
+    [room],
+  )
+  const computeOrder = () => {
+    const list = [...statics, { key: ME, y: posRef.current.y + PLAYER_RADIUS }]
+    for (const o of othersRef.current) list.push({ key: o.id, y: (lookup(o.id) ?? o).y + PLAYER_RADIUS })
+    return list.sort((a, b) => a.y - b.y).map((e) => e.key)
+  }
+  const computeOrderRef = useRef(computeOrder)
+  computeOrderRef.current = computeOrder
+  const renderedOrder = useRef('')
 
   useEffect(() => {
     const apply = () => {
@@ -251,7 +381,7 @@ export function RoomView({ room, player, name, skin = 0, myId = null, others = [
       svgRef.current?.setAttribute('viewBox', `${x} ${y} ${viewW} ${viewH}`)
     }
     if (camRef.current.roomId !== room.id) {
-      camRef.current = { ...targetRef.current, roomId: room.id } // snap on room change
+      camRef.current = { x: posRef.current.x, y: posRef.current.y, roomId: room.id } // snap on room change
     }
     apply()
     let raf = 0
@@ -259,16 +389,26 @@ export function RoomView({ room, player, name, skin = 0, myId = null, others = [
     const tick = (now: number) => {
       const dt = Math.min((now - last) / 1000, 0.05)
       last = now
+
       const k = 1 - Math.exp(-CAMERA_STIFFNESS * dt)
       const c = camRef.current
-      c.x += (targetRef.current.x - c.x) * k
-      c.y += (targetRef.current.y - c.y) * k
+      const target = posRef.current
+      c.x += (target.x - c.x) * k
+      c.y += (target.y - c.y) * k
       apply()
+
+      for (const id of nodes.current.keys()) {
+        const e = lookup(id)
+        if (e) pose(nodes.current, anims.current, id, e, e.dir, dt, now)
+      }
+
+      // Only re-render React when the draw order actually changes (someone walks past a prop or player).
+      if (computeOrderRef.current().join('|') !== renderedOrder.current) rerender()
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [room.id, viewW, viewH])
+  }, [room.id, viewW, viewH, posRef, lookup])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current
@@ -285,18 +425,23 @@ export function RoomView({ room, player, name, skin = 0, myId = null, others = [
   const tags = nameTags([{ id: myId ?? '~me', skin }, ...others.map((o) => ({ id: o.id, skin: o.skin }))])
   const rugs = room.props.filter((p) => p.kind === 'rug' || p.kind === 'path')
   const wallDecor = room.props.filter((p) => p.kind === 'banner' || p.kind === 'shelf' || p.kind === 'torch')
-  const solids = room.props.filter((p) => p.solid)
 
-  // Depth-sort everything that stands on the floor by its bottom edge.
-  const entities: { y: number; node: ReactNode }[] = [
-    ...solids.map((p) => ({ y: p.rect.y + p.rect.h, node: <PropShape key={p.id} prop={p} active={nearby?.kind === 'prop' && nearby.id === p.id} /> })),
-    ...room.npcs.map((n) => ({
-      y: n.pos.y + n.radius,
-      node: <Npc key={n.id} npc={n} active={nearby?.kind === 'npc' && nearby.id === n.id} />,
-    })),
-    ...others.map((o) => ({ y: o.y + PLAYER_RADIUS, node: <RemotePlayerShape key={o.id} player={o} tag={tags.get(o.id)} /> })),
-    { y: player.y + PLAYER_RADIUS, node: <Player key="player" player={player} name={name} skin={skin} tag={tags.get(myId ?? '~me')} /> },
-  ].sort((a, b) => a.y - b.y)
+  const byKey = new Map<string, ReactNode>()
+  for (const p of room.props) {
+    if (p.solid) byKey.set(`p:${p.id}`, <MPropShape key={p.id} prop={p} active={nearby?.kind === 'prop' && nearby.id === p.id} />)
+  }
+  for (const n of room.npcs) {
+    byKey.set(`n:${n.id}`, <MNpc key={n.id} npc={n} active={nearby?.kind === 'npc' && nearby.id === n.id} />)
+  }
+  const myTag = tags.get(myId ?? '~me') ?? DEFAULT_TAG
+  byKey.set(ME, <Mover key={ME} id={ME} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} />)
+  for (const o of others) {
+    const t = tags.get(o.id) ?? DEFAULT_TAG
+    byKey.set(o.id, <Mover key={o.id} id={o.id} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} />)
+  }
+
+  const order = computeOrder()
+  renderedOrder.current = order.join('|')
 
   return (
     <svg
@@ -322,7 +467,7 @@ export function RoomView({ room, player, name, skin = 0, myId = null, others = [
       <rect width={WORLD_W} height={WORLD_H} fill={`url(#${patternId})`} />
 
       {rugs.map((p) => (
-        <PropShape key={p.id} prop={p} />
+        <MPropShape key={p.id} prop={p} />
       ))}
 
       {room.showSpawnPad && (
@@ -352,14 +497,14 @@ export function RoomView({ room, player, name, skin = 0, myId = null, others = [
       )}
 
       {wallDecor.map((p) => (
-        <PropShape key={p.id} prop={p} />
+        <MPropShape key={p.id} prop={p} />
       ))}
 
       {room.doors.map((d) => (
-        <Door key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
+        <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
       ))}
 
-      {entities.map((e) => e.node)}
+      {order.map((k) => byKey.get(k))}
     </svg>
   )
 }

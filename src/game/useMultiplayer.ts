@@ -25,6 +25,8 @@ const SEND_INTERVAL_MS = 80 // ~12 Hz
 const LERP_RATE = 14 // higher = remote players catch up to their latest position faster
 const PING_INTERVAL_MS = 10_000 // heartbeat so the server can tell live tabs from dead connections
 const MAX_BACKOFF_MS = 10_000
+/** How often `others` state is refreshed when only positions changed (voice chat reads these; rendering doesn't). */
+const POSITION_PUBLISH_MS = 200
 
 const r1 = (n: number) => Math.round(n * 10) / 10
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -32,6 +34,10 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 /**
  * One WebSocket per game room. Reconnects when `roomId` changes (door transitions)
  * and with backoff if the connection drops.
+ *
+ * `remotesRef` holds the live, smoothed positions (updated every frame, no React renders) and is what
+ * the renderer should read. `others` is React state: it updates immediately when players join, leave
+ * or change name/skin, and only ~5x/second when they merely move.
  */
 export function useMultiplayer(
   roomId: string,
@@ -43,6 +49,7 @@ export function useMultiplayer(
   const wsRef = useRef<WebSocket | null>(null)
   /** Set by the voice hook to receive WebRTC signaling relayed by the server. */
   const signalRef = useRef<((from: string, data: any) => void) | null>(null)
+  const remotesRef = useRef<Map<string, RemotePlayer>>(new Map())
   const [myId, setMyId] = useState<string | null>(null)
   const [others, setOthers] = useState<RemotePlayer[]>([])
   const [online, setOnline] = useState<number | null>(null)
@@ -59,8 +66,11 @@ export function useMultiplayer(
     let pingTimer = 0
     let raf = 0
     let lastSent = ''
-    let dirty = true
+    let structDirty = true // players added/removed/renamed: publish to React right away
+    let posDirty = false // only positions moved: publish at a throttled rate
+    let lastPublish = 0
     const remotes = new Map<string, Tracked>()
+    remotesRef.current = remotes
 
     setOthers([])
     setOnline(null)
@@ -73,11 +83,12 @@ export function useMultiplayer(
         existing.tx = x
         existing.ty = y
         existing.dir = dir
+        if (existing.name !== name || existing.skin !== skin) structDirty = true
         existing.name = name
         existing.skin = skin
       } else {
         remotes.set(id, { id, name, skin, x, y, dir, tx: x, ty: y })
-        dirty = true
+        structDirty = true
       }
     }
 
@@ -126,7 +137,7 @@ export function useMultiplayer(
           case 'player_joined':
           case 'player_left':
             if (typeof msg.online_count === 'number') setOnline(msg.online_count)
-            if (msg.type === 'player_left' && remotes.delete(msg.guest_id)) dirty = true
+            if (msg.type === 'player_left' && remotes.delete(msg.guest_id)) structDirty = true
             break
           case 'signal':
             if (typeof msg.from === 'string' && msg.data) signalRef.current?.(msg.from, msg.data)
@@ -145,7 +156,7 @@ export function useMultiplayer(
         window.clearInterval(pingTimer)
         if (cancelled) return
         remotes.clear()
-        dirty = true
+        structDirty = true
         wsRef.current = null
         setMyId(null)
         setOnline(null)
@@ -158,7 +169,8 @@ export function useMultiplayer(
       socket.onerror = () => socket.close()
     }
 
-    // Smoothly move remote players toward their latest reported position.
+    // Smoothly move remote players toward their latest reported position (mutates `remotes` in place,
+    // which the renderer reads every frame via remotesRef).
     let last = performance.now()
     const tick = (now: number) => {
       const dt = Math.min((now - last) / 1000, 0.1)
@@ -170,15 +182,17 @@ export function useMultiplayer(
         if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
           r.x += dx * k
           r.y += dy * k
-          dirty = true
+          posDirty = true
         } else if (dx !== 0 || dy !== 0) {
           r.x = r.tx
           r.y = r.ty
-          dirty = true
+          posDirty = true
         }
       }
-      if (dirty) {
-        dirty = false
+      if (structDirty || (posDirty && now - lastPublish >= POSITION_PUBLISH_MS)) {
+        structDirty = false
+        posDirty = false
+        lastPublish = now
         setOthers(Array.from(remotes.values(), ({ id, name, skin, x, y, dir }) => ({ id, name, skin, x, y, dir })))
       }
       raf = requestAnimationFrame(tick)
@@ -209,5 +223,5 @@ export function useMultiplayer(
     if (w && w.readyState === WebSocket.OPEN) w.send(JSON.stringify({ type: 'signal', to, data }))
   }, [])
 
-  return { others, online, status, myId, sendSignal, signalRef }
+  return { others, online, status, myId, sendSignal, signalRef, remotesRef }
 }
