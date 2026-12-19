@@ -48,7 +48,7 @@ body {
 .stage {
   position: relative;
   width: 100%;
-  aspect-ratio: 8 / 5;
+  aspect-ratio: 1672 / 941;
   border-radius: 14px;
   overflow: hidden;
   border: 2px solid var(--panel-border);
@@ -363,9 +363,22 @@ kbd {
 .code { font-size: 1.4rem; letter-spacing: 0.2em; font-weight: 800; color: var(--accent); }
 
 .class-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
-.class-square { position: relative; width: 100%; aspect-ratio: 1 / 1; container-type: inline-size; border-radius: 14px; overflow: hidden; border: 2px solid var(--panel-border); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); background: #000; user-select: none; }
+.class-map { position: relative; width: 100%; aspect-ratio: 1672 / 941; container-type: inline-size; border-radius: 14px; overflow: hidden; border: 2px solid var(--panel-border); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); background: #000; user-select: none; }
 .class-svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.class-board-text { position: absolute; left: 23%; top: 14%; width: 71%; height: 37%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #f2c14e; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; letter-spacing: 0.08em; line-height: 1.25; text-shadow: 0.25cqw 0.25cqw 0 #8a5d10; pointer-events: none; overflow: hidden; }
+.discussion { min-width: 0; display: grid; gap: 10px; }
+.class-board-text {
+  position: absolute; background: transparent; padding: 0; border: 0;
+  color: #fff6ce; font-family: monospace; line-height: 1.2; white-space: pre;
+  overflow: hidden; cursor: zoom-in;
+}
+.board-reader {
+  white-space: pre-wrap; overflow-wrap: anywhere; text-align: center;
+  font: 600 clamp(1rem, 3vw, 1.6rem)/1.5 monospace; background: #152d2b;
+  padding: 1em; border: 3px double #cb9751; color: #fff6ce;
+}
+.class-map .class-tag { max-width: 7%; padding: 1px 3px; font-size: 1.1cqw; }
+.class-map .class-tag-lecturer { max-width: 16%; }
+.app.classroom-page, .app.lobby { overflow: auto; }
 .class-tag { position: absolute; transform: translate(-50%, -50%); background: rgba(13, 16, 32, 0.8); border: 1px solid var(--panel-border); border-radius: 999px; padding: 1px 8px; font-size: clamp(0.55rem, 1.9cqw, 0.8rem); font-weight: 700; white-space: nowrap; max-width: 24%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .class-tag.is-me { border-color: var(--accent); color: var(--accent); }
 .class-tag-lecturer { left: 14%; top: 91%; transform: translate(-50%, -50%); background: rgba(107, 58, 20, 0.9); border-color: var(--accent); }
@@ -402,7 +415,7 @@ body {
   border: 3px solid #8c6b50;
   border-radius: 8px;
   box-shadow: 0 0 0 5px #302832, 0 18px 60px rgba(0,0,0,.65);
-  background: #77717b;
+  background: #1f1c29;
 }
 .room-svg { image-rendering: auto; }
 .chip {

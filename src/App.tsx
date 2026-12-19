@@ -30,15 +30,19 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
   const [mode, setMode] = useState<'game' | 'lobby'>('game')
+  const [scenery, setScenery] = useState<'west' | 'east'>('west')
   const [entry, setEntry] = useState<Entry | null>(null)
 
   if (!profile) return <NameGate onSubmit={setProfile} />
-  if (entry) return <ClassroomPage code={entry.code} name={profile.name} skin={profile.skin} token={entry.token} onLeave={() => setEntry(null)} />
+  if (entry) return <ClassroomPage initialRoom={scenery} code={entry.code} name={profile.name} skin={profile.skin} token={entry.token} onLeave={() => setEntry(null)} />
   if (mode === 'lobby') return <Lobby name={profile.name} skin={profile.skin} onEnter={setEntry} onBack={() => setMode('game')} />
-  return <Game name={profile.name} skin={profile.skin} onClassrooms={() => setMode('lobby')} />
+  return <Game name={profile.name} skin={profile.skin} onClassrooms={(roomId) => {
+    setScenery(roomId === 'east-chamber' ? 'east' : 'west')
+    setMode('lobby')
+  }} />
 }
 
-function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClassrooms: () => void }) {
+function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClassrooms: (roomId: string) => void }) {
   const { state: game } = useGameState()
   const [roomId, setRoomId] = useState(START_ROOM_ID)
   const [nearby, setNearby] = useState<Nearby | null>(null)
@@ -242,7 +246,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
       <header className="app-header">
         <h1>Guild Bound</h1>
         <GameStats state={game} />
-        <button className="btn btn-small" onClick={onClassrooms}>
+        <button className="btn btn-small" onClick={() => onClassrooms(roomId)}>
           Classrooms
         </button>
       </header>

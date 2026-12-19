@@ -10,12 +10,14 @@ const MESSAGES = {
 } as const
 
 export function ClassroomPage({
+  initialRoom,
   code,
   name,
   skin,
   token,
   onLeave,
 }: {
+  initialRoom: 'west' | 'east'
   code: string
   name: string
   skin: number
@@ -95,6 +97,7 @@ export function ClassroomPage({
 
       <div className="class-layout">
         <ClassroomView
+          initialRoom={initialRoom}
           board={board}
           lecturerName={lecturer.name}
           lecturerOnline={lecturer.online}

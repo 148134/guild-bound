@@ -23,7 +23,7 @@ export const dialogues: Record<string, DialogueTree> = {
     },
     rooms: {
       speaker: 'Sage Mira',
-      text: 'Walk up to a door and a prompt will appear. Press E (or click the prompt) to go through. Every chamber has a door that leads back here.',
+      text: 'Walk up to a marked exit and a prompt will appear. Press E (or click the prompt) to go through. Every chamber has a door that leads back here.',
       choices: [
         { label: 'Anything else?', next: 'start' },
         { label: 'Goodbye', next: null },
@@ -31,7 +31,7 @@ export const dialogues: Record<string, DialogueTree> = {
     },
     where: {
       speaker: 'Sage Mira',
-      text: 'This is the Great Hall, the entrance to the castle. You arrived on the glowing pad near the south end. The West and East Chambers lie behind the two doors on the north wall.',
+      text: 'This is the Great Hall, the entrance to the castle. Use the boards on the north wall to reach the West and East Chambers. The south stairs lead to the courtyard.',
       choices: [
         { label: 'Anything else?', next: 'start' },
         { label: 'Goodbye', next: null },

@@ -26,7 +26,7 @@ export interface NpcDef {
   color: string
 }
 
-export type PropKind = 'pillar' | 'table' | 'rug' | 'banner' | 'shelf' | 'torch' | 'tree' | 'bush' | 'rock' | 'path' | 'signboard' | 'chest'
+export type PropKind = 'scenery' | 'tree' | 'signboard' | 'chest'
 
 export interface PropDef {
   id: string
@@ -40,13 +40,8 @@ export interface PropDef {
 export interface RoomDef {
   id: string
   name: string
-  floorColor: string
-  floorLine: string
-  wallColor: string
   bounds: Rect
   spawn: Vec
-  showSpawnPad?: boolean
-  outside?: boolean
   props: PropDef[]
   doors: DoorDef[]
   npcs: NpcDef[]

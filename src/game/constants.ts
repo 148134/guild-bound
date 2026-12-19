@@ -1,5 +1,5 @@
 export const WORLD_W = 800
-export const WORLD_H = 500
+export const WORLD_H = WORLD_W * 941 / 1672
 
 export const PLAYER_RADIUS = 14
 /** Pixels per second in world units. */
