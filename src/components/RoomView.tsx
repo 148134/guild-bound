@@ -29,6 +29,11 @@ interface Props {
   chestsReady?: number
 }
 
+/** Camera zoom: 1 = whole room visible, 2 = half the room visible. */
+const CAMERA_ZOOM = 1.8
+/** Higher = camera catches up to the player faster. */
+const CAMERA_STIFFNESS = 8
+
 // --- Walk animation ---------------------------------------------------------
 /** Radians of walk-cycle phase per world px travelled (one hop every ~30px). */
 const STRIDE = Math.PI / 30
@@ -277,6 +282,12 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
     }
   }, [lastEvent])
 
+  // Camera follows the player, smoothed and clamped so it never shows outside the room.
+  const zoom = CAMERA_ZOOM
+  const viewW = WORLD_W / zoom
+  const viewH = WORLD_H / zoom
+  const camRef = useRef({ x: posRef.current.x, y: posRef.current.y, roomId: room.id })
+
   const nodes = useRef(new Map<string, Node>())
   const anims = useRef(new Map<string, Anim>())
   const othersRef = useRef(others)
@@ -323,11 +334,28 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
   const renderedOrder = useRef('')
 
   useEffect(() => {
+    const apply = () => {
+      const c = camRef.current
+      const s = shakeRef.current
+      const x = Math.min(Math.max(c.x - viewW / 2, 0), WORLD_W - viewW) + s.ox
+      const y = Math.min(Math.max(c.y - viewH / 2, 0), WORLD_H - viewH) + s.oy
+      svgRef.current?.setAttribute('viewBox', `${x} ${y} ${viewW} ${viewH}`)
+    }
+    if (camRef.current.roomId !== room.id) {
+      camRef.current = { x: posRef.current.x, y: posRef.current.y, roomId: room.id } // snap on room change
+    }
+    apply()
     let raf = 0
     let last = performance.now()
     const tick = (now: number) => {
       const dt = Math.min((now - last) / 1000, 0.05)
       last = now
+
+      const k = 1 - Math.exp(-CAMERA_STIFFNESS * dt)
+      const c = camRef.current
+      const target = posRef.current
+      c.x += (target.x - c.x) * k
+      c.y += (target.y - c.y) * k
 
       // Screen shake: random offset that decays quadratically to nothing.
       const s = shakeRef.current
@@ -340,7 +368,7 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
         s.ox = 0
         s.oy = 0
       }
-      svgRef.current?.setAttribute('viewBox', `${s.ox} ${s.oy} ${WORLD_W} ${WORLD_H}`)
+      apply()
 
       for (const id of nodes.current.keys()) {
         const e = lookup(id)
@@ -353,7 +381,7 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [lookup])
+  }, [room.id, viewW, viewH, posRef, lookup])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current
@@ -389,7 +417,7 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
     <svg
       ref={svgRef}
       className="room-svg"
-      viewBox={`0 0 ${WORLD_W} ${WORLD_H}`}
+      viewBox={`0 0 ${viewW} ${viewH}`}
       preserveAspectRatio="xMidYMid meet"
       onPointerDown={handlePointerDown}
       role="img"
