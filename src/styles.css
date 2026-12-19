@@ -303,7 +303,9 @@ kbd {
     transform: rotate(90deg);
     overflow: hidden;
   }
-  .app.name-gate { display: grid; place-items: center; }
+  .app.name-gate { display: grid; place-items: center; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .name-card { width: min(360px, 60vh); max-height: 100%; padding: 16px 20px; gap: 8px; overflow: auto; }
+  .name-card h1 { font-size: 1rem; }
   /* The map takes the whole screen; stats and voice float over its bottom corners. */
   .stage { flex: 1; min-height: 0; width: 100%; aspect-ratio: auto; }
   .app-header { display: contents; }
