@@ -6,7 +6,7 @@ import math
 import time
 from dataclasses import dataclass, field
 
-ARENA_ROOM = "castle-courtyard"
+ARENA_ROOM = "umtc-court"
 RESPAWN_SECONDS = 3.0
 MAX_HP = 100
 # cooldown seconds, range, damage
@@ -17,7 +17,7 @@ MOVES = {
     "block": (3.0, 0, 0),
     "dodge": (2.5, 0, 0),
 }
-SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 218), (600, 342))
+SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 
 
 @dataclass
@@ -56,7 +56,7 @@ def fighter_wire(f: Fighter, now: float) -> dict:
 
 
 def in_court(state: dict | None) -> bool:
-    return bool(state and 40 <= state["x"] <= 760 and 171 <= state["y"] <= 428)
+    return bool(state and 32 <= state["x"] <= 768 and 217 <= state["y"] <= 433)
 
 
 class Arena:

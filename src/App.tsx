@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { PLAYER_SPEED } from './game/constants'
 import { dialogues } from './game/dialogues'
 import { clampToBounds, findInteractable, stepMove } from './game/physics'
-import { rooms, START_ROOM_ID, UMTC_ROOM_ID, UMTC_LANDMARK_ROOM_ID } from './game/rooms'
+import { rooms, START_ROOM_ID } from './game/rooms'
 import type { ActiveDialogue, DoorDef, Nearby, Vec } from './game/types'
 import { useGameLoop } from './game/useGameLoop'
 import { useMultiplayer } from './game/useMultiplayer'
@@ -26,9 +26,6 @@ import { VoiceControls } from './components/VoiceControls'
 import { useGameState } from './game/useGameState'
 import { NameGate, loadProfile } from './components/NameGate'
 import type { Profile } from './components/NameGate'
-import { Lobby } from './classroom/Lobby'
-import type { Entry } from './classroom/Lobby'
-import { ClassroomPage } from './classroom/ClassroomPage'
 
 const FADE_MS = 140
 const mapCache = new Map<string, Promise<void>>()
@@ -54,22 +51,11 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
 
 export default function App() {
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
-  const [mode, setMode] = useState<'game' | 'lobby'>('game')
-  const [worldRoom, setWorldRoom] = useState(START_ROOM_ID)
-  const [scenery, setScenery] = useState<'west' | 'east'>('west')
-  const [entry, setEntry] = useState<Entry | null>(null)
-
   if (!profile) return <NameGate onSubmit={setProfile} />
-  if (entry) return <ClassroomPage initialRoom={scenery} code={entry.code} name={profile.name} skin={profile.skin} token={entry.token} onLeave={() => setEntry(null)} />
-  if (mode === 'lobby') return <Lobby name={profile.name} skin={profile.skin} onEnter={setEntry} onBack={() => setMode('game')} />
-  return <Game initialRoom={worldRoom} name={profile.name} skin={profile.skin} onClassrooms={(roomId) => {
-    setWorldRoom(roomId)
-    setScenery(roomId === 'east-chamber' ? 'east' : 'west')
-    setMode('lobby')
-  }} />
+  return <Game initialRoom={START_ROOM_ID} name={profile.name} skin={profile.skin} />
 }
 
-function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: number; initialRoom: string; onClassrooms: (roomId: string) => void }) {
+function Game({ name, skin, initialRoom }: { name: string; skin: number; initialRoom: string }) {
   const { state: game } = useGameState()
   const [roomId, setRoomId] = useState(initialRoom)
   const [nearby, setNearby] = useState<Nearby | null>(null)
@@ -250,13 +236,8 @@ function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: n
     setDialogue(updated)
   }
 
-  const enterDoor = (door: DoorDef) => {
-    if (transitionRef.current) return
-    if (door.kind === 'classrooms') {
-      if (phase === 'free' && !fighter) { clearInput(); onClassrooms(roomIdRef.current) }
-      return
-    }
-    const destination = door.to
+  const travelTo = (destination: DoorDef['to']) => {
+    if (transitionRef.current || !rooms[destination.roomId] || destination.roomId === roomIdRef.current) return
     if (fighter) joinArena(false)
     transitionRef.current = true
     clearInput()
@@ -286,17 +267,11 @@ function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: n
     )
   }
 
-  // The toolbar is a shortcut to the real outdoor landmark, not an image-only menu.
-  // Once there, it retains its classroom-lobby action.
-  const openClassrooms = () => {
-    if (phase !== 'free' || fighter || dialogueRef.current || transitionRef.current) return
-    if (roomIdRef.current === UMTC_LANDMARK_ROOM_ID) {
-      clearInput()
-      onClassrooms(roomIdRef.current)
-      return
-    }
-    const landmarkDoor = rooms[UMTC_ROOM_ID].doors.find(d => d.id === 'umtc-to-landmark')
-    if (landmarkDoor) enterDoor(landmarkDoor)
+  const enterDoor = (door: DoorDef) => travelTo(door.to)
+
+  const selectLocation = (destination: string) => {
+    if (phase !== 'free' || fighter || dialogueRef.current || transitionRef.current || !rooms[destination]) return
+    travelTo({ roomId: destination, spawn: rooms[destination].spawn })
   }
 
   const interact = () => {
@@ -310,7 +285,7 @@ function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: n
       }
     }
     const current = rooms[roomIdRef.current]
-    const target = findInteractable(posRef.current, current, !huntRef.current && !fighter)
+    const target = findInteractable(posRef.current, current)
     if (!target || ((huntRef.current || fighter) && target.kind !== 'door')) return
 
     if (target.kind === 'prop') {
@@ -465,7 +440,7 @@ function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: n
     }
 
     const marker = !hunt && !fighter ? neighborhood.nearby() : undefined
-    const candidate = findInteractable(posRef.current, current, !huntRef.current && !fighter)
+    const candidate = findInteractable(posRef.current, current)
     const found: Nearby | null = marker ? { kind: 'quest', id: marker.id, label: marker.action === 'shoot' && neighborhood.shot ? 'Shoot!' : marker.label } : (hunt || fighter) && candidate?.kind !== 'door' ? null : candidate
     if (!sameNearby(nearbyRef.current, found)) {
       nearbyRef.current = found
@@ -479,17 +454,17 @@ function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: n
   return (
     <div className="app game-app">
       <header className="app-header game-header">
-        <h1>Barangay Bizarre</h1>
-        <GameStats state={game} />
-        <button className="btn btn-small game-classrooms" disabled={phase !== 'free' || transitioning || !!fighter || !!dialogue} onClick={openClassrooms}>
-          Classrooms
-        </button>
+        <h1>UMTC Campus Sim</h1>
+        <GameStats progress={neighborhood.progress} />
+        <select className="btn btn-small campus-travel" aria-label="Travel to campus location" disabled={phase !== 'free' || transitioning || !!fighter || !!dialogue} value={roomId} onChange={e => selectLocation(e.target.value)}>
+          {Object.values(rooms).map(place => <option key={place.id} value={place.id}>{place.name.replace('UMTC · ', '')}</option>)}
+        </select>
       </header>
 
       <div className={`stage${phase === 'running' ? ' night' : ''}${danger && !modal ? ' danger' : ''}${phase === 'free' && neighborhood.eventDef.id === 'brownout' && !neighborhood.eventComplete ? ' brownout-event' : ''}`}>
         {phase === 'free' && !dialogue && !fighter && (
           <button className="hunt-launch" disabled={transitioning} onClick={startHunt}>
-            Curfew Chase · Play
+            Campus Chase · Play
           </button>
         )}
         {phase === 'running' && (
@@ -503,11 +478,11 @@ function Game({ name, skin, initialRoom, onClassrooms }: { name: string; skin: n
             <div className="hunt-card">
               <img alt="" src={`${import.meta.env.BASE_URL}aling-belen.webp`} />
               <div>
-                <small>Barangay Bizarre · Solo hunt</small>
+                <small>UMTC Campus Sim · Solo hunt</small>
                 <h2 id="hunt-title">{phase === 'caught' ? 'You died!' : phase === 'dawn' ? 'You survived' : 'Aling Belen'}</h2>
                 <p>{phase === 'caught' ? `Aling Belen caught you after ${Math.floor(huntRef.current?.elapsed ?? 0)} seconds.`
                   : phase === 'dawn' ? 'The sun is up. Aling Belen has gone home for breakfast.'
-                  : 'You stayed out past curfew! Survive 60 seconds while Aling Belen chases you around the barangay. One touch and it’s game over.'}</p>
+                  : 'You stayed out past curfew! Survive 60 seconds while Aling Belen, the campus patrol, chases you around campus. One touch and it’s game over.'}</p>
                 <div className="row">
                   <button autoFocus className="btn" onClick={() => resetRun(true)}>{phase === 'intro' ? 'Break curfew' : 'Play again'}</button>
                   <button className="btn btn-ghost" onClick={() => phase === 'intro' ? setPhase('free') : resetRun(false)}>Explore</button>

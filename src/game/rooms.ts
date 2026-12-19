@@ -1,9 +1,11 @@
 import type { DoorDef, PropDef, RoomDef } from './types'
 
-// Retain the existing server room IDs so multiplayer and saved clients stay compatible.
-export const START_ROOM_ID = 'great-hall'
+// All playable locations are now on the campus.
 export const UMTC_ROOM_ID = 'umtc-campus'
 export const UMTC_LANDMARK_ROOM_ID = 'umtc-landmark'
+export const UMTC_CANTEEN_ROOM_ID = 'umtc-canteen'
+export const UMTC_COURT_ROOM_ID = 'umtc-court'
+export const START_ROOM_ID = UMTC_ROOM_ID
 
 function obstacle(id: string, x: number, y: number, w: number, h: number): PropDef {
   return { id, kind: 'scenery', rect: { x, y, w, h }, solid: true }
@@ -15,60 +17,14 @@ function exit(id: string, label: string, x: number, y: number, w: number, h: num
 }
 
 export const rooms: Record<string, RoomDef> = {
-  'great-hall': {
-    id: 'great-hall',
-    name: 'The Kanto',
-    bounds: { x: 12, y: 170, w: 776, h: 221 },
-    spawn: { x: 400, y: 300 },
-    props: [
-      obstacle('tricycle', 20, 305, 135, 86),
-    ],
-    doors: [
-      exit('to-west', 'School', 164, 88, 107, 91, 'west-chamber', 142, 251),
-      exit('to-east', 'Barangay Hall', 558, 71, 133, 106, 'east-chamber', 621, 215),
-      exit('to-courtyard', 'Basketball Court', 344, 375, 112, 51, 'castle-courtyard', 400, 219),
-      exit('to-umtc', 'UMTC Campus', 708, 321, 74, 65, UMTC_ROOM_ID, 400, 220),
-    ],
-    npcs: [
-      { id: 'sage-mira', name: 'Ate Mimi', pos: { x: 456, y: 206 }, radius: 16, dialogueId: 'sage-mira', color: '#ff7182' },
-    ],
-  },
-  'west-chamber': {
-    id: 'west-chamber',
-    name: 'School Classroom',
-    bounds: { x: 42, y: 184, w: 716, h: 253 },
-    spawn: { x: 142, y: 222 },
-    props: [
-      obstacle('school-table', 264, 183, 263, 170),
-      obstacle('left-shelf', 52, 134, 55, 67),
-      obstacle('right-shelf', 575, 125, 132, 73),
-    ],
-    doors: [exit('to-hall', 'The Kanto', 102, 54, 79, 130, 'great-hall', 220, 221)],
-    npcs: [],
-  },
-  'east-chamber': {
-    id: 'east-chamber',
-    name: 'Barangay Hall',
-    bounds: { x: 25, y: 160, w: 750, h: 277 },
-    spawn: { x: 621, y: 215 },
-    props: [
-      obstacle('meeting-table', 246, 180, 301, 156),
-      obstacle('left-cabinet', 21, 140, 100, 45),
-      obstacle('right-cabinet', 711, 129, 65, 56),
-      obstacle('left-plants', 20, 320, 69, 117),
-      obstacle('right-plants', 740, 320, 36, 117),
-    ],
-    doors: [exit('to-hall', 'The Kanto', 583, 42, 76, 120, 'great-hall', 625, 221)],
-    npcs: [],
-  },
   [UMTC_ROOM_ID]: {
     id: UMTC_ROOM_ID,
-    name: 'UMTC · Visayan Campus',
+    name: 'UMTC · Campus Commons',
     // A wider, upward-biased camera keeps the campus sign and covered walkway in view.
-    cameraZoom: 1.45,
+    cameraZoom: 1.35,
     cameraLift: 50,
     bounds: { x: 16, y: 178, w: 768, h: 268 },
-    spawn: { x: 400, y: 220 },
+    spawn: { x: 400, y: 300 },
     props: [
       // Match the tree trunks and red benches in the background; keep the central path open.
       obstacle('campus-left-tree', 17, 165, 38, 77),
@@ -83,7 +39,8 @@ export const rooms: Record<string, RoomDef> = {
     ],
     doors: [
       exit('umtc-to-landmark', 'UMTC Landmark', 354, 127, 92, 48, UMTC_LANDMARK_ROOM_ID, 400, 305),
-      exit('umtc-to-kanto', 'The Kanto', 343, 424, 114, 26, 'great-hall', 650, 334),
+      exit('umtc-to-canteen', 'Canteen', 20, 278, 100, 40, UMTC_CANTEEN_ROOM_ID, 360, 290),
+      exit('umtc-to-court', 'Campus Court', 343, 414, 114, 30, UMTC_COURT_ROOM_ID, 400, 270),
     ],
     npcs: [
       { id: 'umtc-guide', name: 'Campus Guide', pos: { x: 285, y: 245 }, radius: 16, dialogueId: 'umtc-guide', color: '#9b3349', skin: 2 },
@@ -111,25 +68,54 @@ export const rooms: Record<string, RoomDef> = {
       obstacle('landmark-right-edge-bed', 737, 166, 63, 45),
     ],
     doors: [
-      { id: 'landmark-classrooms', label: 'Classrooms', rect: { x: 495, y: 119, w: 50, h: 37 }, kind: 'classrooms' },
-      exit('landmark-to-campus', 'UMTC Campus', 78, 397, 108, 31, UMTC_ROOM_ID, 400, 220),
+      exit('landmark-to-canteen', 'Canteen', 495, 119, 50, 37, UMTC_CANTEEN_ROOM_ID, 360, 290),
+      exit('landmark-to-court', 'Campus Court', 695, 317, 86, 40, UMTC_COURT_ROOM_ID, 400, 270),
+      exit('landmark-to-campus', 'UMTC Campus', 78, 397, 108, 31, UMTC_ROOM_ID, 400, 300),
     ],
     npcs: [],
   },
-  'castle-courtyard': {
-    id: 'castle-courtyard',
-    name: 'Basketball Court',
-    bounds: { x: 26, y: 157, w: 748, h: 285 },
-    spawn: { x: 400, y: 185 },
+  [UMTC_CANTEEN_ROOM_ID]: {
+    id: UMTC_CANTEEN_ROOM_ID,
+    name: 'UMTC · Canteen',
+    cameraZoom: 1.3, cameraLift: 50,
+    bounds: { x: 18, y: 165, w: 764, h: 282 },
+    spawn: { x: 360, y: 290 },
     props: [
-      obstacle('left-hoop-base', 0, 247, 38, 44),
-      obstacle('right-hoop-base', 762, 247, 38, 44),
-      { ...obstacle('courtyard-sign', 665, 158, 40, 45), kind: 'signboard', interactionId: 'courtyard-sign' },
-      { ...obstacle('courtyard-chest', 713, 388, 40, 30), kind: 'chest', interactionId: 'courtyard-chest' },
+      obstacle('canteen-counter', 0, 139, 260, 84),
+      obstacle('canteen-left-tables', 0, 203, 123, 178),
+      obstacle('canteen-back-left-table', 266, 135, 62, 38),
+      obstacle('canteen-back-middle-table', 409, 135, 84, 38),
+      obstacle('canteen-back-right-table', 507, 135, 95, 38),
+      obstacle('canteen-side-pillar', 618, 141, 30, 56),
+      obstacle('canteen-right-table', 635, 168, 94, 61),
+      obstacle('canteen-edge-table', 730, 192, 70, 92),
     ],
-    doors: [exit('to-hall', 'The Kanto', 350, 90, 95, 67, 'great-hall', 400, 318)],
+    doors: [
+      exit('canteen-to-commons', 'Campus Commons', 332, 119, 50, 50, UMTC_ROOM_ID, 400, 300),
+      exit('canteen-to-landmark', 'Landmark Plaza', 440, 411, 130, 33, UMTC_LANDMARK_ROOM_ID, 400, 305),
+    ],
     npcs: [
-      { id: 'captain-rowan', name: 'Kuya Pogi', pos: { x: 510, y: 257 }, radius: 16, dialogueId: 'captain-rowan', color: '#47c9b5' },
+      { id: 'canteen-ate', name: 'Ate Mimi', pos: { x: 215, y: 266 }, radius: 16, dialogueId: 'canteen-ate', color: '#ff7182', skin: 4 },
+    ],
+  },
+  [UMTC_COURT_ROOM_ID]: {
+    id: UMTC_COURT_ROOM_ID,
+    name: 'UMTC · Campus Court',
+    cameraZoom: 1.22, cameraLift: 36,
+    bounds: { x: 18, y: 203, w: 764, h: 244 },
+    spawn: { x: 400, y: 270 },
+    props: [
+      obstacle('court-left-bleachers', 68, 155, 274, 49),
+      obstacle('court-right-bleachers', 453, 155, 282, 49),
+      obstacle('court-left-column', 0, 151, 27, 56),
+      obstacle('court-right-column', 775, 151, 25, 56),
+    ],
+    doors: [
+      exit('court-to-commons', 'Campus Commons', 353, 135, 94, 67, UMTC_ROOM_ID, 400, 300),
+      exit('court-to-landmark', 'Landmark Plaza', 71, 410, 116, 33, UMTC_LANDMARK_ROOM_ID, 400, 305),
+    ],
+    npcs: [
+      { id: 'court-captain', name: 'Kuya Pogi', pos: { x: 690, y: 240 }, radius: 16, dialogueId: 'court-captain', color: '#47c9b5', skin: 1 },
     ],
   },
 }

@@ -9,7 +9,6 @@ from uuid import uuid4
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
-from .classroom import router as classroom_router
 from .emotes import EMOTE_INTERVAL, valid_emote
 from .neighborhood import NeighborhoodEvent
 from .arena import ARENA_ROOM, RESPAWN_SECONDS, Arena, Fighter, in_court, new_fighter
@@ -17,7 +16,7 @@ from .arena import ARENA_ROOM, RESPAWN_SECONDS, Arena, Fighter, in_court, new_fi
 # --- Config -----------------------------------------------------------------
 
 WORLD_W, WORLD_H = 800, 500
-ROOM_IDS = {"great-hall", "west-chamber", "east-chamber", "castle-courtyard", "umtc-campus", "umtc-landmark"}
+ROOM_IDS = {"umtc-campus", "umtc-landmark", "umtc-canteen", ARENA_ROOM}
 MAX_PLAYERS_PER_ROOM = 30
 MAX_MESSAGE_CHARS = 256
 MIN_UPDATE_INTERVAL = 1 / 30  # updates faster than ~30 Hz are dropped
@@ -40,7 +39,7 @@ ALLOWED_ORIGINS = [
     if o.strip()
 ]
 
-app = FastAPI(title="Guildbound Multiplayer Server")
+app = FastAPI(title="UMTC Campus Sim Multiplayer Server")
 
 app.add_middleware(
     CORSMiddleware,
@@ -50,7 +49,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(classroom_router)
 
 
 # --- Validation ---------------------------------------------------------------

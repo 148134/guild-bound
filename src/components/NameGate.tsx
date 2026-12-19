@@ -49,7 +49,7 @@ export function NameGate({ onSubmit }: { onSubmit: (p: Profile) => void }) {
   return (
     <div className="app name-gate">
       <form className="name-card" onSubmit={submit}>
-        <h1>Barangay Bizarre</h1>
+        <h1>UMTC Campus Sim</h1>
         <label htmlFor="player-name">What’s your name?</label>
         <input
           id="player-name"
@@ -60,7 +60,7 @@ export function NameGate({ onSubmit }: { onSubmit: (p: Profile) => void }) {
           autoFocus
           autoComplete="off"
         />
-        <span className="skin-label">Pick your neighborhood cat</span>
+        <span className="skin-label">Pick your campus cat</span>
         <div className="skin-grid" role="radiogroup" aria-label="Skin">
           {SKINS.map((s, i) => (
             <button

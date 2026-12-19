@@ -1,6 +1,6 @@
 import type { Vec } from './types'
 
-export const ARENA_ROOM = 'castle-courtyard'
+export const ARENA_ROOM = 'umtc-court'
 export const ARENA_MOVES = [
   { id: 'slap', title: 'Slap', icon: '🐾', key: 'F', description: '18 damage · close range' },
   { id: 'slipper', title: 'Tsinelas', icon: '🩴', key: 'G', description: '14 damage · ranged' },

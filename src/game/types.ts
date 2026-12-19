@@ -14,7 +14,8 @@ export type DoorDef = {
   id: string
   label: string
   rect: Rect
-} & ({ kind?: 'room'; to: { roomId: string; spawn: Vec } } | { kind: 'classrooms' })
+  to: { roomId: string; spawn: Vec }
+}
 
 export interface NpcDef {
   id: string

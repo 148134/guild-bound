@@ -11,72 +11,72 @@ export type Spot = Vec & {
 const spot = (id: string, room: string, x: number, y: number, emoji: string, label: string, action?: Spot['action']): Spot =>
   ({ id, room, x, y, emoji, label, action })
 
-const K = 'great-hall', S = 'west-chamber', H = 'east-chamber', C = 'castle-courtyard', U = 'umtc-campus'
-export const ROOM_LABELS: Record<string, string> = { [K]: 'The Kanto', [S]: 'School', [H]: 'Barangay Hall', [C]: 'Basketball Court', [U]: 'UMTC Visayan Campus', 'umtc-landmark': 'UMTC Landmark Plaza' }
+const U = 'umtc-campus', L = 'umtc-landmark', N = 'umtc-canteen', C = 'umtc-court'
+export const ROOM_LABELS: Record<string, string> = { [U]: 'Campus Commons', [L]: 'Landmark Plaza', [N]: 'Canteen', [C]: 'Campus Court' }
 export const GRAB_RANGE = 33
 export const EVENT_MS = 600_000
-// A reproducible pseudo-random pick, mirrored by the server, changes every ten minutes.
 const eventIndex = (slot: number) => (Math.imul(slot ^ (slot >>> 16), 0x45d9f3b) >>> 0) % 3
 
+// Existing quest IDs remain stable so saved points and quest progress carry over.
 export const QUESTS = [
-  { id: 'sardines', title: 'Missing Sardinas', icon: '🐟', reward: 80, detail: 'Follow the fish trail and return the cans to Ate Mimi.', steps: [
-    spot('fish-1', K, 315, 244, '🐟', 'Pick up sardines'),
-    spot('fish-2', H, 165, 278, '🐟', 'Find the missing can'),
-    spot('fish-3', C, 595, 355, '🐟', 'Grab the last sardines'),
-    spot('fish-return', K, 458, 250, '📦', 'Return the sardines'),
+  { id: "sardines", title: "Lost & Found", icon: "🔑", reward: 80, detail: "Track down misplaced campus essentials and return them to the commons.", steps: [
+    spot("fish-1", U, 310, 285, "🔑", "Pick up the keychain"),
+    spot("fish-2", L, 187, 335, "🪪", "Find the missing ID"),
+    spot("fish-3", N, 546, 330, "🎧", "Recover the earbuds"),
+    spot("fish-return", U, 335, 252, "📦", "Return the lost items"),
   ] },
-  { id: 'homework', title: 'Assignment Panic', icon: '📚', reward: 75, detail: 'Recover the homework before your next class.', steps: [
-    spot('paper-1', S, 160, 290, '📄', 'Collect homework'),
-    spot('paper-2', S, 630, 265, '📄', 'Collect homework'),
-    spot('paper-3', S, 550, 395, '📄', 'Collect homework'),
-    spot('paper-end', S, 180, 387, '📚', 'Hand in homework'),
+  { id: "homework", title: "Deadline Dash", icon: "📚", reward: 75, detail: "Collect notes from all around campus and submit your group project.", steps: [
+    spot("paper-1", U, 200, 320, "📄", "Collect notes"),
+    spot("paper-2", L, 590, 265, "📄", "Collect the draft"),
+    spot("paper-3", N, 540, 260, "📄", "Collect the last page"),
+    spot("paper-end", U, 605, 360, "📚", "Submit the project"),
   ] },
-  { id: 'delivery', title: 'Sari-Sari Rush', icon: '🛍️', reward: 90, detail: 'Pick up a bag of snacks and deliver two orders.', steps: [
-    spot('snacks', K, 112, 238, '🛍️', 'Pick up snack orders'),
-    spot('snacks-hall', H, 640, 278, '🍜', 'Deliver to the barangay'),
-    spot('snacks-court', C, 458, 334, '🥤', 'Deliver to the court'),
+  { id: "delivery", title: "Canteen Rush", icon: "🛍️", reward: 90, detail: "Pick up snacks from Ate Mimi and deliver them across campus.", steps: [
+    spot("snacks", N, 280, 286, "🛍️", "Pick up snack orders"),
+    spot("snacks-hall", L, 605, 325, "🍜", "Deliver to Landmark Plaza"),
+    spot("snacks-court", C, 458, 334, "🥤", "Deliver to the court"),
   ] },
-  { id: 'hoops', title: 'Basketball Budol', icon: '🏀', reward: 100, detail: 'Make three shots. Release in the green zone!', steps: [
-    spot('shot-left', C, 158, 275, '🏀', 'Take a shot', 'shoot'),
-    spot('shot-mid', C, 390, 322, '🏀', 'Take a shot', 'shoot'),
-    spot('shot-right', C, 645, 300, '🏀', 'Take a shot', 'shoot'),
+  { id: "hoops", title: "Campus Hoops", icon: "🏀", reward: 100, detail: "Make three shots. Release in the green zone!", steps: [
+    spot("shot-left", C, 158, 275, "🏀", "Take a shot", "shoot"),
+    spot("shot-mid", C, 390, 322, "🏀", "Take a shot", "shoot"),
+    spot("shot-right", C, 645, 300, "🏀", "Take a shot", "shoot"),
   ] },
-  { id: 'chickens', title: 'Chicken Escape', icon: '🐔', reward: 85, detail: 'Round up the runaway chickens hiding around town.', steps: [
-    spot('hen-1', K, 720, 284, '🐔', 'Catch the chicken'),
-    spot('hen-2', C, 230, 378, '🐔', 'Catch the chicken'),
-    spot('hen-3', H, 590, 377, '🐔', 'Catch the last chicken'),
+  { id: "chickens", title: "Campus Critter Roundup", icon: "🐔", reward: 85, detail: "Locate three runaway campus chickens and bring them back to safety.", steps: [
+    spot("hen-1", U, 700, 290, "🐔", "Catch the chicken"),
+    spot("hen-2", C, 230, 378, "🐔", "Catch the chicken"),
+    spot("hen-3", L, 590, 377, "🐔", "Catch the last chicken"),
   ] },
-  { id: 'campus-rush', title: 'Campus Rush', icon: '🎓', reward: 90, detail: 'Race to UMTC, recover your ID and notebook, then check in for class.', steps: [
-    spot('campus-id', U, 180, 252, '🪪', 'Find your student ID'),
-    spot('campus-notebook', U, 622, 251, '📓', 'Pick up your notebook'),
-    spot('campus-checkin', U, 400, 206, '🎓', 'Check in for class'),
+  { id: "campus-rush", title: "Campus Rush", icon: "🎓", reward: 90, detail: "Find your student ID and notebook, then check in at the campus landmark.", steps: [
+    spot("campus-id", U, 180, 252, "🪪", "Find your student ID"),
+    spot("campus-notebook", U, 622, 251, "📓", "Pick up your notebook"),
+    spot("campus-checkin", L, 400, 244, "🎓", "Check in at the landmark"),
   ] },
-  { id: 'distraction', title: 'Distraction Squad', icon: '😹', reward: 60, detail: 'Stand by Kuya Pogi and perform three cat emotes.', steps: [
-    spot('meme-1', C, 485, 300, '😹', 'Use an emote here', 'emote'),
-    spot('meme-2', C, 485, 300, '😹', 'Use another emote', 'emote'),
-    spot('meme-3', C, 485, 300, '😹', 'Use one more emote', 'emote'),
+  { id: "distraction", title: "Meme Squad", icon: "😹", reward: 60, detail: "Stand by Kuya Pogi at Campus Court and perform three cat emotes.", steps: [
+    spot("meme-1", C, 650, 279, "😹", "Use an emote here", "emote"),
+    spot("meme-2", C, 650, 279, "😹", "Use another emote", "emote"),
+    spot("meme-3", C, 650, 279, "😹", "Use one more emote", "emote"),
   ] },
 ] as const
 
-// Keep these coordinates in sync with backend/app/neighborhood.py.
+// Shared event IDs and coordinates mirror the multiplayer backend.
 export const WORLD_EVENTS = [
-  { id: 'brownout', title: 'Brownout!', icon: '🔦', detail: 'Find the batteries to restore power together.', spots: [
-    spot('battery-k', K, 565, 317, '🔋', 'Recover battery'),
-    spot('battery-s', S, 170, 249, '🔋', 'Recover battery'),
-    spot('battery-h', H, 640, 353, '🔋', 'Recover battery'),
-    spot('battery-c', C, 275, 282, '🔋', 'Recover battery'),
+  { id: "brownout", title: "Campus Brownout", icon: "🔦", detail: "Find batteries around campus to restore power together.", spots: [
+    spot("battery-k", U, 520, 280, "🔋", "Recover battery"),
+    spot("battery-s", L, 170, 290, "🔋", "Recover battery"),
+    spot("battery-h", N, 640, 353, "🔋", "Recover battery"),
+    spot("battery-c", C, 275, 282, "🔋", "Recover battery"),
   ] },
-  { id: 'roundup', title: 'Chicken Uprising', icon: '🐔', detail: 'The chickens escaped! Round them up together.', spots: [
-    spot('chicken-k', K, 281, 320, '🐔', 'Catch chicken'),
-    spot('chicken-s', S, 620, 385, '🐔', 'Catch chicken'),
-    spot('chicken-h', H, 154, 360, '🐔', 'Catch chicken'),
-    spot('chicken-c', C, 620, 223, '🐔', 'Catch chicken'),
+  { id: "roundup", title: "Chickens on Campus", icon: "🐔", detail: "The campus chickens escaped! Round them up together.", spots: [
+    spot("chicken-k", U, 281, 340, "🐔", "Catch chicken"),
+    spot("chicken-s", L, 620, 385, "🐔", "Catch chicken"),
+    spot("chicken-h", N, 154, 360, "🐔", "Catch chicken"),
+    spot("chicken-c", C, 620, 235, "🐔", "Catch chicken"),
   ] },
-  { id: 'foodraid', title: 'Sardinas Emergency', icon: '🐟', detail: 'Recover the missing neighborhood food supplies.', spots: [
-    spot('tin-k', K, 610, 312, '🐟', 'Recover supplies'),
-    spot('tin-s', S, 195, 398, '🐟', 'Recover supplies'),
-    spot('tin-h', H, 150, 245, '🐟', 'Recover supplies'),
-    spot('tin-c', C, 315, 370, '🐟', 'Recover supplies'),
+  { id: "foodraid", title: "Canteen Emergency", icon: "🍜", detail: "Recover the missing canteen supplies at each campus location.", spots: [
+    spot("tin-k", U, 610, 312, "🍱", "Recover supplies"),
+    spot("tin-s", L, 195, 398, "🍱", "Recover supplies"),
+    spot("tin-h", N, 300, 245, "🍱", "Recover supplies"),
+    spot("tin-c", C, 315, 370, "🍱", "Recover supplies"),
   ] },
 ] as const
 
@@ -99,11 +99,11 @@ export type Progress = { questId: string; step: number; points: number; complete
 export const emptyProgress: Progress = { questId: '', step: 0, points: 0, completed: 0, homework: 0, huntWins: 0, caught: 0, emotes: 0, idle: 0, contributions: 0, brawlWins: 0, brawlLosses: 0 }
 export const ACHIEVEMENTS = [
   { id: 'first', label: 'Certified Tambay', hint: 'Stand still for 5 minutes', target: 1, stat: 'idle' },
-  { id: 'student', label: 'Academic Weapon', hint: 'Complete Assignment Panic 10 times', target: 10, stat: 'homework' },
-  { id: 'survivor', label: 'Tsinelas Survivor', hint: 'Survive 10 curfew chases', target: 10, stat: 'huntWins' },
+  { id: 'student', label: 'Academic Weapon', hint: 'Complete Deadline Dash 10 times', target: 10, stat: 'homework' },
+  { id: 'survivor', label: 'Tsinelas Survivor', hint: 'Survive 10 campus chases', target: 10, stat: 'huntWins' },
   { id: 'yapper', label: 'Professional Yapster', hint: 'Perform 100 emotes', target: 100, stat: 'emotes' },
   { id: 'caught', label: 'Nine Lives Gone', hint: 'Get caught 9 times', target: 9, stat: 'caught' },
-  { id: 'helper', label: 'Barangay Hero', hint: 'Complete 10 neighborhood missions', target: 10, stat: 'completed' },
+  { id: 'helper', label: 'Campus Hero', hint: 'Complete 10 campus missions', target: 10, stat: 'completed' },
   { id: 'team', label: 'Bayanihan', hint: 'Collect 10 shared or solo event items', target: 10, stat: 'contributions' },
   { id: 'brawl1', label: 'Bardagulan Rookie', hint: 'Knock out 1 opponent', target: 1, stat: 'brawlWins' },
   { id: 'brawl10', label: 'Tsinelas Champion', hint: 'Knock out 10 opponents', target: 10, stat: 'brawlWins' },

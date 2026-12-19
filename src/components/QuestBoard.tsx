@@ -22,7 +22,7 @@ export function QuestBoard({ game, hidden, onToggleVisibility, onShoot, onHunt, 
 
   return (
     <>
-      <aside className={`quest-board${hidden ? ' is-hidden' : ''}`} aria-label="Neighborhood objectives">
+      <aside className={`quest-board${hidden ? ' is-hidden' : ''}`} aria-label="Campus objectives">
         {hidden ? (
           <button className="quest-restore" type="button" aria-expanded={false} onClick={onToggleVisibility}>📋 Show objectives</button>
         ) : <>
@@ -65,14 +65,14 @@ export function QuestBoard({ game, hidden, onToggleVisibility, onShoot, onHunt, 
                 <span className="quest-reward">+{q.reward}</span>
               </button>)}
               <button type="button" onClick={() => { setOpen(false); onHunt() }}>
-                <span className="quest-icon">🩴</span><span><strong>Curfew Chase</strong><small>Survive Aling Belen for 60 seconds.</small></span><span className="quest-reward">+120</span>
+                <span className="quest-icon">🩴</span><span><strong>Campus Chase</strong><small>Survive Aling Belen for 60 seconds.</small></span><span className="quest-reward">+120</span>
               </button>
             </div>
           </>}
           {tab === 'event' && <section className="quest-current">
             <strong>{eventDef.icon} {eventDef.title}</strong>
-            <small>{shared ? 'Shared across all neighborhood rooms' : 'Solo event · progress on this device'}</small>
-            <p>{eventComplete ? 'The neighborhood is safe! A new event starts in ' + time + '.' : eventDef.detail}</p>
+            <small>{shared ? 'Shared across all campus locations' : 'Solo event · progress on this device'}</small>
+            <p>{eventComplete ? 'Campus is safe! A new event starts in ' + time + '.' : eventDef.detail}</p>
             <progress value={event.collected.length} max={eventDef.spots.length} />
             <span>{event.collected.length}/{eventDef.spots.length} · next event in {time}</span>
             {eventDef.spots.map(s => <div key={s.id} className="quest-event-row">

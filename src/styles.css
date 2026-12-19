@@ -429,7 +429,7 @@ kbd {
   .stage:has(.hunt-launch, .hunt-clock) .prompt-wrap { bottom: 50px; }
 }
 
-/* Bright sitcom styling for Barangay Bizarre. */
+/* Bright mixed-media sitcom styling for UMTC Campus Sim. */
 :root {
   color-scheme: light;
   --bg: #d6f2ff;
@@ -606,9 +606,9 @@ kbd { background: #29354d; color: white; }
 .quest-restore { text-align: left; }
 .quest-hide:focus-visible, .quest-restore:focus-visible { outline: 3px solid #8b5cf6; outline-offset: 2px; }
 
-/* Reserve separate space for the game stats and classroom navigation. In
+/* Reserve separate space for the game stats and campus navigation. In
    portrait rotation this replaces display:contents + fixed, overlapping stats. */
-.game-header .game-classrooms { flex: 0 0 auto; white-space: nowrap; }
+.game-header .campus-travel { flex: 0 0 auto; white-space: nowrap; }
 @media (max-width: 760px), (max-height: 550px) {
   .game-app .game-header {
     display: flex; flex: 0 0 auto; flex-wrap: nowrap;
@@ -623,7 +623,7 @@ kbd { background: #29354d; color: white; }
   .game-app .game-header .stats .chip {
     flex: 0 0 auto; white-space: nowrap; padding: 2px 6px; font-size: .7rem;
   }
-  .game-app .game-classrooms { margin-left: auto; min-height: 36px; padding: 5px 10px; font-size: .78rem; }
+  .game-app .campus-travel { margin-left: auto; min-height: 36px; padding: 5px 10px; font-size: .78rem; }
   .quest-hide, .quest-restore { padding: 4px 6px; }
 }
 @media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
@@ -701,3 +701,8 @@ kbd { background: #29354d; color: white; }
   .stage:has(.arena-actions) .prompt-wrap { bottom: 107px; }
 }
 @media (prefers-reduced-motion: reduce) { .arena-health > span { transition: none; } }
+
+.campus-travel { max-width: 176px; min-width: 0; cursor: pointer; font-family: inherit; text-overflow: ellipsis; }
+.campus-travel:disabled { cursor: not-allowed; }
+@media (max-width: 760px), (max-height: 550px) { .game-app .campus-travel { max-width: 140px; } }
+.pixel-fx-atlas { image-rendering: pixelated; pointer-events: none; }

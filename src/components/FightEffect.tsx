@@ -1,0 +1,341 @@
+import { useEffect, useRef } from 'react'
+import { motion } from 'framer-motion'
+import type { ArenaEffect } from '../game/arena'
+import type { Vec } from '../game/types'
+
+// Baked using the original MIT-licensed PixelFX effect modules; see public/fx/NOTICE.txt.
+const TILE = 96
+const FRAMES = 18
+const ATLAS_WIDTH = 1728
+const ATLAS_HEIGHT = 3552
+export const PIXEL_FX_ATLAS = `${import.meta.env.BASE_URL}fx/pixelfx-campus-atlas.webp`
+const FX = {
+  "claw-swipe": {
+    "row": 0,
+    "px": 28,
+    "py": 73,
+    "ms": 585
+  },
+  "double-slash": {
+    "row": 1,
+    "px": 27,
+    "py": 69,
+    "ms": 520
+  },
+  "uppercut": {
+    "row": 2,
+    "px": 35,
+    "py": 79,
+    "ms": 553
+  },
+  "spin-slash": {
+    "row": 3,
+    "px": 48,
+    "py": 62,
+    "ms": 520
+  },
+  "blunt-hit": {
+    "row": 4,
+    "px": 48,
+    "py": 68,
+    "ms": 585
+  },
+  "crit-hit": {
+    "row": 5,
+    "px": 38,
+    "py": 64,
+    "ms": 585
+  },
+  "hit-spark": {
+    "row": 6,
+    "px": 32,
+    "py": 64,
+    "ms": 420
+  },
+  "ground-slam": {
+    "row": 7,
+    "px": 48,
+    "py": 67,
+    "ms": 1150
+  },
+  "heavy-landing": {
+    "row": 8,
+    "px": 48,
+    "py": 59,
+    "ms": 1040
+  },
+  "parry": {
+    "row": 9,
+    "px": 48,
+    "py": 67,
+    "ms": 650
+  },
+  "ricochet": {
+    "row": 10,
+    "px": 27,
+    "py": 55,
+    "ms": 715
+  },
+  "shield-block": {
+    "row": 11,
+    "px": 27,
+    "py": 70,
+    "ms": 715
+  },
+  "cartoon-pow": {
+    "row": 12,
+    "px": 48,
+    "py": 48,
+    "ms": 683
+  },
+  "small-explosion": {
+    "row": 13,
+    "px": 48,
+    "py": 71,
+    "ms": 1150
+  },
+  "dirt-explosion": {
+    "row": 14,
+    "px": 48,
+    "py": 78,
+    "ms": 1150
+  },
+  "firework-burst": {
+    "row": 15,
+    "px": 48,
+    "py": 39,
+    "ms": 1150
+  },
+  "plasma-explosion": {
+    "row": 16,
+    "px": 48,
+    "py": 48,
+    "ms": 1105
+  },
+  "smoke-bomb": {
+    "row": 17,
+    "px": 48,
+    "py": 72,
+    "ms": 1150
+  },
+  "zap-hit": {
+    "row": 18,
+    "px": 51,
+    "py": 48,
+    "ms": 585
+  },
+  "spark-arc": {
+    "row": 19,
+    "px": 48,
+    "py": 83,
+    "ms": 1150
+  },
+  "charge-up": {
+    "row": 20,
+    "px": 44,
+    "py": 67,
+    "ms": 1150
+  },
+  "thunderclap": {
+    "row": 21,
+    "px": 48,
+    "py": 63,
+    "ms": 1150
+  },
+  "emp-blast": {
+    "row": 22,
+    "px": 48,
+    "py": 64,
+    "ms": 1150
+  },
+  "force-field": {
+    "row": 23,
+    "px": 40,
+    "py": 64,
+    "ms": 1150
+  },
+  "implosion": {
+    "row": 24,
+    "px": 48,
+    "py": 48,
+    "ms": 1073
+  },
+  "snowflake-burst": {
+    "row": 25,
+    "px": 48,
+    "py": 78,
+    "ms": 1150
+  },
+  "mana-burst": {
+    "row": 26,
+    "px": 48,
+    "py": 70,
+    "ms": 1150
+  },
+  "time-stop": {
+    "row": 27,
+    "px": 48,
+    "py": 72,
+    "ms": 1150
+  },
+  "poof": {
+    "row": 28,
+    "px": 48,
+    "py": 76,
+    "ms": 1040
+  },
+  "respawn-beam": {
+    "row": 29,
+    "px": 48,
+    "py": 85,
+    "ms": 1150
+  },
+  "coin-drop": {
+    "row": 30,
+    "px": 48,
+    "py": 67,
+    "ms": 1150
+  },
+  "divine-shield": {
+    "row": 31,
+    "px": 48,
+    "py": 74,
+    "ms": 1150
+  },
+  "frost-nova": {
+    "row": 32,
+    "px": 48,
+    "py": 65,
+    "ms": 1150
+  },
+  "stunned": {
+    "row": 33,
+    "px": 48,
+    "py": 72,
+    "ms": 1150
+  },
+  "confetti": {
+    "row": 34,
+    "px": 48,
+    "py": 74,
+    "ms": 1150
+  },
+  "achievement": {
+    "row": 35,
+    "px": 48,
+    "py": 48,
+    "ms": 1150
+  },
+  "exclamation": {
+    "row": 36,
+    "px": 48,
+    "py": 83,
+    "ms": 910
+  }
+} as const
+type FxName = keyof typeof FX
+type Burst = { name: FxName; at: Vec; size?: number; delay?: number; flip?: boolean; duration?: number }
+
+function PixelBurst({ name, at, size = 112, delay = 0, flip = false, duration }: Burst) {
+  const def = FX[name]
+  const root = useRef<SVGGElement>(null)
+  const img = useRef<SVGImageElement>(null)
+  useEffect(() => {
+    const started = performance.now() + delay
+    const ms = duration ?? def.ms
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    let raf = 0
+    let last = -1
+    const tick = (now: number) => {
+      const elapsed = now - started
+      if (elapsed > ms) { root.current?.setAttribute('visibility', 'hidden'); return }
+      if (elapsed >= 0) {
+        const t = Math.max(0, Math.min(1, elapsed / ms))
+        const frame = reduced ? 5 : Math.min(FRAMES - 1, Math.floor(t * FRAMES))
+        if (frame !== last) {
+          img.current?.setAttribute('x', String(-frame * TILE))
+          last = frame
+        }
+        root.current?.setAttribute('visibility', 'visible')
+        root.current?.setAttribute('opacity', String(Math.min(1, (1 - t) * 5)))
+      }
+      raf = requestAnimationFrame(tick)
+    }
+    root.current?.setAttribute('visibility', 'hidden')
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [def, delay, duration])
+  return <g ref={root} transform={`translate(${at.x} ${at.y}) scale(${flip ? -1 : 1} 1)`} visibility="hidden" pointerEvents="none" aria-hidden="true">
+    <svg x={-def.px * size / TILE} y={-def.py * size / TILE} width={size} height={size} viewBox={`0 0 ${TILE} ${TILE}`} overflow="hidden">
+      <image ref={img} href={PIXEL_FX_ATLAS} y={-def.row * TILE} x={0} width={ATLAS_WIDTH} height={ATLAS_HEIGHT} className="pixel-fx-atlas" />
+    </svg>
+  </g>
+}
+
+const choose = (ids: readonly FxName[], id: number) => ids[Math.abs(id) % ids.length]
+const floor = (v: Vec) => ({ x: v.x, y: v.y + 12 })
+const face = (v: Vec) => ({ x: v.x, y: v.y - 19 })
+
+/** Cosmetic layers only; attack, damage, stun, and KO come from the existing server event. */
+export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
+  const bursts: Burst[] = []
+  const origin = floor(e.origin), target = floor(e.destination), impact = face(e.destination)
+  const flip = e.destination.x < e.origin.x
+  const add = (name: FxName, at: Vec, size = 112, delay = 0, directional = false, duration?: number) => {
+    bursts.push({ name, at, size, delay, flip: directional && flip, duration })
+  }
+  if (e.move === 'block') {
+    add(choose(['force-field','divine-shield'],e.id),origin,110,0,false,720)
+    add('shield-block',origin,85,40,true,520)
+  } else if (e.move === 'dodge') {
+    add(choose(['poof','smoke-bomb','heavy-landing'],e.id),origin,110,0,false,620)
+    add('spark-arc',origin,78,30,false,380)
+  } else if (e.move === 'slap') {
+    add(choose(['claw-swipe','double-slash','uppercut','spin-slash'],e.id),origin,115,0,true)
+    if (e.outcome === 'hit') {
+      add(choose(['blunt-hit','crit-hit','hit-spark'],e.id),target,112,70, true)
+      if (e.id % 3 === 0) add('cartoon-pow',impact,105,80)
+    }
+  } else if (e.move === 'slipper') {
+    add('ricochet',origin,95,0,true,450)
+    if (e.outcome === 'hit') {
+      add(choose(['small-explosion','dirt-explosion','ground-slam','heavy-landing'],e.id),target,128,260,false,780)
+      add('cartoon-pow',impact,105,260)
+    }
+  } else if (e.move === 'meme') {
+    add(choose(['mana-burst','charge-up','thunderclap','spark-arc'],e.id),origin,118,0,false,720)
+    if (e.outcome === 'hit') {
+      add(choose(['zap-hit','plasma-explosion','emp-blast','time-stop','frost-nova','snowflake-burst','implosion'],e.id),impact,125,100)
+      add('stunned',target,94,155,false,920)
+      if (e.id % 2 === 0) add('exclamation',target,74,180,false,650)
+    }
+  }
+  if (e.outcome === 'blocked') {
+    add(choose(['parry','shield-block'],e.id),target,112,100,true)
+    add('hit-spark',target,85,100,true)
+  } else if (e.outcome === 'shield') {
+    add('force-field',target,108,90,false,720)
+    add('respawn-beam',target,90,90,false,720)
+  } else if (e.outcome === 'dodged') {
+    add('poof',target,95,120,false,600)
+  } else if (e.outcome === 'miss' && e.move !== 'block' && e.move !== 'dodge') {
+    add('poof',impact,75,160,false,470)
+  }
+  if (e.ko) {
+    add('firework-burst',impact,155,175,false,950)
+    add('confetti',origin,164,280,false,1100)
+    add('coin-drop',origin,90,290,false,900)
+    // A celebratory badge, not an extra damage or score mechanic.
+    add('achievement',{x:origin.x,y:origin.y-76},100,360,false,950)
+  }
+  return <g pointerEvents="none" aria-hidden="true">
+    {bursts.map((b,i) => <PixelBurst key={i} {...b} />)}
+    {e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>🩴</text></motion.g>}
+    {e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>😹</text></motion.g>}
+    {e.target && <motion.g initial={{ x:e.destination.x,y:e.destination.y-52, opacity:1,scale:.8 }} animate={{ y:e.destination.y-88,opacity:[1,1,0],scale:[.8,1.25,1] }} transition={{duration:.95}}>
+      <text textAnchor="middle" fontSize={e.ko?20:15} fontWeight={950} fill={e.ko?'#ffe66d':e.damage?'#ff9ba2':'#a3edff'} stroke="#29354d" strokeWidth={3.2} paintOrder="stroke">
+        {e.ko?'KO!':e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
+      </text>
+    </motion.g>}
+  </g>
+}

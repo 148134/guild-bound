@@ -1,4 +1,4 @@
-"""One rotating neighborhood event shared by all four world rooms on this server."""
+"""One rotating campus event shared by all four campus locations on this server."""
 import time
 import math
 
@@ -6,22 +6,22 @@ EVENT_SECONDS = 600
 CLAIM_RANGE = 58  # Tolerate the 80ms movement update lag.
 EVENTS = (
     ("brownout", {
-        "battery-k": ("great-hall", 565, 317),
-        "battery-s": ("west-chamber", 170, 249),
-        "battery-h": ("east-chamber", 640, 353),
-        "battery-c": ("castle-courtyard", 275, 282),
+        "battery-k": ("umtc-campus", 520, 280),
+        "battery-s": ("umtc-landmark", 170, 290),
+        "battery-h": ("umtc-canteen", 640, 353),
+        "battery-c": ("umtc-court", 275, 282),
     }),
     ("roundup", {
-        "chicken-k": ("great-hall", 281, 320),
-        "chicken-s": ("west-chamber", 620, 385),
-        "chicken-h": ("east-chamber", 154, 360),
-        "chicken-c": ("castle-courtyard", 620, 223),
+        "chicken-k": ("umtc-campus", 281, 340),
+        "chicken-s": ("umtc-landmark", 620, 385),
+        "chicken-h": ("umtc-canteen", 154, 360),
+        "chicken-c": ("umtc-court", 620, 235),
     }),
     ("foodraid", {
-        "tin-k": ("great-hall", 610, 312),
-        "tin-s": ("west-chamber", 195, 398),
-        "tin-h": ("east-chamber", 150, 245),
-        "tin-c": ("castle-courtyard", 315, 370),
+        "tin-k": ("umtc-campus", 610, 312),
+        "tin-s": ("umtc-landmark", 195, 398),
+        "tin-h": ("umtc-canteen", 300, 245),
+        "tin-c": ("umtc-court", 315, 370),
     }),
 )
 

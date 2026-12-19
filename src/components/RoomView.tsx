@@ -7,6 +7,7 @@ import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
+import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import type { ActiveEmote, EmoteMap } from '../game/emotes'
 import { ACTIVITY_SCORE } from '../game/state'
 import type { GameState } from '../game/state'
@@ -75,6 +76,8 @@ interface Anim {
   face: number
 }
 
+type CombatPose = { started: number; dir: number; hit: boolean }
+
 interface Node {
   root: SVGGElement
   sprite: SVGGElement | null
@@ -84,7 +87,7 @@ interface Node {
  * Positions a character and applies its walk cycle straight to the DOM (no React render).
  * Walking = hop (lift) + squash/stretch + a slight sway; standing = a slow breathing wobble.
  */
-function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p: Vec, dir: Vec, dt: number, now: number) {
+function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p: Vec, dir: Vec, dt: number, now: number, reaction?: CombatPose) {
   const n = nodes.get(id)
   if (!n) return
   let a = anims.get(id)
@@ -104,15 +107,18 @@ function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p:
 
   const lift = Math.abs(Math.sin(a.phase)) // 0 = foot down, 1 = top of the hop
   const squash = a.amp * (0.1 * lift - 0.06) + (1 - a.amp) * 0.015 * Math.sin(now / 400 + a.x * 0.05)
-  const sy = 1 + squash
-  const sx = 1 - squash * 0.8
-  const sway = a.amp * Math.sin(a.phase) * 3
+  const elapsed = reaction ? Math.max(0, now - reaction.started) : 400
+  const pulse = reaction && elapsed < 220 ? Math.sin(Math.PI * elapsed / 220) : 0
+  const sy = 1 + squash - pulse * (reaction?.hit ? .14 : .04)
+  const sx = 1 - squash * 0.8 + pulse * (reaction?.hit ? .11 : .05)
+  const sway = a.amp * Math.sin(a.phase) * 3 + pulse * (reaction?.dir ?? 0) * (reaction?.hit ? 13 : 8)
+  const offset = pulse * (reaction?.dir ?? 0) * (reaction?.hit ? 7 : 8)
 
   n.root.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`)
   // Pivot at the feet (local y = PLAYER_RADIUS) so squash/sway grow from the ground.
   n.sprite?.setAttribute(
     'transform',
-    `translate(0 ${(PLAYER_RADIUS - a.amp * lift * BOB_PX).toFixed(2)}) rotate(${sway.toFixed(2)}) scale(${(a.face * sx).toFixed(3)} ${sy.toFixed(3)}) translate(0 ${-PLAYER_RADIUS})`,
+    `translate(${offset.toFixed(2)} ${(PLAYER_RADIUS - a.amp * lift * BOB_PX).toFixed(2)}) rotate(${sway.toFixed(2)}) scale(${(a.face * sx).toFixed(3)} ${sy.toFixed(3)}) translate(0 ${-PLAYER_RADIUS})`,
   )
 }
 
@@ -273,28 +279,6 @@ const Mover = memo(function Mover({ id, skin, name, color, underline, bold, regi
   )
 })
 
-function FightEffect({ effect: e }: { effect: ArenaEffect }) {
-  const defense = e.move === 'block' || e.move === 'dodge'
-  const icon = e.move === 'slap' ? '💥' : e.move === 'slipper' ? '🩴' : e.move === 'meme' ? '😹' : e.move === 'block' ? '🛡️' : '💨'
-  return (
-    <g pointerEvents="none">
-      {defense ? <motion.g initial={{ opacity: 1, scale: 0.65 }} animate={{ opacity: 0, scale: 1.35 }} transition={{ duration: .55 }} style={{ transformOrigin: `${e.origin.x}px ${e.origin.y}px` }}>
-        <circle cx={e.origin.x} cy={e.origin.y - 12} r={24} fill="none" stroke="#ffe66d" strokeWidth={3} />
-        <text x={e.origin.x} y={e.origin.y - 9} textAnchor="middle" fontSize={19}>{icon}</text>
-      </motion.g> : <>
-        <motion.g initial={{ x: e.origin.x, y: e.origin.y - 14, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 12, opacity: [1,1,0] }} transition={{ duration: e.move === 'slipper' ? .38 : .26 }}>
-          <text textAnchor="middle" fontSize={22}>{icon}</text>
-        </motion.g>
-        {e.target && <motion.g initial={{ x: e.destination.x, y: e.destination.y - 48, opacity: 1 }} animate={{ y: e.destination.y - 74, opacity: [1,1,0] }} transition={{ duration: .85 }}>
-          <text textAnchor="middle" fontSize={13} fontWeight={900} fill={e.ko ? '#ffe66d' : '#ff8a92'} stroke="#29354d" strokeWidth={2.8} paintOrder="stroke">
-            {e.ko ? 'KO!' : e.damage > 0 ? '-' + e.damage : e.outcome === 'dodged' ? 'DODGE' : 'SAFE'}
-          </text>
-        </motion.g>}
-      </>}
-    </g>
-  )
-}
-
 export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaEffects = [], arenaNow = 0, keeper, room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [, rerender] = useReducer((n: number) => n + 1, 0)
@@ -302,6 +286,27 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   const shakeRef = useRef({ t: 0, dur: 1, amp: 0, ox: 0, oy: 0 })
   const handledSeq = useRef(lastEvent?.seq ?? 0)
   const onPopupDone = useCallback((id: number) => setPopups((list) => list.filter((p) => p.id !== id)), [])
+
+  const seenCombat = useRef(new WeakSet<ArenaEffect>())
+  const combatPoses = useRef(new Map<string, CombatPose>())
+  useEffect(() => {
+    if (room.id === 'umtc-court') { const image = new Image(); image.src = PIXEL_FX_ATLAS }
+  }, [room.id])
+  useEffect(() => {
+    for (const event of arenaEffects) {
+      if (seenCombat.current.has(event)) continue
+      seenCombat.current.add(event)
+      if (prefersReducedMotion()) continue
+      const direction = Math.sign(event.destination.x - event.origin.x) || 1
+      const started = performance.now()
+      if (event.move !== 'block' && event.move !== 'dodge') combatPoses.current.set(event.attacker === myId ? ME : event.attacker, { started, dir: direction, hit: false })
+      if (event.target && event.damage) combatPoses.current.set(event.target === myId ? ME : event.target, { started, dir: direction, hit: true })
+      if (!event.damage || (event.attacker !== myId && event.target !== myId)) continue
+      const dur = event.ko ? .34 : .16
+      const amp = event.ko ? 5 : event.outcome === 'blocked' ? 1.5 : 2.8
+      shakeRef.current = { ...shakeRef.current, t: dur, dur, amp }
+    }
+  }, [arenaEffects, myId])
 
   // React to game events: shake the camera, float the XP gained above your cat.
   useEffect(() => {
@@ -418,7 +423,9 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
 
       for (const id of nodes.current.keys()) {
         const e = lookup(id)
-        if (e) pose(nodes.current, anims.current, id, e, e.dir, dt, now)
+        const reaction = combatPoses.current.get(id)
+        if (reaction && now - reaction.started >= 220) combatPoses.current.delete(id)
+        if (e) pose(nodes.current, anims.current, id, e, e.dir, dt, now, reaction)
       }
 
       // Only re-render React when the draw order actually changes (someone walks past a prop or player).

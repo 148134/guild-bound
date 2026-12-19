@@ -13,8 +13,8 @@ export type Hunt = {
 }
 
 export function beginHunt(hall: RoomDef): Hunt {
-  // Spawn on the opposite side of the neighborhood street.
-  return { room: hall, pos: { x: 92, y: 245 }, trail: [{ room: hall, point: hall.spawn }], elapsed: 0, wait: 1.8, result: null }
+  // Spawn in the commons away from the player's arrival point.
+  return { room: hall, pos: { x: 108, y: 345 }, trail: [{ room: hall, point: hall.spawn }], elapsed: 0, wait: 1.8, result: null }
 }
 
 export function crossDoor(hunt: Hunt, from: RoomDef, point: Vec, to: RoomDef, spawn: Vec) {

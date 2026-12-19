@@ -1,13 +1,14 @@
-import { level } from '../game/state'
-import type { GameState } from '../game/state'
+import { ACHIEVEMENTS } from '../game/neighborhood'
+import type { Progress } from '../game/neighborhood'
 
-export function GameStats({ state }: { state: GameState }) {
+export function GameStats({ progress }: { progress: Progress }) {
+  const badges = ACHIEVEMENTS.filter(a => progress[a.stat] >= a.target).length
   return (
-    <div className="stats">
-      <span className="chip">Lv {level(state)}</span>
-      <span className="chip">🏰 {state.castleBlocks} blocks</span>
-      <span className="chip">🎁 {state.chestsReady}</span>
-      <span className="chip">🏅 {state.badges.length}</span>
+    <div className="stats" aria-label="Campus progress">
+      <span className="chip">⭐ {progress.points} pts</span>
+      <span className="chip">🎓 {progress.completed} missions</span>
+      <span className="chip">🏆 {badges}</span>
+      <span className="chip">🥊 {progress.brawlWins} KO</span>
     </div>
   )
 }

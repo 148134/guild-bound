@@ -1,22 +1,25 @@
-Drop these into your project (same paths):
-- public/skins/cat0..cat7.png  (new)
-- src/game/skins.ts            (replaced)
-- src/components/SkinShape.tsx (replaced)
-- src/components/NameGate.tsx  (replaced)
-- styles-patch.css: swap the `.name-card .skin-slot svg` rule in src/styles.css for the `img` rule.
-Skin order = id sent to the backend (0-7), so SKIN_COUNT = 8 stays correct.
+# UMTC Campus Sim
 
+An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Visayan Campus. The bright, photographic-background/cartoon-character look is original mixed-media game art, not an official university game or a recreation of any TV show.
 
-## Barangay objectives
+## Explore
 
-Open the Objectives panel inside the neighborhood. Select a mission and walk to its gold marker; press E (or the interaction button). Basketball shots use a timing meter, and the distraction mission uses the emote menu. Curfew Chase remains the solo survival mode.
+- Campus Commons (starting area), Landmark Plaza, Canteen and Campus Court.
+- Walk with WASD/arrows, click/tap the floor, or use the mobile joystick. Use E or the interaction prompt to travel, meet NPCs and complete objectives. The location selector also supports quick travel outside combat and the solo chase.
+- Meme cat skins, multiplayer emotes, proximity WebRTC voice chat and voice effects remain available.
+- The previous neighborhood and classroom interface/API have been removed. Existing cat profiles and local quest stats remain; missions and shared events are now campus-themed.
+- The camera follows the player as before. All four maps are original generated campus-inspired artwork, not exact architectural representations.
 
-A neighborhood-wide event changes every 10 minutes (brownout, chicken uprising, or sardinas emergency). Purple markers are shared across world rooms when connected to the updated WebSocket backend; offline players can collect their own copies. Fun points and achievements are stored per local cat profile and are separate from external business activity XP. The shared event is in memory on one backend instance and resets if that server restarts.
+## Bardagulan at Campus Court
 
-## Bardagulan Arena
+Opt-in cartoon PvP: F slap, G tsinelas, Q meme stun, R block, Space dodge. Attacks target the nearest eligible opted-in fighter. The server owns HP, cooldowns, damage and knockout outcomes; movement uses the existing client-reported positions. After KO, cats respawn with brief protection. Other locations remain safe.
 
-The basketball court is an opt-in cartoon PvP arena. Join Bardagulan to fight other opted-in players. Use F (slap), G (tsinelas), Q (meme stun), R (block), and Space (dodge), or tap the five combat buttons. Attacks automatically target the nearest eligible player in range. The server owns HP, cooldowns, damage and knockout outcomes; positioning still uses the game's existing client-reported movement. After a knockout, cats respawn at full health with brief protection. Leave Bardagulan to return to missions; classrooms and all other areas are safe. Knockouts award local fun points and achievements. Combat requires the updated multiplayer backend.
+Combat uses 37 animated effects rendered from [Patch's MIT-licensed PixelFX](https://github.com/patch-gg/pixelfx) at commit `5294518ce7c72e48b6100a744596e0acf57f2826`. The transparent atlas is baked from original effects, with outcome-driven visual variants for claw swipes, impacts, cartoon POW, dust and sparks, meme shockwaves, shields and dodges, stuns, KO fireworks and victory confetti. Effects are visual only; no extra damage or scoring. Reduced-motion users receive static frames and no combat camera shake. License and attribution are included in [public/fx/NOTICE.txt](public/fx/NOTICE.txt).
 
-## UMTC Visayan Campus
+## Campus objectives
 
-The UMTC Campus exit at the east end of The Kanto leads to an original, fictionalized campus-inspired background with mature tropical trees, red-roofed covered walkways, and shaded paths, inspired by the [UM Tagum Visayan Campus location and photos](https://maps.app.goo.gl/iFMMRt2Ejz7Asq9m8) (not an exact architectural rendering or an official university game). Explore the student commons, talk to the Campus Guide and Class Rep, or take the covered walkway to UMTC Landmark Plaza, a separate walkable multiplayer room using an original wide‑angle game recreation inspired by the supplied real UMTC landmark photograph. Cats can explore the plaza, emote and talk using the existing multiplayer system, enter Classrooms from the paved path on the right, or return to campus. The game's Classrooms toolbar shortcuts to the landmark before opening the lobby there. The new room requires the updated multiplayer backend. The Campus Rush personal mission awards 90 fun points. Room movement, voice and emotes use the same multiplayer connection as the other maps; PvP remains restricted to the basketball court.
+Complete campus missions (Campus Rush, Deadline Dash, Canteen Rush, Campus Hoops, Lost & Found, Meme Squad and critter roundup). Shared events rotate every ten minutes; the campus chase remains a solo survival mode. Local fun points and achievements are separate from external business XP.
+
+## Deployment
+
+Deploy the updated frontend and backend together. The backend now only accepts `umtc-campus`, `umtc-landmark`, `umtc-canteen`, and `umtc-court`. Old clients must refresh. Proximity voice still uses the existing per-location WebSocket signaling and WebRTC implementation.
