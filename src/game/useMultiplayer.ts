@@ -22,6 +22,7 @@ const WS_BASE: string = import.meta.env.VITE_WS_URL ?? (import.meta.env.DEV ? 'w
 
 const SEND_INTERVAL_MS = 80 // ~12 Hz
 const LERP_RATE = 14 // higher = remote players catch up to their latest position faster
+const PING_INTERVAL_MS = 10_000 // heartbeat so the server can tell live tabs from dead connections
 const MAX_BACKOFF_MS = 10_000
 
 const r1 = (n: number) => Math.round(n * 10) / 10
@@ -49,6 +50,7 @@ export function useMultiplayer(
     let retry = 0
     let connectTimer = 0
     let sendTimer = 0
+    let pingTimer = 0
     let raf = 0
     let lastSent = ''
     let dirty = true
@@ -93,6 +95,9 @@ export function useMultiplayer(
         setStatus('online')
         send() // announce spawn position immediately
         sendTimer = window.setInterval(send, SEND_INTERVAL_MS)
+        pingTimer = window.setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN) socket.send('{"type":"ping"}')
+        }, PING_INTERVAL_MS)
       }
 
       socket.onmessage = (ev) => {
@@ -124,6 +129,7 @@ export function useMultiplayer(
 
       socket.onclose = () => {
         window.clearInterval(sendTimer)
+        window.clearInterval(pingTimer)
         if (cancelled) return
         remotes.clear()
         dirty = true
@@ -171,6 +177,7 @@ export function useMultiplayer(
       cancelled = true
       window.clearTimeout(connectTimer)
       window.clearInterval(sendTimer)
+      window.clearInterval(pingTimer)
       cancelAnimationFrame(raf)
       if (ws) {
         ws.onclose = null

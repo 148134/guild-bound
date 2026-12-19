@@ -16,7 +16,9 @@ ROOM_IDS = {"great-hall", "west-chamber", "east-chamber", "castle-courtyard"}
 MAX_PLAYERS_PER_ROOM = 30
 MAX_MESSAGE_CHARS = 256
 MIN_UPDATE_INTERVAL = 1 / 30  # updates faster than ~30 Hz are dropped
+PING = '{"type":"ping"}'
 MAX_NAME_CHARS = 16
+IDLE_TIMEOUT = float(os.getenv("IDLE_TIMEOUT", "30"))  # drop connections silent this long (clients ping every 10s)
 MAX_STRIKES = 20  # invalid messages tolerated before the connection is closed
 
 # Comma-separated list, override in production: ALLOWED_ORIGINS=https://my-site.com,https://other.com
@@ -196,7 +198,14 @@ async def multiplayer(websocket: WebSocket, room_id: str):
         )
 
         while True:
-            raw = await websocket.receive_text()
+            try:
+                raw = await asyncio.wait_for(websocket.receive_text(), IDLE_TIMEOUT)
+            except asyncio.TimeoutError:
+                await websocket.close(code=1001)  # dead/ghost connection: free the slot
+                break
+
+            if raw == PING:
+                continue  # heartbeat only
 
             now = time.monotonic()
             if now - player.last_update < MIN_UPDATE_INTERVAL:
