@@ -1,56 +1,56 @@
 [
   {
     "role":"Fighter", "color":"#53dcff",
-    "slap":{"name":"Jab","icon":"🥊","cd":0.75,"range":54,"power":18},
+    "slap":{"name":"Jab","icon":"🥊","cd":0,"range":54,"power":18},
     "slipper":{"name":"Ki shot","icon":"🔹","cd":2.4,"range":150,"power":15},
     "meme":{"name":"Flash","icon":"💫","cd":5,"range":90,"power":8,"stun":0.95},
     "ultimate":{"name":"Kamehameha","kind":"beam","icon":"🌊","cd":18,"wind":1.4,"range":300,"radius":23,"power":60}
   },
   {
     "role":"Tank", "color":"#ffb855",
-    "slap":{"name":"Bash","icon":"🔨","cd":0.9,"range":62,"power":19},
+    "slap":{"name":"Bash","icon":"🔨","cd":0,"range":62,"power":19},
     "slipper":{"name":"Boulder","icon":"🪨","cd":3,"range":130,"power":18},
     "meme":{"name":"Fortify","icon":"🏰","cd":8,"range":0,"power":0,"shield":1.9},
     "ultimate":{"name":"Fault line","kind":"quake","icon":"🌋","cd":18,"wind":1.15,"range":0,"radius":125,"power":46,"stun":1.1}
   },
   {
     "role":"Mage", "color":"#ff7952",
-    "slap":{"name":"Ember","icon":"🔥","cd":0.85,"range":134,"power":13},
+    "slap":{"name":"Ember","icon":"🔥","cd":0,"range":134,"power":13},
     "slipper":{"name":"Fireball","icon":"☄️","cd":3,"range":195,"power":23},
     "meme":{"name":"Hex","icon":"🌀","cd":6,"range":145,"power":6,"stun":1.15},
     "ultimate":{"name":"Meteor fall","kind":"meteor","icon":"☄️","cd":20,"wind":1.65,"range":200,"radius":78,"power":68}
   },
   {
     "role":"Healer", "color":"#65ffd0",
-    "slap":{"name":"Spark","icon":"✨","cd":0.75,"range":105,"power":12},
+    "slap":{"name":"Spark","icon":"✨","cd":0,"range":105,"power":12},
     "slipper":{"name":"Sun ray","icon":"☀️","cd":2.6,"range":160,"power":16},
     "meme":{"name":"Mend","icon":"💚","cd":7,"range":155,"power":0,"heal":26},
     "ultimate":{"name":"Dawn chorus","kind":"bloom","icon":"🪽","cd":21,"wind":1.3,"range":0,"radius":175,"power":30,"heal":45}
   },
   {
     "role":"Tank", "color":"#8caaff",
-    "slap":{"name":"Maul","icon":"🐾","cd":0.85,"range":56,"power":20},
+    "slap":{"name":"Maul","icon":"🐾","cd":0,"range":56,"power":20},
     "slipper":{"name":"Hail","icon":"🧊","cd":2.8,"range":148,"power":15},
     "meme":{"name":"Frost","icon":"❄️","cd":5.5,"range":84,"power":10,"stun":1.25},
     "ultimate":{"name":"Ice citadel","kind":"quake","icon":"🏔️","cd":20,"wind":1.4,"range":0,"radius":140,"power":38,"shield":2.5}
   },
   {
     "role":"Fighter", "color":"#ffe16b",
-    "slap":{"name":"Flurry","icon":"⚡","cd":0.48,"range":46,"power":12},
+    "slap":{"name":"Flurry","icon":"⚡","cd":0,"range":46,"power":12},
     "slipper":{"name":"Kunai","icon":"🗡️","cd":2,"range":128,"power":13},
     "meme":{"name":"Pounce","icon":"🐯","cd":4.6,"range":70,"power":12,"stun":0.65},
     "ultimate":{"name":"Solar beam","kind":"beam","icon":"🌟","cd":16,"wind":1,"range":250,"radius":17,"power":52}
   },
   {
     "role":"Healer", "color":"#e6a4ff",
-    "slap":{"name":"Bubble","icon":"🫧","cd":0.8,"range":120,"power":13},
+    "slap":{"name":"Bubble","icon":"🫧","cd":0,"range":120,"power":13},
     "slipper":{"name":"Tide","icon":"💧","cd":3.1,"range":165,"power":19},
     "meme":{"name":"Veil","icon":"☂️","cd":8,"range":165,"power":0,"heal":14,"shield":1.3},
     "ultimate":{"name":"Moon rain","kind":"bloom","icon":"🌙","cd":20,"wind":1.5,"range":0,"radius":155,"power":24,"heal":30,"shield":2}
   },
   {
     "role":"Mage", "color":"#bc88ff",
-    "slap":{"name":"Bolt","icon":"🔮","cd":0.7,"range":110,"power":12},
+    "slap":{"name":"Bolt","icon":"🔮","cd":0,"range":110,"power":12},
     "slipper":{"name":"Comet","icon":"💫","cd":2.8,"range":184,"power":21},
     "meme":{"name":"Warp","icon":"🪐","cd":5.5,"range":132,"power":9,"stun":0.8},
     "ultimate":{"name":"Star crash","kind":"meteor","icon":"🌠","cd":18,"wind":1.35,"range":185,"radius":65,"power":50,"stun":1.15}
