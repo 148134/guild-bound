@@ -50,7 +50,7 @@ export const dialogues: Record<string, DialogueTree> = {
     },
     rooms: {
       speaker: 'Campus Guide',
-      text: 'Follow the covered walkway and enter UMTC Landmark. Tambay by the big UMTC sign, then follow the gravel path on the right to the Classrooms door. Press E or tap the prompt to join a live discussion.',
+      text: 'Follow the covered walkway and enter UMTC Landmark. Tambay by the big UMTC sign, then follow the paved path on the right to the Classrooms door. Press E or tap the prompt to join a live discussion.',
       choices: [{ label: 'Thanks, Ga!', next: null }, { label: 'Anything else?', next: 'start' }],
     },
     kanto: {

@@ -82,7 +82,7 @@ export const rooms: Record<string, RoomDef> = {
       obstacle('campus-edge-right-tree', 777, 169, 23, 82),
     ],
     doors: [
-      exit('umtc-to-landmark', 'UMTC Landmark', 354, 127, 92, 48, UMTC_LANDMARK_ROOM_ID, 650, 362),
+      exit('umtc-to-landmark', 'UMTC Landmark', 354, 127, 92, 48, UMTC_LANDMARK_ROOM_ID, 400, 305),
       exit('umtc-to-kanto', 'The Kanto', 343, 424, 114, 26, 'great-hall', 650, 334),
     ],
     npcs: [
@@ -93,21 +93,26 @@ export const rooms: Record<string, RoomDef> = {
   [UMTC_LANDMARK_ROOM_ID]: {
     id: UMTC_LANDMARK_ROOM_ID,
     name: 'UMTC · Landmark Plaza',
-    // The supplied 2048×1356 photo is letterboxed in the 800×450 world.
-    // Keep the camera inside the actual photo so the scene fills the viewport without stretching.
-    cameraZoom: 1.2,
-    cameraLift: 52,
-    cameraBounds: { x: 61, y: 0, w: 678, h: 450 },
-    bounds: { x: 72, y: 253, w: 656, h: 196 },
-    spawn: { x: 650, y: 362 },
+    // Wide 16:9 landmark artwork: show the courtyard at a sensible scale for the cats.
+    cameraZoom: 1.12,
+    cameraLift: 55,
+    bounds: { x: 18, y: 150, w: 764, h: 297 },
+    spawn: { x: 400, y: 305 },
     props: [
-      obstacle('landmark-sign-and-planter', 228, 250, 353, 134),
-      obstacle('landmark-rounded-front', 254, 384, 305, 24),
-      obstacle('landmark-left-group', 72, 248, 130, 23),
+      // The small UMTC monument is at the back; leave the huge foreground open.
+      obstacle('landmark-sign-and-planter', 311, 150, 175, 61),
+      obstacle('landmark-left-entrance-bed', 0, 176, 65, 31),
+      obstacle('landmark-left-tree', 84, 155, 18, 37),
+      obstacle('landmark-left-center-tree', 147, 148, 19, 29),
+      obstacle('landmark-back-left-tree', 210, 137, 19, 22),
+      obstacle('landmark-center-tree', 284, 139, 19, 24),
+      obstacle('landmark-right-palm-bed', 542, 139, 50, 33),
+      obstacle('landmark-right-tree', 638, 141, 21, 27),
+      obstacle('landmark-right-edge-bed', 737, 166, 63, 45),
     ],
     doors: [
-      { id: 'landmark-classrooms', label: 'Classrooms', rect: { x: 623, y: 237, w: 91, h: 41 }, kind: 'classrooms' },
-      exit('landmark-to-campus', 'UMTC Campus', 622, 414, 95, 28, UMTC_ROOM_ID, 400, 220),
+      { id: 'landmark-classrooms', label: 'Classrooms', rect: { x: 495, y: 119, w: 50, h: 37 }, kind: 'classrooms' },
+      exit('landmark-to-campus', 'UMTC Campus', 78, 397, 108, 31, UMTC_ROOM_ID, 400, 220),
     ],
     npcs: [],
   },
