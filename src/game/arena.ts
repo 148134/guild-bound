@@ -11,15 +11,15 @@ export type BossState = Vec & {
   orbs: (Vec & { id: number })[]
 }
 export const ARENA_MOVES = [
-  { id: 'slap', title: 'Slap', icon: '🐾', key: 'F', description: '18 damage · close range' },
-  { id: 'slipper', title: 'Tsinelas', icon: '🩴', key: 'G', description: '14 damage · ranged' },
-  { id: 'meme', title: 'Meme', icon: '😹', key: 'Q', description: '8 damage + stun' },
-  { id: 'block', title: 'Block', icon: '🛡️', key: 'R', description: 'Reduce damage for 1 second' },
-  { id: 'dodge', title: 'Dodge', icon: '💨', key: 'Space', description: 'Quick escape + temporary immunity' },
-  { id: 'ultimate', title: 'Ultimate', icon: '🔥', key: 'X', description: 'Charge your signature move' },
+  { id: 'slap', title: 'Slap', icon: '🐾', key: 'U', description: '18 damage · close range' },
+  { id: 'slipper', title: 'Tsinelas', icon: '🩴', key: 'I', description: '14 damage · ranged' },
+  { id: 'meme', title: 'Meme', icon: '😹', key: 'O', description: '8 damage + stun' },
+  { id: 'block', title: 'Block', icon: '🛡️', key: 'J', description: 'Reduce damage for 1 second' },
+  { id: 'dodge', title: 'Dodge', icon: '💨', key: 'K', description: 'Quick escape + temporary immunity' },
+  { id: 'ultimate', title: 'Ultimate', icon: '🔥', key: 'L', description: 'Charge your signature move' },
 ] as const
 export type ArenaMove = typeof ARENA_MOVES[number]['id']
-export const ARENA_KEYS: Record<string, ArenaMove | undefined> = { f: 'slap', g: 'slipper', q: 'meme', r: 'block', x: 'ultimate', ' ': 'dodge' }
+export const ARENA_KEYS: Record<string, ArenaMove | undefined> = { u: 'slap', i: 'slipper', o: 'meme', j: 'block', l: 'ultimate', k: 'dodge', ' ': 'dodge' }
 export type Skill = {
   name: string; icon: string; power: number; cd: number; range: number
   heal?: number; shield?: number; stun?: number

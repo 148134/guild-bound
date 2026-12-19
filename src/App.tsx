@@ -340,7 +340,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
       const combatMove = ARENA_KEYS[key]
       if (combatMove && combatKeysRef.current.active && !(key === ' ' && onButton)) {
         e.preventDefault()
-        if (!e.repeat) combatKeysRef.current.action(combatMove)
+        if (!e.repeat || combatMove === 'slap') combatKeysRef.current.action(combatMove)
         return
       }
       if (key === 'e' || ((key === 'enter' || key === ' ') && !onButton)) {
