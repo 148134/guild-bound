@@ -63,19 +63,25 @@ export const rooms: Record<string, RoomDef> = {
   [UMTC_ROOM_ID]: {
     id: UMTC_ROOM_ID,
     name: 'UMTC · Visayan Campus',
-    // A slightly wider, upward-biased camera shows the campus name above the entrance.
+    // A wider, upward-biased camera keeps the campus sign and covered walkway in view.
     cameraZoom: 1.45,
     cameraLift: 50,
     bounds: { x: 16, y: 178, w: 768, h: 268 },
     spawn: { x: 400, y: 220 },
     props: [
-      obstacle('campus-left-notices', 0, 148, 135, 77),
-      obstacle('campus-right-shelter', 665, 149, 135, 81),
-      obstacle('campus-front-left-plants', 0, 335, 174, 115),
-      obstacle('campus-front-right-plants', 638, 335, 162, 115),
+      // Match the tree trunks and red benches in the background; keep the central path open.
+      obstacle('campus-left-tree', 17, 165, 38, 77),
+      obstacle('campus-left-bench', 65, 195, 77, 38),
+      obstacle('campus-left-inner-tree', 126, 162, 24, 48),
+      obstacle('campus-sign', 167, 148, 75, 39),
+      obstacle('campus-back-left-tree', 277, 155, 24, 36),
+      obstacle('campus-back-right-palm', 538, 151, 24, 41),
+      obstacle('campus-right-bench', 665, 196, 84, 40),
+      obstacle('campus-right-tree', 737, 160, 26, 53),
+      obstacle('campus-edge-right-tree', 777, 169, 23, 82),
     ],
     doors: [
-      { id: 'umtc-classrooms', label: 'Classrooms', rect: { x: 315, y: 112, w: 170, h: 48 }, kind: 'classrooms' },
+      { id: 'umtc-classrooms', label: 'Classrooms', rect: { x: 354, y: 127, w: 92, h: 48 }, kind: 'classrooms' },
       exit('umtc-to-kanto', 'The Kanto', 343, 424, 114, 26, 'great-hall', 650, 334),
     ],
     npcs: [

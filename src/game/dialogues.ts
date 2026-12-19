@@ -50,12 +50,12 @@ export const dialogues: Record<string, DialogueTree> = {
     },
     rooms: {
       speaker: 'Campus Guide',
-      text: 'Walk up to the main academic building and press E or tap Enter Classrooms. You can join a live discussion room from there.',
+      text: 'Follow the path to the red-roofed covered walkway and press E or tap Enter Classrooms. You can join a live discussion room from there.',
       choices: [{ label: 'Thanks, Ga!', next: null }, { label: 'Anything else?', next: 'start' }],
     },
     kanto: {
       speaker: 'Campus Guide',
-      text: 'The path at the bottom of the plaza leads back to The Kanto. Bardagulan stays at the basketball court, so there’s no PvP here.',
+      text: 'The path at the bottom of the commons leads back to The Kanto. Bardagulan stays at the basketball court, so there’s no PvP here.',
       choices: [{ label: 'Salamat!', next: null }],
     },
   },
@@ -67,7 +67,7 @@ export const dialogues: Record<string, DialogueTree> = {
     },
     rush: {
       speaker: 'Class Rep',
-      text: 'Find your ID near the notice area, pick up your notebook by the waiting shed, then check in near the entrance. No actual attendance is recorded—it’s just for fun.',
+      text: 'Find your ID near the left benches, pick up your notebook on the other side of the commons, then check in near the covered walkway. No actual attendance is recorded—it’s just for fun.',
       choices: [{ label: 'Let’s go!', next: null }],
     },
   },
