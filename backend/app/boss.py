@@ -4,7 +4,7 @@ import time
 from dataclasses import dataclass, field
 
 BOSS_ID = "prof-el-jay"
-MAX_POWER = 360
+MAX_POWER = 800
 # The fight is cartoon energy and quiz orbs, not physical injuries.
 @dataclass
 class Orb:
