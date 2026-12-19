@@ -286,3 +286,7 @@ kbd {
 .voice-btn:hover { background: #20264a; }
 .voice-btn.is-muted { border-color: #e5484d; color: #ff9a9d; }
 .voice-error { color: #ff9a9d; border-color: #e5484d; }
+
+.voice-fx { display: flex; flex-wrap: wrap; gap: 6px; width: 100%; }
+.voice-fx-btn { padding: 5px 10px; font-size: 0.78rem; border-width: 1px; border-color: var(--panel-border); }
+.voice-fx-btn.is-active { border-color: var(--accent); background: #2a2f58; color: var(--accent); }

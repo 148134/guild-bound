@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import type { RemotePlayer } from './useMultiplayer'
 import type { Vec } from './types'
+import { createVoiceFx } from './voiceFx'
+import type { VoiceEffectId, VoiceFx } from './voiceFx'
 
 /** World units. Full volume up close, fading to silence at HEAR_R. */
 export const FULL_VOL_R = 70
@@ -45,6 +47,9 @@ export function useVoice({ myId, others, posRef, sendSignal, signalRef }: Option
   const [muted, setMuted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [hearing, setHearing] = useState(0)
+  const [effect, setEffectState] = useState<VoiceEffectId>('normal')
+  const [monitor, setMonitorState] = useState(false)
+  const fxRef = useRef<VoiceFx | null>(null)
 
   const streamRef = useRef<MediaStream | null>(null)
   const peersRef = useRef(new Map<string, Peer>())
@@ -193,7 +198,8 @@ export function useVoice({ myId, others, posRef, sendSignal, signalRef }: Option
   }, [myId, closeAll])
 
   const stopStream = () => {
-    streamRef.current?.getTracks().forEach((t) => t.stop())
+    fxRef.current?.close() // stops the raw mic and closes the audio graph
+    fxRef.current = null
     streamRef.current = null
   }
 
@@ -204,9 +210,19 @@ export function useVoice({ myId, others, posRef, sendSignal, signalRef }: Option
       return
     }
     try {
-      streamRef.current = await navigator.mediaDevices.getUserMedia({
+      const raw = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
       })
+      try {
+        const fx = await createVoiceFx(raw)
+        fxRef.current = fx
+        streamRef.current = fx.stream // peers get the processed voice, not the raw mic
+      } catch {
+        streamRef.current = raw // voice effects unsupported here: plain voice still works
+        setError('Voice effects are not supported in this browser.')
+      }
+      setEffectState('normal')
+      setMonitorState(false)
       setMuted(false)
       setEnabled(true)
     } catch {
@@ -216,6 +232,7 @@ export function useVoice({ myId, others, posRef, sendSignal, signalRef }: Option
 
   const leave = useCallback(() => {
     closeAll(true)
+    if (!fxRef.current) streamRef.current?.getTracks().forEach((t) => t.stop())
     stopStream()
     setEnabled(false)
     setHearing(0)
@@ -227,13 +244,25 @@ export function useVoice({ myId, others, posRef, sendSignal, signalRef }: Option
     setMuted(next)
   }, [muted])
 
+  const setEffect = useCallback((id: VoiceEffectId) => {
+    fxRef.current?.setEffect(id)
+    setEffectState(id)
+  }, [])
+
+  const toggleMonitor = useCallback(() => {
+    const next = !monitor
+    fxRef.current?.setMonitor(next)
+    setMonitorState(next)
+  }, [monitor])
+
   useEffect(
     () => () => {
       closeAll(true)
+      if (!fxRef.current) streamRef.current?.getTracks().forEach((t) => t.stop())
       stopStream()
     },
     [closeAll],
   )
 
-  return { enabled, muted, error, hearing, join, leave, toggleMute }
+  return { enabled, muted, error, hearing, effect, monitor, join, leave, toggleMute, setEffect, toggleMonitor }
 }
