@@ -1,3 +1,5 @@
+import { beginHunt, crossDoor, NIGHT, pursue } from './game/hunt'
+import type { Hunt } from './game/hunt'
 import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { PLAYER_SPEED } from './game/constants'
@@ -66,6 +68,58 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   const voice = useVoice({ myId, others, posRef, sendSignal, signalRef })
 
   const room = rooms[roomId]
+  const huntRef = useRef<Hunt | null>(null)
+  const keeper = useRef<SVGGElement>(null)
+  const [phase, setPhase] = useState<'free' | 'intro' | 'running' | 'caught' | 'dawn'>('free')
+  const [seconds, setSeconds] = useState(NIGHT)
+  const audioRef = useRef<AudioContext | null>(null)
+  useEffect(() => () => { void audioRef.current?.close() }, [])
+
+  const bell = (pitch: number) => {
+    const audio = audioRef.current
+    if (!audio || audio.state !== 'running') return
+    const now = audio.currentTime
+    for (const ratio of [1, 2.71, 4.13]) {
+      const note = audio.createOscillator()
+      const gain = audio.createGain()
+      note.frequency.value = pitch * ratio
+      gain.gain.setValueAtTime(0, now)
+      gain.gain.linearRampToValueAtTime(0.075 / ratio, now + 0.01)
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4)
+      note.connect(gain).connect(audio.destination)
+      note.start(now)
+      note.stop(now + 1.5)
+    }
+  }
+  const [danger, setDanger] = useState(false)
+  const modal = phase !== 'free' && phase !== 'running'
+
+  const clearInput = () => {
+    keysRef.current.clear()
+    joyRef.current = { x: 0, y: 0 }
+    targetRef.current = null
+    nearbyRef.current = null
+    setNearby(null)
+  }
+
+  const resetRun = (start: boolean) => {
+    clearInput()
+    const hall = rooms[START_ROOM_ID]
+    roomIdRef.current = hall.id
+    setRoomId(hall.id)
+    posRef.current = { ...hall.spawn }
+    dirRef.current = { x: 0, y: 1 }
+    huntRef.current = start ? beginHunt(hall) : null
+    if (start && window.AudioContext) {
+      try {
+        audioRef.current ??= new AudioContext()
+        void audioRef.current.resume().then(() => bell(330)).catch(() => {})
+      } catch { /* Play silently when audio is unavailable. */ }
+    }
+    setSeconds(NIGHT)
+    setDanger(false)
+    setPhase(start ? 'running' : 'free')
+  }
 
   const closeDialogue = () => {
     dialogueRef.current = null
@@ -93,6 +147,9 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
 
     timersRef.current.push(
       window.setTimeout(() => {
+        if (huntRef.current) {
+          crossDoor(huntRef.current, rooms[roomIdRef.current], posRef.current, rooms[door.to.roomId], door.to.spawn)
+        }
         posRef.current = { ...door.to.spawn }
         dirRef.current = { x: 0, y: 1 }
         roomIdRef.current = door.to.roomId
@@ -109,10 +166,10 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   }
 
   const interact = () => {
-    if (dialogueRef.current || transitionRef.current) return
+    if (modal || dialogueRef.current || transitionRef.current) return
     const current = rooms[roomIdRef.current]
     const target = findInteractable(posRef.current, current)
-    if (!target) return
+    if (!target || (huntRef.current && target.kind !== 'door')) return
 
     if (target.kind === 'prop') {
       const prop = current.props.find((item) => item.id === target.id)
@@ -141,7 +198,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   closeRef.current = closeDialogue
 
   const moveTo = (p: Vec) => {
-    if (dialogueRef.current || transitionRef.current) return
+    if (modal || dialogueRef.current || transitionRef.current) return
     targetRef.current = clampToBounds(p, rooms[roomIdRef.current])
   }
 
@@ -191,7 +248,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   }, [])
 
   useGameLoop((dt) => {
-    if (dialogueRef.current || transitionRef.current) return
+    if (modal || dialogueRef.current || transitionRef.current) return
     const current = rooms[roomIdRef.current]
     const keys = keysRef.current
 
@@ -231,8 +288,29 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
       }
     }
 
-    // Only touch React state when the nearby target actually changes (not every frame).
-    const found = findInteractable(posRef.current, current)
+    const hunt = huntRef.current
+    if (hunt) {
+      const gap = pursue(hunt, current, posRef.current, dt)
+      if (keeper.current) {
+        keeper.current.style.visibility = hunt.room === current ? 'visible' : 'hidden'
+        keeper.current.setAttribute('transform', `translate(${hunt.pos.x} ${hunt.pos.y})`)
+      }
+      const remaining = Math.max(0, Math.ceil(NIGHT - hunt.elapsed))
+      if (remaining !== seconds) setSeconds(remaining)
+      if ((gap < 115) !== danger) {
+        setDanger(gap < 115)
+        if (gap < 115) bell(220)
+      }
+      if (hunt.result) {
+        clearInput()
+        bell(hunt.result === 'caught' ? 87 : 523)
+        setPhase(hunt.result)
+        return
+      }
+    }
+
+    const candidate = findInteractable(posRef.current, current)
+    const found = hunt && candidate?.kind !== 'door' ? null : candidate
     if (!sameNearby(nearbyRef.current, found)) {
       nearbyRef.current = found
       setNearby(found)
@@ -246,13 +324,44 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
       <header className="app-header">
         <h1>Guild Bound</h1>
         <GameStats state={game} />
-        <button className="btn btn-small" onClick={() => onClassrooms(roomId)}>
+        <button className="btn btn-small" disabled={phase !== 'free' || transitioning} onClick={() => onClassrooms(roomId)}>
           Classrooms
         </button>
       </header>
 
-      <div className="stage">
+      <div className={`stage${phase === 'running' ? ' night' : ''}${danger && !modal ? ' danger' : ''}`}>
+        {phase === 'free' && !dialogue && (
+          <button className="hunt-launch" disabled={transitioning} onClick={() => { clearInput(); setPhase('intro') }}>
+            The Bellkeeper · Play
+          </button>
+        )}
+        {phase === 'running' && (
+          <div className="hunt-clock">
+            <strong>{danger ? 'Run!' : 'Dawn in'} {seconds}s</strong>
+            <button disabled={transitioning} onClick={() => resetRun(false)}>End hunt</button>
+          </div>
+        )}
+        {modal && (
+          <div className="hunt-overlay" role="dialog" aria-modal="true" aria-labelledby="hunt-title">
+            <div className="hunt-card">
+              <img alt="" src="/bellkeeper.webp" />
+              <div>
+                <small>Guild Bound · Solo hunt</small>
+                <h2 id="hunt-title">{phase === 'caught' ? 'You died' : phase === 'dawn' ? 'You survived' : 'The Bellkeeper'}</h2>
+                <p>{phase === 'caught' ? `She caught you after ${Math.floor(huntRef.current?.elapsed ?? 0)} seconds.`
+                  : phase === 'dawn' ? 'Daylight spills through the windows. Her bell falls silent.'
+                  : 'Survive 60 seconds in the castle. She follows you through doors and gets faster. One touch kills you.'}</p>
+                <div className="row">
+                  <button autoFocus className="btn" onClick={() => resetRun(true)}>{phase === 'intro' ? 'Start hunt' : 'Play again'}</button>
+                  <button className="btn btn-ghost" onClick={() => phase === 'intro' ? setPhase('free') : resetRun(false)}>Explore</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
         <RoomView
+          key={phase === 'running' ? 'hunt' : 'explore'}
+          keeper={phase === 'running' ? keeper : undefined}
           room={room}
           posRef={posRef}
           dirRef={dirRef}
@@ -267,8 +376,8 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
           chestsReady={game.chestsReady}
         />
         <Hud roomName={room.name} online={online} status={status} />
-        {!dialogue && <Joystick joyRef={joyRef} />}
-        {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
+        {!modal && !dialogue && <Joystick joyRef={joyRef} />}
+        {!modal && !dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
 
         <AnimatePresence>
           {dialogue && activeNode && (

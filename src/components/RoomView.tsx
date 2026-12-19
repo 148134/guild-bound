@@ -10,6 +10,7 @@ import { DEFAULT_TAG, nameTags } from '../game/skins'
 import type { DoorDef, Nearby, NpcDef, PropDef, RoomDef, Vec } from '../game/types'
 
 interface Props {
+  keeper?: MutableRefObject<SVGGElement | null>
   room: RoomDef
   /** Live player position/direction. Read every frame; changing them does NOT re-render this component. */
   posRef: MutableRefObject<Vec>
@@ -251,7 +252,7 @@ const Mover = memo(function Mover({ id, skin, name, color, underline, bold, regi
   )
 })
 
-export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
+export function RoomView({ keeper, room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const [, rerender] = useReducer((n: number) => n + 1, 0)
   const [popups, setPopups] = useState<Popup[]>([])
@@ -430,6 +431,12 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
       ))}
 
       {order.map((k) => byKey.get(k))}
+      {keeper && (
+        <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">
+          <ellipse cy={11} rx={20} ry={6} fill="#280513" opacity={0.7} />
+          <image className="bellkeeper" href="/bellkeeper.webp" x={-29} y={-55} width={58} height={70} />
+        </g>
+      )}
     </svg>
   )
 }

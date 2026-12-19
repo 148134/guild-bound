@@ -446,3 +446,44 @@ kbd { background: #e8b857; color: #33221b; }
 @media (max-width: 600px) {
   .app { padding: 10px; }
 }
+
+/* The Bellkeeper */
+.hunt-launch, .hunt-clock {
+  position: absolute; z-index: 3; bottom: 12px; right: 12px;
+  background: linear-gradient(#531827, #260d19); color: #ffe8b4;
+  border: 1px solid #e6ac63; border-radius: 5px; padding: 9px 14px;
+  font: bold .95rem Georgia, serif; box-shadow: 0 3px 12px #130910aa;
+}
+.hunt-launch, .hunt-clock button { cursor: pointer; }
+.hunt-launch:hover { filter: brightness(1.25); }
+.hunt-clock { display: flex; gap: 10px; align-items: center; }
+.hunt-clock button { background: transparent; color: inherit; border: 0; text-decoration: underline; padding: 3px; }
+.night .room-svg > image { filter: brightness(.56) saturate(.7) hue-rotate(-18deg); }
+.night::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse, transparent 36%, #08031b9c 100%);
+}
+.night.danger::after { box-shadow: inset 0 0 8vmin #db092da6; }
+.danger .hunt-clock { background: #990f22; color: white; }
+.bellkeeper { filter: drop-shadow(0 0 4px #f43527); }
+.hunt-overlay {
+  position: absolute; inset: 0; z-index: 8; display: grid; place-items: center;
+  background: radial-gradient(ellipse, #3c091b9c, #08050df7); overflow: auto;
+}
+.hunt-card {
+  display: flex; align-items: center; width: min(560px, 94%); gap: 5%;
+  padding: clamp(12px, 3vw, 30px); border: 1px solid #bc8051; background: #1e1019f5;
+  box-shadow: inset 0 0 0 4px #1e1019, inset 0 0 0 5px #70412e, 0 16px 40px #09030b;
+}
+.hunt-card img { width: 31%; filter: drop-shadow(0 0 14px #ae1f324f); }
+.hunt-card small { color: #e7b27b; text-transform: uppercase; letter-spacing: .15em; }
+.hunt-card h2 { margin: .25em 0; font-size: clamp(1.6rem, 4vw, 2.7rem); color: #ffdcad; }
+.hunt-card p { margin: 0 0 1em; line-height: 1.4; }
+.hunt-card .row { flex-wrap: wrap; }
+@media (max-width: 850px), (max-height: 500px) {
+  .hunt-launch, .hunt-clock { font-size: .76rem; padding: 6px; right: 5px; bottom: 5px; gap: 4px; }
+  .hunt-card { font-size: .83rem; }
+  .hunt-card img { max-height: 35vmin; object-fit: contain; }
+  .hunt-card .btn { padding: 6px 10px; }
+  .stage:has(.hunt-launch, .hunt-clock) .prompt-wrap { bottom: 50px; }
+}
