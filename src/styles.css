@@ -332,3 +332,44 @@ kbd {
 .name-card .skin-slot svg { width: 100%; height: 100%; }
 .name-card .skin-slot:hover { border-color: var(--muted); }
 .name-card .skin-slot.is-selected { border-color: var(--accent); background: #232950; box-shadow: 0 0 0 2px rgba(255, 209, 102, 0.35); }
+
+/* ---- Classrooms ---- */
+.btn { background: var(--accent); color: #1a1a1a; border: 0; border-radius: 8px; padding: 9px 16px; font: inherit; font-weight: 700; cursor: pointer; }
+.btn:hover:not(:disabled) { filter: brightness(1.08); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-small { padding: 5px 12px; font-size: 0.85rem; }
+.btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--panel-border); }
+.btn-danger { background: #c43a22; color: #fff; }
+.panel { background: var(--panel); border: 2px solid var(--panel-border); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.panel h2 { margin: 0; font-size: 1.05rem; color: var(--accent); }
+.panel h2.spaced { margin-top: 14px; }
+.panel.center { align-items: center; text-align: center; padding: 32px 16px; }
+.panel input, .panel textarea { background: #0d1020; color: var(--text); border: 2px solid var(--panel-border); border-radius: 8px; padding: 9px 12px; font: inherit; width: 100%; }
+.panel input:focus, .panel textarea:focus { outline: none; border-color: var(--accent); }
+.panel textarea { resize: none; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.muted { color: var(--muted); margin: 0; }
+.small { font-size: 0.82rem; }
+.field-label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+.notice { background: #3a1a1a; border: 1px solid #c43a22; border-radius: 8px; padding: 8px 12px; }
+.row { display: flex; gap: 8px; align-items: center; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.seg button { background: #0d1020; color: var(--text); border: 2px solid var(--panel-border); border-radius: 8px; padding: 8px; font: inherit; font-weight: 600; cursor: pointer; }
+.seg button.is-on { border-color: var(--accent); background: #232950; }
+.lobby-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; }
+.code-input { text-transform: uppercase; letter-spacing: 0.25em; text-align: center; font-weight: 700; }
+.room-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.room-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: #0d1020; border: 1px solid var(--panel-border); border-radius: 8px; padding: 8px 10px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.code { font-size: 1.4rem; letter-spacing: 0.2em; font-weight: 800; color: var(--accent); }
+
+.class-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; align-items: start; }
+.class-square { position: relative; width: 100%; aspect-ratio: 1 / 1; container-type: inline-size; border-radius: 14px; overflow: hidden; border: 2px solid var(--panel-border); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5); background: #000; user-select: none; }
+.class-svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.class-board-text { position: absolute; left: 23%; top: 14%; width: 71%; height: 37%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #f2c14e; font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; letter-spacing: 0.08em; line-height: 1.25; text-shadow: 0.25cqw 0.25cqw 0 #8a5d10; pointer-events: none; overflow: hidden; }
+.class-tag { position: absolute; transform: translate(-50%, -50%); background: rgba(13, 16, 32, 0.8); border: 1px solid var(--panel-border); border-radius: 999px; padding: 1px 8px; font-size: clamp(0.55rem, 1.9cqw, 0.8rem); font-weight: 700; white-space: nowrap; max-width: 24%; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.class-tag.is-me { border-color: var(--accent); color: var(--accent); }
+.class-tag-lecturer { left: 14%; top: 91%; transform: translate(-50%, -50%); background: rgba(107, 58, 20, 0.9); border-color: var(--accent); }
+
+@media (max-width: 760px) {
+  .lobby-grid, .class-layout { grid-template-columns: 1fr; }
+}
