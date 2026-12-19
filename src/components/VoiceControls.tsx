@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import type { Voice } from '../game/useVoice'
 import { VOICE_EFFECTS } from '../game/voiceFx'
 
 export function VoiceControls({ voice }: { voice: Voice }) {
   const { enabled, muted, error, hearing, effect, monitor, join, leave, toggleMute, setEffect, toggleMonitor } = voice
+  const [fxOpen, setFxOpen] = useState(() => !window.matchMedia('(orientation: portrait) and (max-width: 700px) and (pointer: coarse)').matches)
   return (
     <div className="voice-bar">
       {!enabled ? (
@@ -17,10 +19,13 @@ export function VoiceControls({ voice }: { voice: Voice }) {
           <button type="button" className="voice-btn" onClick={leave}>
             Leave voice
           </button>
+          <button type="button" className="voice-btn" onClick={() => setFxOpen((o) => !o)} aria-expanded={fxOpen}>
+            🎛 Effects
+          </button>
           <span className="chip chip-muted">{hearing > 0 ? `🔊 ${hearing} nearby` : 'No one nearby'}</span>
         </>
       )}
-      {enabled && (
+      {enabled && fxOpen && (
         <div className="voice-fx" role="group" aria-label="Voice effect">
           {VOICE_EFFECTS.map((fx) => (
             <button
