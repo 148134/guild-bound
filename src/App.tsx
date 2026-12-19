@@ -11,9 +11,12 @@ import { DialogBox } from './components/DialogBox'
 import { Hud, InteractPrompt } from './components/Hud'
 import { RoomView } from './components/RoomView'
 import { GameStats } from './components/GameStats'
-import { DevPanel } from './components/DevPanel'
+import { Joystick } from './components/Joystick'
+import { useVoice } from './game/useVoice'
+import { VoiceControls } from './components/VoiceControls'
 import { useGameState } from './game/useGameState'
-import { NameGate, loadName } from './components/NameGate'
+import { NameGate, loadProfile } from './components/NameGate'
+import type { Profile } from './components/NameGate'
 
 const FADE_MS = 260
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'])
@@ -22,12 +25,12 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
   a === b || (!!a && !!b && a.kind === b.kind && a.id === b.id)
 
 export default function App() {
-  const [name, setName] = useState(loadName)
-  return name ? <Game name={name} /> : <NameGate onSubmit={setName} />
+  const [profile, setProfile] = useState<Profile | null>(loadProfile)
+  return profile ? <Game name={profile.name} skin={profile.skin} /> : <NameGate onSubmit={setProfile} />
 }
 
-function Game({ name }: { name: string }) {
-  const { state: game, dispatch } = useGameState()
+function Game({ name, skin }: { name: string; skin: number }) {
+  const { state: game } = useGameState()
   const [roomId, setRoomId] = useState(START_ROOM_ID)
   const [player, setPlayer] = useState<PlayerState>(() => ({
     ...rooms[START_ROOM_ID].spawn,
@@ -43,11 +46,13 @@ function Game({ name }: { name: string }) {
   const dirRef = useRef<Vec>({ x: 0, y: 1 })
   const targetRef = useRef<Vec | null>(null)
   const keysRef = useRef(new Set<string>())
+  const joyRef = useRef<Vec>({ x: 0, y: 0 })
   const dialogueRef = useRef<ActiveDialogue | null>(null)
   const transitionRef = useRef(false)
   const timersRef = useRef<number[]>([])
 
-  const { others, online, status } = useMultiplayer(roomId, name, posRef, dirRef)
+  const { others, online, status, myId, sendSignal, signalRef } = useMultiplayer(roomId, name, skin, posRef, dirRef)
+  const voice = useVoice({ myId, others, posRef, sendSignal, signalRef })
 
   const room = rooms[roomId]
 
@@ -179,8 +184,8 @@ function Game({ name }: { name: string }) {
     const current = rooms[roomIdRef.current]
     const keys = keysRef.current
 
-    let ix = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
-    let iy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0)
+    let ix = joyRef.current.x + (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
+    let iy = joyRef.current.y + (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0)
     const keyboard = ix !== 0 || iy !== 0
     let maxStep = Infinity
 
@@ -226,12 +231,13 @@ function Game({ name }: { name: string }) {
     <div className="app">
       <header className="app-header">
         <h1>Agency Risk Defenders</h1>
+        <GameStats state={game} />
       </header>
 
       <div className="stage">
-        <RoomView room={room} player={player} name={name} others={others} nearby={nearby} onMoveTo={moveTo} />
+        <RoomView room={room} player={player} name={name} skin={skin} myId={myId} others={others} nearby={nearby} onMoveTo={moveTo} />
         <Hud roomName={room.name} online={online} status={status} />
-        <GameStats state={game} />
+        {!dialogue && <Joystick joyRef={joyRef} />}
         {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
 
         <AnimatePresence>
@@ -253,7 +259,7 @@ function Game({ name }: { name: string }) {
         />
       </div>
 
-      <DevPanel dispatch={dispatch} />
+      {status === 'online' && <VoiceControls voice={voice} />}
     </div>
   )
 }

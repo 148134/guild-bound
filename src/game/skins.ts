@@ -1,3 +1,4 @@
+
 const BASE = import.meta.env.BASE_URL
 
 export interface SkinDef {
@@ -6,10 +7,12 @@ export interface SkinDef {
   src: string
   /** Sprite width / height. */
   aspect: number
+
 }
 
 /** Index in this list is the skin id sent to the server (keep in sync with SKIN_COUNT in backend). */
 export const SKINS: SkinDef[] = [
+
   { label: 'Ginger', src: `${BASE}skins/cat0.png`, aspect: 119/224 },
   { label: 'Tuxedo', src: `${BASE}skins/cat1.png`, aspect: 119/224 },
   { label: 'Alien', src: `${BASE}skins/cat2.png`, aspect: 108/224 },
@@ -18,6 +21,7 @@ export const SKINS: SkinDef[] = [
   { label: 'Kitten', src: `${BASE}skins/cat5.png`, aspect: 104/224 },
   { label: 'Teary', src: `${BASE}skins/cat6.png`, aspect: 111/224 },
   { label: 'Tabby', src: `${BASE}skins/cat7.png`, aspect: 110/224 },
+
 ]
 
 export const clampSkin = (n: unknown) => (Number.isInteger(n) && (n as number) >= 0 && (n as number) < SKINS.length ? (n as number) : 0)

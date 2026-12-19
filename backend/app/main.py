@@ -16,7 +16,11 @@ ROOM_IDS = {"great-hall", "west-chamber", "east-chamber", "castle-courtyard"}
 MAX_PLAYERS_PER_ROOM = 30
 MAX_MESSAGE_CHARS = 256
 MIN_UPDATE_INTERVAL = 1 / 30  # updates faster than ~30 Hz are dropped
+MAX_SIGNAL_CHARS = 8000  # WebRTC offers/answers/ICE candidates (SDP is a few KB)
+SIGNAL_LIMIT = 100  # signaling messages allowed per SIGNAL_WINDOW seconds
+SIGNAL_WINDOW = 5.0
 PING = '{"type":"ping"}'
+SKIN_COUNT = 8  # keep in sync with SKINS in src/game/skins.ts
 MAX_NAME_CHARS = 16
 IDLE_TIMEOUT = float(os.getenv("IDLE_TIMEOUT", "30"))  # drop connections silent this long (clients ping every 10s)
 MAX_STRIKES = 20  # invalid messages tolerated before the connection is closed
@@ -43,6 +47,14 @@ app.add_middleware(
 
 
 # --- Validation ---------------------------------------------------------------
+
+def clean_skin(raw: str | None) -> int:
+    try:
+        skin = int(raw) if raw is not None else 0
+    except ValueError:
+        return 0
+    return skin if 0 <= skin < SKIN_COUNT else 0
+
 
 def clean_name(raw: str | None) -> str | None:
     """Collapse whitespace, drop control chars, cap length. None if nothing usable is left."""
@@ -89,15 +101,18 @@ def parse_move(raw: str) -> dict | None:
 class Player:
     ws: WebSocket
     name: str = ""
+    skin: int = 0
     state: dict | None = None  # last valid {x, y, dir}; None until first move
     last_update: float = 0.0
+    sig_window: float = 0.0
+    sig_count: int = 0
 
 
 class ConnectionManager:
     def __init__(self):
         self.rooms: dict[str, dict[str, Player]] = {}
 
-    def add(self, room_id: str, ws: WebSocket, name: str | None) -> tuple[str, Player] | None:
+    def add(self, room_id: str, ws: WebSocket, name: str | None, skin: int = 0) -> tuple[str, Player] | None:
         """Register a connection synchronously (no awaits) so the capacity check can't race."""
         room = self.rooms.setdefault(room_id, {})
         if len(room) >= MAX_PLAYERS_PER_ROOM:
@@ -105,7 +120,7 @@ class ConnectionManager:
                 self.rooms.pop(room_id, None)
             return None
         guest_id = f"Guest-{uuid4().hex[:8]}"
-        player = Player(ws, name=name or guest_id)
+        player = Player(ws, name=name or guest_id, skin=skin)
         room[guest_id] = player
         return guest_id, player
 
@@ -122,7 +137,7 @@ class ConnectionManager:
 
     def snapshot(self, room_id: str, exclude: str) -> list[dict]:
         return [
-            {"guest_id": gid, "name": p.name, **p.state}
+            {"guest_id": gid, "name": p.name, "skin": p.skin, **p.state}
             for gid, p in self.rooms.get(room_id, {}).items()
             if gid != exclude and p.state is not None
         ]
@@ -167,7 +182,12 @@ async def multiplayer(websocket: WebSocket, room_id: str):
         await websocket.close(code=1008)
         return
 
-    joined = manager.add(room_id, websocket, clean_name(websocket.query_params.get("name")))
+    joined = manager.add(
+        room_id,
+        websocket,
+        clean_name(websocket.query_params.get("name")),
+        clean_skin(websocket.query_params.get("skin")),
+    )
     if joined is None:  # room full
         await websocket.close(code=1008)
         return
@@ -181,6 +201,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 "type": "welcome",
                 "guest_id": guest_id,
                 "name": player.name,
+                "skin": player.skin,
                 "room_id": room_id,
                 "online_count": manager.count(room_id),
                 "players": manager.snapshot(room_id, exclude=guest_id),
@@ -192,6 +213,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 "type": "player_joined",
                 "guest_id": guest_id,
                 "name": player.name,
+                "skin": player.skin,
                 "online_count": manager.count(room_id),
             },
             exclude=guest_id,
@@ -206,6 +228,28 @@ async def multiplayer(websocket: WebSocket, room_id: str):
 
             if raw == PING:
                 continue  # heartbeat only
+
+            # Voice chat signaling: relay a WebRTC message to one player in the same room.
+            if raw.startswith('{"type":"signal"'):
+                now = time.monotonic()
+                if now - player.sig_window > SIGNAL_WINDOW:
+                    player.sig_window, player.sig_count = now, 0
+                player.sig_count += 1
+                if len(raw) > MAX_SIGNAL_CHARS or player.sig_count > SIGNAL_LIMIT:
+                    continue
+                try:
+                    msg = json.loads(raw)
+                except ValueError:
+                    continue
+                to, data = msg.get("to"), msg.get("data")
+                target = manager.rooms.get(room_id, {}).get(to) if isinstance(to, str) else None
+                if target is None or to == guest_id or not isinstance(data, dict):
+                    continue
+                try:
+                    await target.ws.send_json({"type": "signal", "from": guest_id, "data": data})
+                except Exception:
+                    pass  # target is gone; its own handler cleans up
+                continue
 
             now = time.monotonic()
             if now - player.last_update < MIN_UPDATE_INTERVAL:
@@ -223,7 +267,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
             player.state = state
             await manager.broadcast(
                 room_id,
-                {"type": "player_update", "guest_id": guest_id, "name": player.name, "data": state},
+                {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "data": state},
                 exclude=guest_id,
             )
 

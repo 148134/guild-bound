@@ -17,7 +17,7 @@ export function Hud({ roomName, online = null, status = 'offline' }: HudProps) {
           {status === 'online' ? `🟢 ${online ?? 1} here` : '🟡 connecting…'}
         </span>
       )}
-      <span className="chip chip-muted">WASD / Arrows or click to move · E to interact</span>
+      <span className="chip chip-muted chip-hint">WASD / Arrows or click to move · E to interact</span>
     </div>
   )
 }
