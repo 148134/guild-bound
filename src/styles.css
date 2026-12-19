@@ -257,3 +257,20 @@ kbd {
 .dev button.danger { color: #ff8a8a; }
 .dev-grid { display: flex; flex-wrap: wrap; gap: 6px; }
 .dev small { color: var(--accent); margin-left: 4px; }
+
+.name-gate { display: grid; place-items: center; min-height: 100vh; }
+.name-card {
+  display: flex; flex-direction: column; gap: 12px; width: min(360px, 90vw);
+  padding: 28px; background: var(--panel); border: 2px solid var(--accent); border-radius: 12px;
+}
+.name-card h1 { margin: 0 0 6px; font-size: 1.3rem; color: var(--accent); text-align: center; }
+.name-card input {
+  padding: 10px 12px; font: inherit; color: var(--text); background: var(--bg);
+  border: 2px solid var(--panel-border); border-radius: 8px;
+}
+.name-card input:focus { outline: none; border-color: var(--accent); }
+.name-card button {
+  padding: 10px; font: inherit; font-weight: 700; color: #1b1b2f; background: var(--accent);
+  border: 0; border-radius: 8px; cursor: pointer;
+}
+.name-card button:disabled { opacity: 0.4; cursor: not-allowed; }
