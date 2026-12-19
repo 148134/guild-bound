@@ -9,7 +9,7 @@ const pillar = (id: string, cx: number, cy: number): PropDef => ({
   id,
   kind: 'pillar',
   rect: { x: cx - 16, y: cy - 16, w: 32, h: 32 },
-  solid: true,
+  solid: false,
 })
 
 const torch = (id: string, cx: number): PropDef => ({
@@ -23,7 +23,7 @@ const tree = (id: string, cx: number, cy: number): PropDef => ({
   id,
   kind: 'tree',
   rect: { x: cx - 24, y: cy - 34, w: 48, h: 68 },
-  solid: true,
+  solid: false,
   interactionId: 'courtyard-tree',
 })
 
@@ -31,14 +31,14 @@ const bush = (id: string, cx: number, cy: number): PropDef => ({
   id,
   kind: 'bush',
   rect: { x: cx - 22, y: cy - 16, w: 44, h: 32 },
-  solid: true,
+  solid: false,
 })
 
 const rock = (id: string, cx: number, cy: number): PropDef => ({
   id,
   kind: 'rock',
   rect: { x: cx - 15, y: cy - 11, w: 30, h: 22 },
-  solid: true,
+  solid: false,
 })
 
 export const rooms: Record<string, RoomDef> = {

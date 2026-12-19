@@ -240,7 +240,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Agency Risk Defenders</h1>
+        <h1>Guild Bound</h1>
         <GameStats state={game} />
         <button className="btn btn-small" onClick={onClassrooms}>
           Classrooms

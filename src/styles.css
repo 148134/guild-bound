@@ -373,3 +373,63 @@ kbd {
 @media (max-width: 760px) {
   .lobby-grid, .class-layout { grid-template-columns: 1fr; }
 }
+
+
+/* Guild hall visual refresh */
+:root {
+  color-scheme: dark;
+  --bg: #17151b;
+  --panel: #29242d;
+  --panel-border: #66535a;
+  --accent: #efbd63;
+  --text: #f4ead6;
+  --muted: #c0b3a6;
+}
+body {
+  background:
+    radial-gradient(ellipse at 50% -18%, rgba(129, 74, 47, .34), transparent 58%),
+    #17151b;
+  color: var(--text);
+  font-family: Georgia, 'Times New Roman', serif;
+}
+.app { max-width: 1320px; padding: 18px; gap: 14px; }
+.app-header h1 {
+  color: #f0c36d;
+  letter-spacing: .16em;
+  text-shadow: 0 2px 0 #492b28, 0 0 18px rgba(240, 195, 109, .2);
+}
+.stage {
+  border: 3px solid #8c6b50;
+  border-radius: 8px;
+  box-shadow: 0 0 0 5px #302832, 0 18px 60px rgba(0,0,0,.65);
+  background: #77717b;
+}
+.room-svg { image-rendering: auto; }
+.chip {
+  background: rgba(40, 31, 34, .9);
+  border-color: #aa8257;
+  color: #f5e8cd;
+  box-shadow: 0 2px 8px rgba(0,0,0,.28);
+}
+.prompt {
+  background: rgba(44, 31, 30, .96);
+  border-color: #edbd63;
+  color: #fff1d5;
+  box-shadow: 0 4px 18px rgba(0,0,0,.42);
+}
+kbd { background: #e8b857; color: #33221b; }
+.btn { background: #e8b857; color: #2e211c; }
+.dialog {
+  background: rgba(42, 34, 40, .97);
+  border-color: #edbd63;
+}
+.name-card, .panel {
+  background: #29242d;
+  border-color: #8c6b50;
+  box-shadow: 0 14px 40px rgba(0,0,0,.35);
+}
+.choice { background: #39303a; border-color: #66535a; }
+.name-card button { background: #e8b857; color: #2e211c; }
+@media (max-width: 600px) {
+  .app { padding: 10px; }
+}
