@@ -13,8 +13,8 @@ export type Hunt = {
 }
 
 export function beginHunt(hall: RoomDef): Hunt {
-  // The southern aisle leads directly to the player's starting position.
-  return { room: hall, pos: { x: 92, y: 332 }, trail: [{ room: hall, point: hall.spawn }], elapsed: 0, wait: 1.8, result: null }
+  // Spawn on the opposite side of the neighborhood street.
+  return { room: hall, pos: { x: 92, y: 245 }, trail: [{ room: hall, point: hall.spawn }], elapsed: 0, wait: 1.8, result: null }
 }
 
 export function crossDoor(hunt: Hunt, from: RoomDef, point: Vec, to: RoomDef, spawn: Vec) {
@@ -38,8 +38,8 @@ export function pursue(hunt: Hunt, room: RoomDef, player: Vec, dt: number) {
   hunt.elapsed += dt
   const trail = hunt.trail
   const last = trail[trail.length - 1]
-  if (!last || distance(last.point, player) > 5) {
-    if (last && !last.crossing && trail.length > 1 && clearPath(trail[trail.length - 2].point, player, room)) {
+  if (!last || last.room !== room || distance(last.point, player) > 5) {
+    if (last && last.room === room && !last.crossing && trail.length > 1 && trail[trail.length - 2].room === room && clearPath(trail[trail.length - 2].point, player, room)) {
       trail.pop()
     }
     trail.push({ room, point: player })
@@ -52,7 +52,7 @@ export function pursue(hunt: Hunt, room: RoomDef, player: Vec, dt: number) {
     hunt.pos = entry.point
     hunt.room = entry.room
   } else if (trail.length) {
-    while (trail.length > 1 && !trail[1].crossing && clearPath(hunt.pos, trail[1].point, hunt.room)) {
+    while (trail.length > 1 && !trail[1].crossing && trail[1].room === hunt.room && clearPath(hunt.pos, trail[1].point, hunt.room)) {
       trail.shift()
     }
     const target = trail[0].point

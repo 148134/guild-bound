@@ -322,7 +322,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
   return (
     <div className="app">
       <header className="app-header">
-        <h1>Guild Bound</h1>
+        <h1>Barangay Bizarre</h1>
         <GameStats state={game} />
         <button className="btn btn-small" disabled={phase !== 'free' || transitioning} onClick={() => onClassrooms(roomId)}>
           Classrooms
@@ -332,7 +332,7 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
       <div className={`stage${phase === 'running' ? ' night' : ''}${danger && !modal ? ' danger' : ''}`}>
         {phase === 'free' && !dialogue && (
           <button className="hunt-launch" disabled={transitioning} onClick={() => { clearInput(); setPhase('intro') }}>
-            The Bellkeeper · Play
+            Curfew Chase · Play
           </button>
         )}
         {phase === 'running' && (
@@ -344,15 +344,15 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
         {modal && (
           <div className="hunt-overlay" role="dialog" aria-modal="true" aria-labelledby="hunt-title">
             <div className="hunt-card">
-              <img alt="" src="/bellkeeper.webp" />
+              <img alt="" src={`${import.meta.env.BASE_URL}aling-belen.webp`} />
               <div>
-                <small>Guild Bound · Solo hunt</small>
-                <h2 id="hunt-title">{phase === 'caught' ? 'You died' : phase === 'dawn' ? 'You survived' : 'The Bellkeeper'}</h2>
-                <p>{phase === 'caught' ? `She caught you after ${Math.floor(huntRef.current?.elapsed ?? 0)} seconds.`
-                  : phase === 'dawn' ? 'Daylight spills through the windows. Her bell falls silent.'
-                  : 'Survive 60 seconds in the castle. She follows you through doors and gets faster. One touch kills you.'}</p>
+                <small>Barangay Bizarre · Solo hunt</small>
+                <h2 id="hunt-title">{phase === 'caught' ? 'You died!' : phase === 'dawn' ? 'You survived' : 'Aling Belen'}</h2>
+                <p>{phase === 'caught' ? `Aling Belen caught you after ${Math.floor(huntRef.current?.elapsed ?? 0)} seconds.`
+                  : phase === 'dawn' ? 'The sun is up. Aling Belen has gone home for breakfast.'
+                  : 'You stayed out past curfew! Survive 60 seconds while Aling Belen chases you around the barangay. One touch and it’s game over.'}</p>
                 <div className="row">
-                  <button autoFocus className="btn" onClick={() => resetRun(true)}>{phase === 'intro' ? 'Start hunt' : 'Play again'}</button>
+                  <button autoFocus className="btn" onClick={() => resetRun(true)}>{phase === 'intro' ? 'Break curfew' : 'Play again'}</button>
                   <button className="btn btn-ghost" onClick={() => phase === 'intro' ? setPhase('free') : resetRun(false)}>Explore</button>
                 </div>
               </div>

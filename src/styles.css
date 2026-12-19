@@ -388,65 +388,6 @@ kbd {
 }
 
 
-/* Guild hall visual refresh */
-:root {
-  color-scheme: dark;
-  --bg: #17151b;
-  --panel: #29242d;
-  --panel-border: #66535a;
-  --accent: #efbd63;
-  --text: #f4ead6;
-  --muted: #c0b3a6;
-}
-body {
-  background:
-    radial-gradient(ellipse at 50% -18%, rgba(129, 74, 47, .34), transparent 58%),
-    #17151b;
-  color: var(--text);
-  font-family: Georgia, 'Times New Roman', serif;
-}
-.app { max-width: 1320px; padding: 18px; gap: 14px; }
-.app-header h1 {
-  color: #f0c36d;
-  letter-spacing: .16em;
-  text-shadow: 0 2px 0 #492b28, 0 0 18px rgba(240, 195, 109, .2);
-}
-.stage {
-  border: 3px solid #8c6b50;
-  border-radius: 8px;
-  box-shadow: 0 0 0 5px #302832, 0 18px 60px rgba(0,0,0,.65);
-  background: #1f1c29;
-}
-.room-svg { image-rendering: auto; }
-.chip {
-  background: rgba(40, 31, 34, .9);
-  border-color: #aa8257;
-  color: #f5e8cd;
-  box-shadow: 0 2px 8px rgba(0,0,0,.28);
-}
-.prompt {
-  background: rgba(44, 31, 30, .96);
-  border-color: #edbd63;
-  color: #fff1d5;
-  box-shadow: 0 4px 18px rgba(0,0,0,.42);
-}
-kbd { background: #e8b857; color: #33221b; }
-.btn { background: #e8b857; color: #2e211c; }
-.dialog {
-  background: rgba(42, 34, 40, .97);
-  border-color: #edbd63;
-}
-.name-card, .panel {
-  background: #29242d;
-  border-color: #8c6b50;
-  box-shadow: 0 14px 40px rgba(0,0,0,.35);
-}
-.choice { background: #39303a; border-color: #66535a; }
-.name-card button { background: #e8b857; color: #2e211c; }
-@media (max-width: 600px) {
-  .app { padding: 10px; }
-}
-
 /* The Bellkeeper */
 .hunt-launch, .hunt-clock {
   position: absolute; z-index: 3; bottom: 12px; right: 12px;
@@ -487,3 +428,68 @@ kbd { background: #e8b857; color: #33221b; }
   .hunt-card .btn { padding: 6px 10px; }
   .stage:has(.hunt-launch, .hunt-clock) .prompt-wrap { bottom: 50px; }
 }
+
+/* Bright sitcom styling for Barangay Bizarre. */
+:root {
+  color-scheme: light;
+  --bg: #d6f2ff;
+  --panel: #fffcf1;
+  --panel-border: #29354d;
+  --accent: #ffd758;
+  --text: #29354d;
+  --muted: #56647b;
+}
+body {
+  color: var(--text);
+  background: radial-gradient(ellipse at 85% 8%, #fff4a4 0, transparent 42%), linear-gradient(145deg,#e5f8ff,#bce7f6);
+  font: 500 15px/1.45 system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+.app { max-width: 1370px; gap: 13px; }
+.app-header h1, .name-card h1 {
+  text-transform: none; letter-spacing: -.055em;
+  color: #29354d; font-weight: 1000; font-size: clamp(1.25rem,3vw,2rem);
+  text-shadow: 2px 2px #fffef6, 3px 3px #f1b94b;
+}
+.stage, .class-map {
+  border: 3px solid #29354d; border-radius: 16px; background: #29354d;
+  box-shadow: 0 5px 0 #24374b,0 12px 24px #2f53702e;
+}
+.room-svg,.class-svg { image-rendering: auto; }
+.chip {
+  background: #fffdf3f2; border: 2px solid #29354d; color: #29354d;
+  box-shadow: 0 2px 0 #29354d;
+}
+.chip-muted { color: #394b62; }
+.btn, .name-card button[type="submit"], .prompt {
+  background: #ffd758; color: #26354a; border: 2px solid #29354d;
+  font-weight: 850; box-shadow: 0 3px 0 #29354d;
+}
+.btn:hover:not(:disabled),.prompt:hover { background: #ffea8a; }
+.btn-ghost { background: #fffdf3; color: #29354d; }
+.btn-danger { background: #ff677a; color: #29354d; }
+kbd { background: #29354d; color: white; }
+.name-card,.panel,.dialog {
+  background: #fffdf3; border: 2px solid #29354d; border-radius: 14px;
+  box-shadow: 0 5px 0 #29354d,0 12px 25px #36516f22;
+}
+.name-card { width: min(480px,92vw); }
+.name-card .skin-slot { background: #d7f4ff; }
+.name-card .skin-slot img { width: 100%; height: 100%; object-fit: contain; max-height: 100px; }
+.name-card .skin-slot.is-selected { background: #ffd758; border-color: #29354d; box-shadow: 0 0 0 2px #29354d; }
+.dialog-head,.panel h2,.code { color: #29354d; }
+.choice,.voice-btn,.seg button { background: #ebf9ff; color: #29354d; border: 1px solid #29354d; }
+.choice:hover,.choice:focus-visible,.voice-btn:hover,.seg button.is-on,.voice-fx-btn.is-active {
+  background: #ffd758; color: #29354d; border-color: #29354d;
+}
+.name-card input,.panel input,.panel textarea,.room-list li { background: #f4faff; color: #29354d; border-color: #29354d; }
+.notice { background: #ffdbda; color: #762e3d; }
+.joystick { background: #fffdf399; border-color: #29354d; }
+.joystick-knob { background: #ffd758d9; border-color: #29354d; }
+.class-tag { color: #fff; }
+.class-tag.is-me { color: #ffd758; }
+.hunt-launch { background: #ff7182; color: #29354d; border: 2px solid #29354d; box-shadow: 0 3px 0 #29354d; font-family: inherit; border-radius: 10px; }
+.hunt-clock { font-family: inherit; }
+.hunt-card { font-family: inherit; border-radius: 16px; border: 3px solid #ff7182; color: #fffdf3; box-shadow: 0 6px 0 #ff7182; }
+.hunt-card h2 { color: #ffd758; font-weight: 1000; letter-spacing: -.04em; }
+.hunt-card .btn-ghost { color: #29354d; }
+@media (max-width: 600px) { .app { padding: 8px; } }

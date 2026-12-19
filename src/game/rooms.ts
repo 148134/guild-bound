@@ -1,8 +1,8 @@
 import type { DoorDef, PropDef, RoomDef } from './types'
 
+// Retain the existing server room IDs so multiplayer and saved clients stay compatible.
 export const START_ROOM_ID = 'great-hall'
 
-// World coordinates correspond to the full, uncropped 1672 × 941 maps.
 function obstacle(id: string, x: number, y: number, w: number, h: number): PropDef {
   return { id, kind: 'scenery', rect: { x, y, w, h }, solid: true }
 }
@@ -15,66 +15,63 @@ function exit(id: string, label: string, x: number, y: number, w: number, h: num
 export const rooms: Record<string, RoomDef> = {
   'great-hall': {
     id: 'great-hall',
-    name: 'Great Hall',
-    bounds: { x: 26, y: 146, w: 748, h: 210 },
-    spawn: { x: 400, y: 311 },
+    name: 'The Kanto',
+    bounds: { x: 12, y: 170, w: 776, h: 221 },
+    spawn: { x: 400, y: 300 },
     props: [
-      obstacle('library', 48, 119, 126, 44),
-      obstacle('reception', 340, 127, 120, 41),
-      obstacle('meeting', 112, 207, 111, 95),
-      obstacle('sofa', 26, 207, 35, 88),
-      obstacle('palm', 34, 312, 29, 37),
-      obstacle('counter', 548, 195, 133, 70),
-      obstacle('waystone', 707, 222, 46, 54),
+      obstacle('tricycle', 20, 305, 135, 86),
     ],
     doors: [
-      exit('to-west', 'West Chamber', 182, 90, 70, 54, 'west-chamber', 175, 176),
-      exit('to-east', 'East Chamber', 555, 90, 122, 54, 'east-chamber', 655, 200),
-      exit('to-courtyard', 'Castle Courtyard', 349, 360, 102, 62, 'castle-courtyard', 400, 175),
+      exit('to-west', 'School', 164, 88, 107, 91, 'west-chamber', 142, 222),
+      exit('to-east', 'Barangay Hall', 558, 71, 133, 106, 'east-chamber', 621, 215),
+      exit('to-courtyard', 'Basketball Court', 344, 375, 112, 51, 'castle-courtyard', 400, 185),
     ],
     npcs: [
-      { id: 'sage-mira', name: 'Sage Mira', pos: { x: 400, y: 192 }, radius: 16, dialogueId: 'sage-mira', color: '#9b5de5' },
+      { id: 'sage-mira', name: 'Ate Mimi', pos: { x: 456, y: 206 }, radius: 16, dialogueId: 'sage-mira', color: '#ff7182' },
     ],
   },
   'west-chamber': {
     id: 'west-chamber',
-    name: 'West Chamber',
-    bounds: { x: 30, y: 135, w: 740, h: 220 },
-    spawn: { x: 175, y: 176 },
+    name: 'School Classroom',
+    bounds: { x: 42, y: 184, w: 716, h: 253 },
+    spawn: { x: 142, y: 222 },
     props: [
-      obstacle('round-table', 312, 199, 182, 69),
-      obstacle('chairs', 337, 181, 131, 119),
+      obstacle('school-table', 264, 183, 263, 170),
+      obstacle('left-shelf', 52, 134, 55, 67),
+      obstacle('right-shelf', 575, 125, 132, 73),
     ],
-    doors: [exit('to-hall', 'Great Hall', 151, 55, 48, 76, 'great-hall', 244, 191)],
+    doors: [exit('to-hall', 'The Kanto', 102, 54, 79, 130, 'great-hall', 220, 221)],
     npcs: [],
   },
   'east-chamber': {
     id: 'east-chamber',
-    name: 'East Chamber',
-    bounds: { x: 30, y: 153, w: 740, h: 202 },
-    spawn: { x: 655, y: 200 },
+    name: 'Barangay Hall',
+    bounds: { x: 25, y: 160, w: 750, h: 277 },
+    spawn: { x: 621, y: 215 },
     props: [
-      obstacle('seminar-table', 250, 224, 300, 73),
-      obstacle('chairs', 281, 202, 236, 111),
+      obstacle('meeting-table', 246, 180, 301, 156),
+      obstacle('left-cabinet', 21, 140, 100, 45),
+      obstacle('right-cabinet', 711, 129, 65, 56),
+      obstacle('left-plants', 20, 320, 69, 117),
+      obstacle('right-plants', 740, 320, 36, 117),
     ],
-    doors: [exit('to-hall', 'Great Hall', 630, 69, 50, 75, 'great-hall', 518, 205)],
+    doors: [exit('to-hall', 'The Kanto', 583, 42, 76, 120, 'great-hall', 625, 221)],
     npcs: [],
   },
   'castle-courtyard': {
     id: 'castle-courtyard',
-    name: 'Castle Courtyard',
-    bounds: { x: 49, y: 124, w: 702, h: 322 },
-    spawn: { x: 400, y: 175 },
+    name: 'Basketball Court',
+    bounds: { x: 26, y: 157, w: 748, h: 285 },
+    spawn: { x: 400, y: 185 },
     props: [
-      ...[20, 710].map((x): PropDef => ({
-        ...obstacle('blossom-' + x, x, 96, 70, 62), kind: 'tree', interactionId: 'courtyard-tree',
-      })),
-      { ...obstacle('courtyard-sign', 465, 133, 42, 54), kind: 'signboard', interactionId: 'courtyard-sign' },
-      { ...obstacle('courtyard-chest', 455, 390, 42, 30), kind: 'chest', interactionId: 'courtyard-chest' },
+      obstacle('left-hoop-base', 0, 247, 38, 44),
+      obstacle('right-hoop-base', 762, 247, 38, 44),
+      { ...obstacle('courtyard-sign', 665, 158, 40, 45), kind: 'signboard', interactionId: 'courtyard-sign' },
+      { ...obstacle('courtyard-chest', 713, 388, 40, 30), kind: 'chest', interactionId: 'courtyard-chest' },
     ],
-    doors: [exit('to-hall', 'Castle Gate', 360, 45, 80, 82, 'great-hall', 400, 311)],
+    doors: [exit('to-hall', 'The Kanto', 350, 90, 95, 67, 'great-hall', 400, 340)],
     npcs: [
-      { id: 'captain-rowan', name: 'Captain Rowan', pos: { x: 400, y: 255 }, radius: 16, dialogueId: 'captain-rowan', color: '#d97736' },
+      { id: 'captain-rowan', name: 'Kuya Pogi', pos: { x: 510, y: 257 }, radius: 16, dialogueId: 'captain-rowan', color: '#47c9b5' },
     ],
   },
 }

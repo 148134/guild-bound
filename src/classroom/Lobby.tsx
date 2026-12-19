@@ -70,7 +70,7 @@ export function Lobby({ name, skin, onEnter, onBack }: { name: string; skin: num
       <header className="app-header">
         <h1>Classrooms</h1>
         <button className="btn btn-ghost" onClick={onBack}>
-          ← Back to the castle
+          ← Back to the neighborhood
         </button>
       </header>
 

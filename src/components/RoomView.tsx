@@ -159,8 +159,8 @@ function Door({ door, active }: { door: DoorDef; active: boolean }) {
   return (
     <g transform={`translate(${x + w / 2} ${y + h - 12})`}>
       <rect x={-width / 2} y={-10} width={width} height={20} rx={4}
-        fill="#24172bed" stroke={active ? '#fff4b4' : '#c79854'} strokeWidth={active ? 2 : 1} />
-      <text textAnchor="middle" y={4} fontSize={11} fontWeight={700} fill={active ? '#ffdc79' : '#ffedcd'}>
+        fill={active ? "#ffe45a" : "#fff9df"} stroke="#283149" strokeWidth={active ? 2 : 1} />
+      <text textAnchor="middle" y={4} fontSize={11} fontWeight={700} fill="#283149">
         {door.label}
       </text>
     </g>
@@ -173,10 +173,7 @@ function Npc({ npc, active }: { npc: NpcDef; active: boolean }) {
     <g transform={`translate(${npc.pos.x} ${npc.pos.y})`}>
       <ellipse cy={r - 2} rx={r} ry={5} fill="rgba(0,0,0,0.35)" />
       {active && <circle r={r + 6} fill="none" stroke="#ffd166" strokeWidth={2} strokeDasharray="4 3" />}
-      <circle r={r} fill={npc.color} stroke="#4a2c7a" strokeWidth={2} />
-      <polygon points={`${-r + 2},${-r + 6} 0,${-r - 18} ${r - 2},${-r + 6}`} fill="#5a2d9c" stroke="#3b1d66" strokeWidth={2} />
-      <circle cx={-5} cy={0} r={2.5} fill="#fff" />
-      <circle cx={5} cy={0} r={2.5} fill="#fff" />
+      <SkinShape skin={npc.id === 'sage-mira' ? 4 : 1} />
       <motion.g
         animate={{ y: [0, -4, 0] }}
         transition={{ repeat: Infinity, duration: 1.6, ease: 'easeInOut' }}
@@ -185,7 +182,7 @@ function Npc({ npc, active }: { npc: NpcDef; active: boolean }) {
           !
         </text>
       </motion.g>
-      <text y={r + 16} textAnchor="middle" fontSize={11} fill="#e8ebff" style={{ pointerEvents: 'none' }}>
+      <text y={r + 16} textAnchor="middle" fontSize={11} fill="#fff" stroke="#283149" strokeWidth={2} paintOrder="stroke" style={{ pointerEvents: 'none' }}>
         {npc.name}
       </text>
     </g>
@@ -424,7 +421,7 @@ export function RoomView({ keeper, room, posRef, dirRef, remotesRef, name, skin 
       role="img"
       aria-label={`${room.name}. Click or tap the floor to walk.`}
     >
-      <image href={`/maps/${room.id}.webp`} width={WORLD_W} height={WORLD_H} />
+      <image href={`${import.meta.env.BASE_URL}maps/neighborhood/${room.id}.webp`} width={WORLD_W} height={WORLD_H} />
 
       {room.doors.map((d) => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
@@ -434,7 +431,7 @@ export function RoomView({ keeper, room, posRef, dirRef, remotesRef, name, skin 
       {keeper && (
         <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">
           <ellipse cy={11} rx={20} ry={6} fill="#280513" opacity={0.7} />
-          <image className="bellkeeper" href="/bellkeeper.webp" x={-29} y={-55} width={58} height={70} />
+          <image className="bellkeeper" href={`${import.meta.env.BASE_URL}aling-belen.webp`} x={-29} y={-55} width={58} height={70} />
         </g>
       )}
     </svg>

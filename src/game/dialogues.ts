@@ -4,8 +4,8 @@ import type { DialogueTree } from './types'
 export const dialogues: Record<string, DialogueTree> = {
   'sage-mira': {
     start: {
-      speaker: 'Sage Mira',
-      text: 'Welcome, defender! I am Sage Mira, keeper of the Great Hall. What can I help you with?',
+      speaker: 'Ate Mimi',
+      text: 'Uy, bagong kapitbahay! I\'m Ate Mimi. Stay out of trouble... or at least try.',
       choices: [
         { label: 'How do I move around?', next: 'moving' },
         { label: 'How do I enter a room?', next: 'rooms' },
@@ -14,7 +14,7 @@ export const dialogues: Record<string, DialogueTree> = {
       ],
     },
     moving: {
-      speaker: 'Sage Mira',
+      speaker: 'Ate Mimi',
       text: 'Use the arrow keys or WASD to walk. You can also click or tap anywhere on the floor and you will walk there on your own.',
       choices: [
         { label: 'Anything else?', next: 'start' },
@@ -22,16 +22,16 @@ export const dialogues: Record<string, DialogueTree> = {
       ],
     },
     rooms: {
-      speaker: 'Sage Mira',
-      text: 'Walk up to a marked exit and a prompt will appear. Press E (or click the prompt) to go through. Every chamber has a door that leads back here.',
+      speaker: 'Ate Mimi',
+      text: 'Walk up to a marked exit and a prompt will appear. Press E (or click the prompt) to go through. Every building has an exit back to the kanto.',
       choices: [
         { label: 'Anything else?', next: 'start' },
         { label: 'Goodbye', next: null },
       ],
     },
     where: {
-      speaker: 'Sage Mira',
-      text: 'This is the Great Hall, the entrance to the castle. Use the boards on the north wall to reach the West and East Chambers. The south stairs lead to the courtyard.',
+      speaker: 'Ate Mimi',
+      text: 'Welcome to the kanto! The school and barangay hall are up the street. Head down to the basketball court for a tambay session.',
       choices: [
         { label: 'Anything else?', next: 'start' },
         { label: 'Goodbye', next: null },
@@ -40,34 +40,34 @@ export const dialogues: Record<string, DialogueTree> = {
   },
   'captain-rowan': {
     start: {
-      speaker: 'Captain Rowan',
-      text: 'Halt, defender! I am Captain Rowan, keeper of the castle grounds. The courtyard is open to all members of the Agency Risk Defenders.',
+      speaker: 'Kuya Pogi',
+      text: 'Tara, tambay! I\'m Kuya Pogi. Welcome to our basketball court. Just don\'t let Aling Belen catch you after curfew!',
       choices: [
         { label: 'What is this place?', next: 'courtyard' },
         { label: 'What should I do here?', next: 'purpose' },
-        { label: 'Tell me about the castle.', next: 'castle' },
+        { label: 'Tell me about the neighborhood.', next: 'castle' },
         { label: 'Goodbye', next: null },
       ],
     },
     courtyard: {
-      speaker: 'Captain Rowan',
-      text: 'This courtyard connects the Great Hall to the grounds outside. Follow the stone paths to explore, and use the entrance behind you to return to the castle.',
+      speaker: 'Kuya Pogi',
+      text: 'This is where everyone hangs out after class. Use the gate to return to the kanto.',
       choices: [
         { label: 'What else can I do?', next: 'purpose' },
         { label: 'Goodbye', next: null },
       ],
     },
     purpose: {
-      speaker: 'Captain Rowan',
-      text: 'For now, this is a place to explore. As the kingdom grows, new activities and destinations may become available here.',
+      speaker: 'Kuya Pogi',
+      text: 'Hang out, chat with friends, or make some very questionable life decisions.',
       choices: [
-        { label: 'Tell me about the castle.', next: 'castle' },
+        { label: 'Tell me about the neighborhood.', next: 'castle' },
         { label: 'Goodbye', next: null },
       ],
     },
     castle: {
-      speaker: 'Captain Rowan',
-      text: 'The Great Hall is our central gathering place. The chambers branch off from it, and the courtyard gives us room to expand beyond the castle walls.',
+      speaker: 'Kuya Pogi',
+      text: 'The kanto connects the school, barangay hall, and our court. Keep an eye on the time if you\'re out after dark.',
       choices: [
         { label: 'Back to the beginning.', next: 'start' },
         { label: 'Goodbye', next: null },
@@ -76,22 +76,22 @@ export const dialogues: Record<string, DialogueTree> = {
   },
   'courtyard-sign': {
     start: {
-      speaker: 'Courtyard Sign',
-      text: 'WELCOME TO THE CASTLE COURTYARD. Follow the stone paths, speak with Captain Rowan, and use the Castle Gate to return to the Great Hall.',
+      speaker: 'Court Rules',
+      text: 'NO LITTERING. SHARE THE COURT. GO HOME BEFORE CURFEW.',
       choices: [{ label: 'Close', next: null }],
     },
   },
   'courtyard-tree': {
     start: {
-      speaker: 'Old Courtyard Tree',
+      speaker: 'Mango Tree',
       text: 'The tree has stood here for many seasons. Its broad branches provide a quiet place to rest.',
       choices: [{ label: 'Close', next: null }],
     },
   },
   'courtyard-chest': {
     start: {
-      speaker: 'Old Treasure Chest',
-      text: 'The chest is firmly locked. It looks decorative for now, but perhaps it will have a purpose someday.',
+      speaker: 'Lost and Found',
+      text: 'Someone left a box of old slippers here. None of them match.',
       choices: [{ label: 'Close', next: null }],
     },
   },

@@ -5,12 +5,12 @@ import type { Seated } from './useClassroom'
 // Chair centres and board bounds in the source artwork, in pixels.
 const layouts = {
   west: {
-    name: 'Library', board: [722, 98, 255, 124], lecturer: [608, 323],
-    seats: [[720, 589], [844, 607], [966, 589], [670, 506], [1017, 506], [844, 400]],
+    name: 'School Classroom', board: [536, 111, 602, 176], lecturer: [455, 425],
+    seats: [[666, 657], [832, 657], [994, 657], [680, 444], [835, 444], [987, 444]],
   },
   east: {
-    name: 'Observatory', board: [658, 106, 352, 152], lecturer: [556, 367],
-    seats: [[619, 617], [836, 617], [1052, 617], [619, 466], [836, 466], [1052, 466]],
+    name: 'Barangay Hall', board: [651, 82, 320, 165], lecturer: [1155, 391],
+    seats: [[647, 644], [834, 644], [1019, 644], [649, 438], [834, 438], [1018, 438]],
   },
 }
 
@@ -72,11 +72,11 @@ export function ClassroomView({
       </div>
       <div className="class-map">
         <svg className="class-svg" viewBox="0 0 1672 941" role="img" aria-label={layout.name}>
-          <image href={`/maps/${room}-chamber.webp`} width="1672" height="941" />
+          <image href={`${import.meta.env.BASE_URL}maps/neighborhood/${room}-chamber.webp`} width="1672" height="941" />
           <Cat skin={lecturerSkin} cx={lx} bottom={ly} h={142} dim={!lecturerOnline} />
           {students.map(student => {
             const seat = layout.seats[student.seat]
-            return seat && <Cat key={student.id} skin={student.skin} cx={seat[0]} bottom={seat[1]} h={112} back />
+            return seat && <Cat key={student.id} skin={student.skin} cx={seat[0]} bottom={seat[1]} h={137} back />
           })}
         </svg>
         <button className="class-board-text" type="button" onClick={() => setExpanded(!expanded)}
