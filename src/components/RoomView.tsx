@@ -1,9 +1,11 @@
-import { memo, useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
+import { memo, useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { MutableRefObject, ReactNode } from 'react'
 import { motion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
-import { NameLabel, SkinShape } from './SkinShape'
+import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
+import { ACTIVITY_SCORE } from '../game/state'
+import type { GameState } from '../game/state'
 import { DEFAULT_TAG, nameTags } from '../game/skins'
 import type { DoorDef, Nearby, NpcDef, PropDef, RoomDef, Vec } from '../game/types'
 
@@ -21,6 +23,10 @@ interface Props {
   myId?: string | null
   nearby: Nearby | null
   onMoveTo: (p: Vec) => void
+  /** Latest game event (from useGameState). Drives screen shake and the floating +XP text. */
+  lastEvent?: GameState['lastEvent']
+  /** Treasure chests waiting to be opened. The courtyard chest glows while this is above 0. */
+  chestsReady?: number
 }
 
 /** Camera zoom: 1 = whole room visible, 2 = half the room visible. */
@@ -41,6 +47,17 @@ const TELEPORT_PX = 60
 /** Peak vertical lift of a hop, in world px. */
 const BOB_PX = 2.5
 const ME = 'me'
+
+// --- Event feedback ---------------------------------------------------------
+/** Floating "+XP" text lifetime. */
+const POPUP_S = 1.2
+const MAX_POPUPS = 5
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+interface Popup {
+  id: number
+  text: string
+}
 
 interface Anim {
   x: number
@@ -94,7 +111,7 @@ function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p:
 
 // --- Static shapes ----------------------------------------------------------
 
-function PropShape({ prop, active = false }: { prop: PropDef; active?: boolean }) {
+function PropShape({ prop, active = false, glow = false }: { prop: PropDef; active?: boolean; glow?: boolean }) {
   const { x, y, w, h } = prop.rect
   const highlight = active ? <rect x={x - 5} y={y - 5} width={w + 10} height={h + 10} rx={7} fill="none" stroke="#ffd166" strokeWidth={3} strokeDasharray="5 3" /> : null
   switch (prop.kind) {
@@ -214,6 +231,20 @@ function PropShape({ prop, active = false }: { prop: PropDef; active?: boolean }
     case 'chest':
       return (
         <g>
+          {glow && (
+            <g style={{ pointerEvents: 'none' }}>
+              <circle cx={x + w / 2} cy={y + h / 2} r={24} fill="#ffd166" opacity={0.3}>
+                <animate attributeName="r" values="20;32;20" dur="1.4s" repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.4;0.1;0.4" dur="1.4s" repeatCount="indefinite" />
+              </circle>
+              {[0, 1, 2].map((i) => (
+                <circle key={i} cx={x + 8 + i * ((w - 16) / 2)} cy={y + 4} r={2} fill="#fff1c7">
+                  <animate attributeName="cy" values={`${y + 6};${y - 22}`} dur="1.6s" begin={`${i * 0.5}s`} repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="1;0" dur="1.6s" begin={`${i * 0.5}s`} repeatCount="indefinite" />
+                </circle>
+              ))}
+            </g>
+          )}
           {highlight}
           <rect x={x} y={y + 8} width={w} height={h - 8} rx={5} fill="#8a552d" stroke="#4e2f18" strokeWidth={3} />
           <path d={`M ${x + 2} ${y + 11} Q ${x + w / 2} ${y - 7} ${x + w - 2} ${y + 11} Z`} fill="#a96c38" stroke="#4e2f18" strokeWidth={3} />
@@ -299,28 +330,84 @@ interface MoverProps {
   underline: boolean
   bold?: boolean
   register: (id: string, el: SVGGElement | null) => void
+  /** Floating "+XP" texts, only passed for your own character. */
+  popups?: Popup[]
+  onPopupDone?: (id: number) => void
 }
 
 /**
  * A walking character (you or another player). Its position, flip and walk cycle are applied to the
  * DOM by RoomView's frame loop, so this only re-renders when skin / name / name colour change.
  */
-const Mover = memo(function Mover({ id, skin, name, color, underline, bold, register }: MoverProps) {
+const Mover = memo(function Mover({ id, skin, name, color, underline, bold, register, popups, onPopupDone }: MoverProps) {
+  // Stable ref callback: re-rendering (e.g. a new popup) must not detach/re-attach the node and reset its walk cycle.
+  const setRef = useCallback((el: SVGGElement | null) => register(id, el), [register, id])
   return (
-    <g ref={(el) => register(id, el)}>
+    <g ref={setRef}>
       <ellipse cy={PLAYER_RADIUS - 2} rx={PLAYER_RADIUS} ry={5} fill="rgba(0,0,0,0.35)" />
       <g className="sprite">
         <SkinShape skin={skin} />
       </g>
       {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
+      {popups?.map((p) => (
+        <motion.g
+          key={p.id}
+          initial={{ y: 0, opacity: 1 }}
+          animate={{ y: -30, opacity: [1, 1, 0] }}
+          transition={{ y: { duration: POPUP_S, ease: 'easeOut' }, opacity: { duration: POPUP_S, times: [0, 0.6, 1] } }}
+          onAnimationComplete={() => onPopupDone?.(p.id)}
+        >
+          <text
+            x={((p.id % 3) - 1) * 12}
+            y={PLAYER_RADIUS - SPRITE_H - 16}
+            textAnchor="middle"
+            fontSize={12}
+            fontWeight={800}
+            fill="#ffd166"
+            stroke="rgba(8,10,24,0.8)"
+            strokeWidth={3}
+            paintOrder="stroke"
+            style={{ pointerEvents: 'none' }}
+          >
+            {p.text}
+          </text>
+        </motion.g>
+      ))}
     </g>
   )
 })
 
-export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo }: Props) {
+export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const patternId = `tiles-${room.id}`
   const [, rerender] = useReducer((n: number) => n + 1, 0)
+  const [popups, setPopups] = useState<Popup[]>([])
+  const shakeRef = useRef({ t: 0, dur: 1, amp: 0, ox: 0, oy: 0 })
+  const handledSeq = useRef(lastEvent?.seq ?? 0)
+  const onPopupDone = useCallback((id: number) => setPopups((list) => list.filter((p) => p.id !== id)), [])
+
+  // React to game events: shake the camera, float the XP gained above your cat.
+  useEffect(() => {
+    if (!lastEvent) {
+      handledSeq.current = 0 // game was reset
+      return
+    }
+    if (lastEvent.seq === handledSeq.current) return
+    handledSeq.current = lastEvent.seq
+    const e = lastEvent.event
+    const shake = (amp: number, dur: number) => {
+      if (prefersReducedMotion()) return
+      shakeRef.current = { ...shakeRef.current, t: dur, dur, amp }
+    }
+    if (e.type === 'boss_hit') {
+      shake(Math.min(2 + e.damage / 20, 6), 0.2) // bigger hits shake harder, capped
+    } else if (e.type === 'chest_unlock') {
+      shake(3.5, 0.28)
+    } else if (e.type === 'activity') {
+      const gained = Math.round(ACTIVITY_SCORE[e.activity].xp * (e.amount ?? 1))
+      setPopups((list) => [...list, { id: lastEvent.seq, text: `+${gained} XP` }].slice(-MAX_POPUPS))
+    }
+  }, [lastEvent])
 
   // Camera follows the player, smoothed and clamped so it never shows outside the room.
   const zoom = CAMERA_ZOOM
@@ -376,8 +463,9 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
   useEffect(() => {
     const apply = () => {
       const c = camRef.current
-      const x = Math.min(Math.max(c.x - viewW / 2, 0), WORLD_W - viewW)
-      const y = Math.min(Math.max(c.y - viewH / 2, 0), WORLD_H - viewH)
+      const s = shakeRef.current
+      const x = Math.min(Math.max(c.x - viewW / 2, 0), WORLD_W - viewW) + s.ox
+      const y = Math.min(Math.max(c.y - viewH / 2, 0), WORLD_H - viewH) + s.oy
       svgRef.current?.setAttribute('viewBox', `${x} ${y} ${viewW} ${viewH}`)
     }
     if (camRef.current.roomId !== room.id) {
@@ -395,6 +483,18 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
       const target = posRef.current
       c.x += (target.x - c.x) * k
       c.y += (target.y - c.y) * k
+
+      // Screen shake: random offset that decays quadratically to nothing.
+      const s = shakeRef.current
+      if (s.t > 0) {
+        s.t = Math.max(0, s.t - dt)
+        const m = s.amp * (s.t / s.dur) ** 2
+        s.ox = (Math.random() * 2 - 1) * m
+        s.oy = (Math.random() * 2 - 1) * m
+      } else {
+        s.ox = 0
+        s.oy = 0
+      }
       apply()
 
       for (const id of nodes.current.keys()) {
@@ -428,13 +528,13 @@ export function RoomView({ room, posRef, dirRef, remotesRef, name, skin = 0, myI
 
   const byKey = new Map<string, ReactNode>()
   for (const p of room.props) {
-    if (p.solid) byKey.set(`p:${p.id}`, <MPropShape key={p.id} prop={p} active={nearby?.kind === 'prop' && nearby.id === p.id} />)
+    if (p.solid) byKey.set(`p:${p.id}`, <MPropShape key={p.id} prop={p} active={nearby?.kind === 'prop' && nearby.id === p.id} glow={p.kind === 'chest' && chestsReady > 0} />)
   }
   for (const n of room.npcs) {
     byKey.set(`n:${n.id}`, <MNpc key={n.id} npc={n} active={nearby?.kind === 'npc' && nearby.id === n.id} />)
   }
   const myTag = tags.get(myId ?? '~me') ?? DEFAULT_TAG
-  byKey.set(ME, <Mover key={ME} id={ME} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} />)
+  byKey.set(ME, <Mover key={ME} id={ME} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} />)
   for (const o of others) {
     const t = tags.get(o.id) ?? DEFAULT_TAG
     byKey.set(o.id, <Mover key={o.id} id={o.id} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} />)

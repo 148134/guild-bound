@@ -259,6 +259,8 @@ function Game({ name, skin, onClassrooms }: { name: string; skin: number; onClas
           others={others}
           nearby={nearby}
           onMoveTo={moveTo}
+          lastEvent={game.lastEvent}
+          chestsReady={game.chestsReady}
         />
         <Hud roomName={room.name} online={online} status={status} />
         {!dialogue && <Joystick joyRef={joyRef} />}
