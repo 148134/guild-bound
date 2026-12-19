@@ -11,6 +11,7 @@ import { DialogBox } from './components/DialogBox'
 import { Hud, InteractPrompt } from './components/Hud'
 import { RoomView } from './components/RoomView'
 import { GameStats } from './components/GameStats'
+import { Joystick } from './components/Joystick'
 import { useVoice } from './game/useVoice'
 import { VoiceControls } from './components/VoiceControls'
 import { useGameState } from './game/useGameState'
@@ -44,6 +45,7 @@ function Game({ name }: { name: string }) {
   const dirRef = useRef<Vec>({ x: 0, y: 1 })
   const targetRef = useRef<Vec | null>(null)
   const keysRef = useRef(new Set<string>())
+  const joyRef = useRef<Vec>({ x: 0, y: 0 })
   const dialogueRef = useRef<ActiveDialogue | null>(null)
   const transitionRef = useRef(false)
   const timersRef = useRef<number[]>([])
@@ -181,8 +183,8 @@ function Game({ name }: { name: string }) {
     const current = rooms[roomIdRef.current]
     const keys = keysRef.current
 
-    let ix = (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
-    let iy = (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0)
+    let ix = joyRef.current.x + (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
+    let iy = joyRef.current.y + (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0)
     const keyboard = ix !== 0 || iy !== 0
     let maxStep = Infinity
 
@@ -234,6 +236,7 @@ function Game({ name }: { name: string }) {
       <div className="stage">
         <RoomView room={room} player={player} name={name} others={others} nearby={nearby} onMoveTo={moveTo} />
         <Hud roomName={room.name} online={online} status={status} />
+        {!dialogue && <Joystick joyRef={joyRef} />}
         {!dialogue && <InteractPrompt nearby={nearby} onInteract={interact} />}
 
         <AnimatePresence>
