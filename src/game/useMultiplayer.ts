@@ -5,7 +5,7 @@ import type { EmoteId } from './emotes'
 import { useEmotes } from './useEmotes'
 import { decodeEvent } from './neighborhood'
 import type { EventClaim, EventState } from './neighborhood'
-import { ARENA_ROOM, decodeArena, decodeArenaEffect } from './arena'
+import { isArena, decodeArena, decodeArenaEffect } from './arena'
 import type { ArenaEffect, ArenaMode, ArenaMove, ArenaState } from './arena'
 
 export interface RemotePlayer {
@@ -154,7 +154,7 @@ export function useMultiplayer(
             myId = msg.guest_id
             setStatus('online')
             setMyId(msg.guest_id)
-            setArena(roomId === ARENA_ROOM ? decodeArena(msg.arena) : null)
+            setArena(isArena(roomId) ? decodeArena(msg.arena) : null)
             setOnline(msg.online_count)
             setNeighborhoodEvent(decodeEvent(msg.neighborhood_event))
             for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true)
@@ -165,13 +165,13 @@ export function useMultiplayer(
             if (msg.type === 'player_left' && remotes.delete(msg.guest_id)) structDirty = true
             break
           case 'arena_state': {
-            if (roomId !== ARENA_ROOM) break
+            if (!isArena(roomId)) break
             const next = decodeArena(msg.arena)
             if (next) setArena(old => !old || next.revision >= old.revision ? next : old)
             break
           }
           case 'arena_effect': {
-            if (roomId !== ARENA_ROOM) break
+            if (!isArena(roomId)) break
             const effect = decodeArenaEffect(msg.effect)
             if (!effect) break
             setArenaEffects(old => old.some(e => e.id === effect.id) ? old : [...old, effect].slice(-48))
@@ -196,7 +196,7 @@ export function useMultiplayer(
             break
           }
           case 'arena_respawn':
-            if (roomId === ARENA_ROOM && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
+            if (isArena(roomId) && Number.isFinite(msg.x) && Number.isFinite(msg.y)) {
               posRef.current = { x: msg.x, y: msg.y }
               dirRef.current = { x: 0, y: 1 }
               lastSent = ''
@@ -321,7 +321,7 @@ export function useMultiplayer(
 
   const joinArena = useCallback((join: boolean, mode: ArenaMode = 'pvp', avatar?: number) => {
     const w = wsRef.current
-    if (roomId !== ARENA_ROOM || scope !== roomId || !arena || !w || w.readyState !== WebSocket.OPEN) return false
+    if (!isArena(roomId) || scope !== roomId || !arena || !w || w.readyState !== WebSocket.OPEN) return false
     w.send(JSON.stringify({ type: 'arena_join', join, mode, skin: avatar }))
     return true
   }, [roomId, scope, arena])
@@ -329,7 +329,7 @@ export function useMultiplayer(
   const actArena = useCallback((move: ArenaMove) => {
     const w = wsRef.current
     const fighter = myId ? arena?.fighters[myId] : undefined
-    if (roomId !== ARENA_ROOM || scope !== roomId || !w || w.readyState !== WebSocket.OPEN || !fighter || fighter.hp <= 0) return false
+    if (!isArena(roomId) || scope !== roomId || !w || w.readyState !== WebSocket.OPEN || !fighter || fighter.hp <= 0) return false
     const now = performance.now()
     if ((fighter.cast && move !== 'dodge') || fighter.stunUntil > now || (fighter.cooldowns[move] ?? 0) > now) return false
     w.send(JSON.stringify({ type: 'arena_action', move }))

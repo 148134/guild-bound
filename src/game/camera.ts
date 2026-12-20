@@ -1,5 +1,5 @@
 import type { ArenaEffect } from './arena'
-import { BOSS_ID } from './arena'
+import { isBoss } from './arena'
 import { WORLD_W, WORLD_H } from './constants'
 
 // A 46-unit cat should occupy about 9.8% of the screen width (126px at 1289px).
@@ -16,13 +16,13 @@ export function combatImpulse(e: ArenaEffect, myId: string | null, raiding: bool
   if (raiding && e.move === 'blast' && !e.target && distance < 205) return { amp: 9, dur: .44 }
   if (e.move === 'ultimate' && (e.attacker === myId || e.target === myId) &&
       (e.outcome === 'release' || e.damage > 0)) return { amp: 8, dur: .34 }
-  if (raiding && e.attacker === BOSS_ID && !e.target && distance < 205) {
+  if (raiding && isBoss(e.attacker) && !e.target && distance < 205) {
     return { amp: e.move === 'slap' ? 4.4 : 3.2, dur: .23 }
   }
   if (e.attacker !== myId && e.target !== myId) return null
   if (e.ko) return { amp: 8, dur: .36 }
   if (e.outcome === 'blocked' || e.outcome === 'shield') return { amp: 2.5, dur: .15 }
-  if (e.damage > 0) return { amp: e.attacker === BOSS_ID || e.damage >= 20 ? 6 : 4.8, dur: .22 }
+  if (e.damage > 0) return { amp: isBoss(e.attacker) || e.damage >= 20 ? 6 : 4.8, dur: .22 }
   if (e.attacker === myId && e.outcome === 'miss') return { amp: 1.6, dur: .115 }
   return null
 }

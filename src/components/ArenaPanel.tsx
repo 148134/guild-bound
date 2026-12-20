@@ -13,11 +13,12 @@ type Props = {
   effects: ArenaEffect[]
   skin: number
   onJoin: (mode: ArenaMode, avatar: number) => void
+  onChase?: () => void
   onLeave: () => void
   onMove: (move: ArenaMove) => void
 }
 
-export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, onJoin, onLeave, onMove }: Props) {
+export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, onChase, onJoin, onLeave, onMove }: Props) {
   const [avatar, choose] = useState(skin)
   const kit = KITS[fighter?.skin ?? avatar]
   const ultimate = kit.ultimate
@@ -25,9 +26,14 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, o
   const pvpCount = all.filter(f => f.mode === 'pvp').length
   const raidCount = all.filter(f => f.mode === 'raid').length
   const boss = arena?.boss
+  const canteen = !!onChase
+  const name = canteen ? 'Miming Hitler' : 'Prof. El Jay'
+  const portrait = import.meta.env.BASE_URL + (canteen ? 'bosses/miming.webp' : 'bosses/prof-el-jay.webp')
+  const warning = canteen ? boss?.attack === 'pounce' ? 'PAW POUNCE' : 'SARDINE STORM'
+    : boss?.attack === 'sweep' ? 'RULER SWEEP' : 'QUIZ STORM'
   const ready = !!arena && status === 'online'
   if (!fighter) return (
-    <section className="arena-entry" aria-label="Campus Court activities">
+    <section className="arena-entry" aria-label={canteen ? 'Canteen activities' : 'Campus Court activities'}>
       {arena?.kits && <label className="kit-select" style={{borderColor:kit.color}}>
         <img src={SKINS[avatar].src} alt="" />
         <select aria-label="Combat avatar and class" value={avatar} onChange={e => {
@@ -39,13 +45,14 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, o
         <span style={{color:kit.color}}>{ultimate.icon} {ultimate.name} · {ARENA_MOVES.find(m => m.id === 'ultimate')?.key}</span>
       </label>}
       <button type="button" className="btn arena-join boss-join" disabled={!ready || boss?.stage === 'cleared'} onClick={() => onJoin('raid', avatar)}>
-        <img src={`${import.meta.env.BASE_URL}bosses/prof-el-jay.webp`} alt="" />
-        {boss?.stage === 'cleared' ? 'Raid cleared' : 'Prof. El Jay · Boss raid'}
+        <img src={portrait} alt="" />
+        {boss?.stage === 'cleared' ? 'Raid cleared' : name + ' · Boss raid'}
       </button>
-      <button type="button" className="btn arena-join" disabled={!ready} onClick={() => onJoin('pvp', avatar)}>
+      {onChase ? <button type="button" className="btn arena-join" onClick={onChase}>Campus Chase · Play</button>
+        : <button type="button" className="btn arena-join" disabled={!ready} onClick={() => onJoin('pvp', avatar)}>
         🥊 {status === 'connecting' ? 'Connecting…' : !arena ? 'Arena offline' : 'Join Bardagulan'}
-      </button>
-      {arena && <small>{raidCount} raiding · {pvpCount} PvP · opt-in</small>}
+        </button>}
+      {arena && <small>{raidCount} raiding · {canteen ? 'Co-op' : pvpCount + ' PvP'} · opt-in</small>}
     </section>
   )
   const raiding = fighter.mode === 'raid'
@@ -54,29 +61,29 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, o
   const down = fighter.hp <= 0
   const stunned = fighter.stunUntil > now
   const latest = [...effects].reverse().find(e => e.attacker === myId || e.target === myId)
-  const message = cleared ? '🎉 Class dismissed! Leave to explore.' : down
+  const message = cleared ? (canteen ? '🐟 Snacks saved! Leave to explore.' : '🎉 Class dismissed! Leave to explore.') : down
     ? 'Knocked out! Respawning…'
     : stunned ? '😹 Stunned!'
     : raiding && boss?.stage === 'exhausted' ? 'Blast incoming! Dash out of the ring.'
     : fighter.cast ? ultimate.name + ' · Dash to cancel'
     : fighter.shieldUntil > now ? '🛡 Protected'
-    : raiding && boss?.stage === 'warning' ? boss.attack === 'sweep' ? 'Ruler sweep! Get out of the ring.' : 'Quiz storm! Dodge the orbs.'
+    : raiding && boss?.stage === 'warning' ? warning + (boss.attack === 'orbs' ? ' · Dodge!' : ' · Get out of the ring!')
     : raiding && boss?.stage === 'recover' ? 'Counter window! Unleash your combo.'
     : latest?.ko && latest.attacker === myId ? '🏆 KO! +100 fun points'
-    : latest?.attacker === myId && latest.outcome === 'miss' ? raiding ? 'Get closer to Prof. El Jay' : 'No opponent in range'
+    : latest?.attacker === myId && latest.outcome === 'miss' ? raiding ? 'Get closer to ' + name : 'No opponent in range'
     : latest?.attacker === myId && latest.outcome === 'dodged' ? 'Opponent dodged!'
     : latest?.attacker === myId && latest.outcome === 'shield' ? 'Opponent is protected'
-    : raiding ? 'Dodge, then counter the prof!' : count < 2 ? 'Waiting for another fighter' : 'Nearest fighter auto-targeted'
+    : raiding ? 'Dodge, then counter!' : count < 2 ? 'Waiting for another fighter' : 'Nearest fighter auto-targeted'
 
   return <>
     {raiding && boss && <section className="boss-hud" aria-label="Boss power">
-      <img src={`${import.meta.env.BASE_URL}bosses/prof-el-jay.webp`} alt="" />
+      <img src={portrait} alt="" />
       <div className="boss-hud-body">
-        <div className="boss-hud-title"><strong>Prof. El Jay</strong><span>{cleared ? 'CLEARED!' : boss.stage === 'exhausted' ? `💥 ${(boss.warningMs/1000).toFixed(1)}s` : `Phase ${boss.phase}/2`}</span></div>
-        <div className="boss-health" role="progressbar" aria-label="Prof. El Jay’s power" aria-valuenow={boss.hp} aria-valuemin={0} aria-valuemax={boss.maxHp}>
+        <div className="boss-hud-title"><strong>{name}</strong><span>{cleared ? 'CLEARED!' : boss.stage === 'exhausted' ? `💥 ${(boss.warningMs/1000).toFixed(1)}s` : `Phase ${boss.phase}/2`}</span></div>
+        <div className="boss-health" role="progressbar" aria-label={name + "’s power"} aria-valuenow={boss.hp} aria-valuemin={0} aria-valuemax={boss.maxHp}>
           <span style={{width: 100 * boss.hp / boss.maxHp + '%'}} /><b>{boss.hp}/{boss.maxHp}</b>
         </div>
-        <small>{cleared ? 'Pop Quiz passed!' : boss.stage === 'exhausted' ? 'EXHAUSTED · GET CLEAR!' : boss.stage === 'warning' ? boss.attack === 'sweep' ? '⚠ SWEEP' : '⚠ ORB STORM' : boss.stage === 'recover' ? '⚡ COUNTER NOW' : 'POP QUIZ · ' + raidCount + ' raiding'}</small>
+        <small>{cleared ? (canteen ? 'Snacks saved!' : 'Pop Quiz passed!') : boss.stage === 'exhausted' ? 'EXHAUSTED · GET CLEAR!' : boss.stage === 'warning' ? '⚠ ' + warning : boss.stage === 'recover' ? '⚡ COUNTER NOW' : (canteen ? 'FOOD FIGHT · ' : 'POP QUIZ · ') + raidCount + ' raiding'}</small>
       </div>
     </section>}
     <section className="arena-status" aria-label="Combat health">

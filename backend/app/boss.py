@@ -17,6 +17,9 @@ class Orb:
 
 @dataclass
 class Boss:
+    boss_id = BOSS_ID
+    max_power = MAX_POWER
+    pounce_radius = 0
     blast_radius: int = 128
     x: float = 530
     facing: int = -1
@@ -32,11 +35,11 @@ class Boss:
 
     @property
     def phase(self):
-        return 2 if self.hp <= MAX_POWER / 2 else 1
+        return 2 if self.hp <= self.max_power / 2 else 1
 
     def wire(self, now):
         return {
-            "x": self.x, "y": self.y, "facing": self.facing, "hp": self.hp, "maxHp": MAX_POWER,
+            "x": self.x, "y": self.y, "facing": self.facing, "hp": self.hp, "maxHp": self.max_power, "id": self.boss_id,
             "phase": self.phase, "stage": self.stage, "attack": self.attack,
             "warningMs": max(0, round((self.deadline-now)*1000)),
             "radius": self.blast_radius if self.stage == "exhausted" else 88 if self.phase == 1 else 108,
@@ -47,6 +50,17 @@ class Boss:
         self.hp = 0
         self.stage = "cleared"
         self.orbs.clear()
+
+    def approach(self, dx, dy, gap, dt):
+        if gap > 55:
+            step = min(gap-55, dt*(46 if self.phase == 1 else 68))
+            self.x = max(85, min(715, self.x + dx/gap*step))
+            self.y = max(246, min(405, self.y + dy/gap*step))
+
+    def wind_up(self, target, now):
+        self.attack = "sweep" if self.turn % 2 == 0 else "orbs"
+        self.stage = "warning"
+        self.deadline = now + (1.05 if self.phase == 1 else .78)
 
     def tick(self, players, now, on_hit, on_cast):
         dt = min(.18, max(0, now-self.last_tick))
@@ -61,21 +75,16 @@ class Boss:
             gap = math.hypot(dx,dy)
             if abs(dx) > 3:
                 self.facing = 1 if dx > 0 else -1
-            if gap > 55:
-                step = min(gap-55, dt*(46 if self.phase == 1 else 68))
-                self.x = max(85, min(715, self.x + dx/gap*step))
-                self.y = max(246, min(405, self.y + dy/gap*step))
+            self.approach(dx, dy, gap, dt)
             if now >= self.deadline:
-                self.attack = "sweep" if self.turn % 2 == 0 else "orbs"
-                self.stage = "warning"
-                self.deadline = now + (1.05 if self.phase == 1 else .78)
+                self.wind_up(target.state, now)
         elif self.stage == "warning" and now >= self.deadline:
             self.stage = "recover"
             self.turn += 1
             self.deadline = now + (1.7 if self.phase == 1 else 1.22)
             on_cast(self.attack)
-            if self.attack == "sweep":
-                radius = 88 if self.phase == 1 else 108
+            if self.attack in ("sweep", "pounce"):
+                radius = self.pounce_radius if self.attack == "pounce" else (88 if self.phase == 1 else 108)
                 for gid,p in alive:
                     if math.hypot(p.state["x"]-self.x,p.state["y"]-self.y) <= radius:
                         on_hit(gid,p,24 if self.phase == 1 else 29,"slap")

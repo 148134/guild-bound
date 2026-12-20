@@ -3,11 +3,17 @@ import { clampSkin } from './skins'
 import type { Vec } from './types'
 
 export const ARENA_ROOM = 'umtc-court'
+export const CANTEEN = 'umtc-canteen'
+export const isArena = (room: string) => room === ARENA_ROOM || room === CANTEEN
 export const BOSS_ID = 'prof-el-jay'
+export const MIMING_ID = 'miming-hitler'
+export const isBoss = (id: string | null) => id === BOSS_ID || id === MIMING_ID
 export type ArenaMode = 'pvp' | 'raid'
 export type BossState = Vec & {
+  id: typeof BOSS_ID | typeof MIMING_ID
+  landing?: Vec; jump: number
   facing?: -1 | 1; hp: number; maxHp: number; phase: 1 | 2; stage: 'idle' | 'warning' | 'recover' | 'exhausted' | 'cleared'
-  attack: 'sweep' | 'orbs'; warningMs: number; radius: number
+  attack: 'sweep' | 'orbs' | 'pounce'; warningMs: number; radius: number
   orbs: (Vec & { id: number })[]
 }
 export const ARENA_MOVES = [
@@ -84,8 +90,11 @@ function decodeBoss(value: unknown): BossState | null {
   const b = value as BossState
   if (!Number.isFinite(b.maxHp) || b.maxHp <= 0 || !Number.isFinite(b.hp) ||
       !['idle', 'warning', 'recover', 'exhausted', 'cleared'].includes(b.stage) ||
-      !['sweep', 'orbs'].includes(b.attack) || (b.phase !== 1 && b.phase !== 2)) return null
-  return { ...b, facing: b.facing === -1 || b.facing === 1 ? b.facing : undefined, hp: Math.min(b.maxHp, count(b.hp)), warningMs: count(b.warningMs),
+      !['sweep', 'orbs', 'pounce'].includes(b.attack) || (b.phase !== 1 && b.phase !== 2)) return null
+  return { ...b, id: b.id === MIMING_ID ? MIMING_ID : BOSS_ID,
+    landing: vec(b.landing) ? b.landing : undefined,
+    jump: Number.isFinite(b.jump) ? Math.min(1, Math.max(0, b.jump)) : 0,
+    facing: b.facing === -1 || b.facing === 1 ? b.facing : undefined, hp: Math.min(b.maxHp, count(b.hp)), warningMs: count(b.warningMs),
     radius: Math.max(20, Math.min(150, count(b.radius))),
     orbs: Array.isArray(b.orbs) ? b.orbs.filter(o => vec(o) && Number.isSafeInteger(o.id)).slice(0,100) : [] }
 }

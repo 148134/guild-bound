@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { motion } from 'framer-motion'
 import type { ArenaEffect } from '../game/arena'
 import { Detonation } from './Ultimate'
-import { BOSS_ID, KITS } from '../game/arena'
+import { BOSS_ID, MIMING_ID, isBoss, KITS } from '../game/arena'
 import type { Vec } from '../game/types'
 
 // Baked using the original MIT-licensed PixelFX effect modules; see public/fx/NOTICE.txt.
@@ -314,11 +314,20 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
   } else if (e.move === 'ultimate' || e.move === 'blast') {
     if (e.damage) add('crit-hit',impact,95,0,true,390)
     if (e.stun) add('stunned',target,90,70,false,820)
+  } else if (e.attacker === MIMING_ID && !e.target) {
+    if (e.move === 'slap') {
+      add('heavy-landing',origin,180,0,false,470)
+      add('claw-swipe',origin,146,20,true,370)
+      add('dirt-explosion',origin,176,60,false,520)
+    } else {
+      add('mana-burst',origin,160,0,false,540)
+      add('spark-arc',origin,144,80,false,650)
+    }
   } else if (e.attacker === BOSS_ID && !e.target) {
     // One visible cast per attack, independent of the number of players hit.
     add(e.move === 'slap' ? 'spin-slash' : 'charge-up',origin,220,0,false,690)
     add(e.move === 'slap' ? 'ground-slam' : 'thunderclap',origin,245,90,false,900)
-  } else if (e.attacker === BOSS_ID && e.outcome === 'hit') {
+  } else if (isBoss(e.attacker) && e.outcome === 'hit') {
     add(e.move === 'slap' ? 'crit-hit' : 'zap-hit',impact,112,0,true,380)
   } else if (e.move === 'block') {
     add(choose(['force-field','divine-shield'],e.id),origin,110,0,false,720)
@@ -378,11 +387,11 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
     )}
     {release && <Detonation effect={e} />}
     {bursts.map((b,i) => <PixelBurst key={i} {...b} />)}
-    {e.attacker !== BOSS_ID && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>{kit?.slipper.icon ?? '🩴'}</text></motion.g>}
-    {e.attacker !== BOSS_ID && e.outcome !== 'heal' && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>{kit?.meme.icon ?? '😹'}</text></motion.g>}
+    {!isBoss(e.attacker) && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>{kit?.slipper.icon ?? '🩴'}</text></motion.g>}
+    {!isBoss(e.attacker) && e.outcome !== 'heal' && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>{kit?.meme.icon ?? '😹'}</text></motion.g>}
     {e.target && <motion.g initial={{ x:e.destination.x,y:e.destination.y-52, opacity:1,scale:.8 }} animate={{ y:e.destination.y-88,opacity:[1,1,0],scale:[.8,1.25,1] }} transition={{duration:.95}}>
       <text textAnchor="middle" fontSize={e.ko?20:15} fontWeight={950} fill={e.outcome==='heal'?'#80ffd1':e.ko?'#ffe66d':e.damage?'#ff9ba2':'#a3edff'} stroke="#29354d" strokeWidth={3.2} paintOrder="stroke">
-        {e.outcome==='heal' ? e.heal ? '+' + e.heal : 'WARD' : e.ko?(e.target === BOSS_ID ? 'CLEAR!' : 'KO!'):e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
+        {e.outcome==='heal' ? e.heal ? '+' + e.heal : 'WARD' : e.ko?(isBoss(e.target) ? 'CLEAR!' : 'KO!'):e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
       </text>
     </motion.g>}
   </g>

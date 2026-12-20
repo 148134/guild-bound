@@ -15,7 +15,7 @@ import { RoomView } from './components/RoomView'
 import { EmoteMenu } from './components/EmoteMenu'
 import { QuestBoard } from './components/QuestBoard'
 import { ArenaPanel } from './components/ArenaPanel'
-import { ARENA_KEYS, ARENA_ROOM, BOSS_ID } from './game/arena'
+import { ARENA_KEYS, CANTEEN, isArena, isBoss } from './game/arena'
 import type { ArenaEffect, ArenaMode, ArenaMove } from './game/arena'
 import { emoteAsset } from './game/emotes'
 import { useNeighborhood } from './game/useNeighborhood'
@@ -88,11 +88,11 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   const { others, online, status, myId, sendSignal, signalRef, remotesRef, emotes, sendEmote, neighborhoodEvent, eventClaim, claimNeighborhood, arena, arenaEffects, joinArena, actArena } = useMultiplayer(roomId, name, skin, posRef, dirRef)
   const neighborhood = useNeighborhood(name + ':' + skin, roomId, posRef, neighborhoodEvent, eventClaim, claimNeighborhood)
   const voice = useVoice({ myId, others, posRef, sendSignal, signalRef })
-  const fighter = roomId === ARENA_ROOM && myId ? arena?.fighters[myId] : undefined
+  const fighter = isArena(roomId) && myId ? arena?.fighters[myId] : undefined
   const [, setArenaClock] = useState(0)
   const hasFighters = !!arena && Object.keys(arena.fighters).length > 0
   useEffect(() => {
-    if (roomId !== ARENA_ROOM || !hasFighters) return
+    if (!isArena(roomId) || !hasFighters) return
     const timer = window.setInterval(() => setArenaClock(n => n + 1), 100)
     return () => window.clearInterval(timer)
   }, [roomId, hasFighters])
@@ -141,8 +141,8 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
     for (const e of arenaEffects) {
       if (seenEffects.current.has(e)) continue
       seenEffects.current.add(e)
-      if (e.ko && e.attacker === myId && e.target !== BOSS_ID) neighborhood.bump('brawlWins', 100)
-      if (e.ko && e.target === myId && e.attacker !== BOSS_ID) neighborhood.bump('brawlLosses')
+      if (e.ko && e.attacker === myId && !isBoss(e.target)) neighborhood.bump('brawlWins', 100)
+      if (e.ko && e.target === myId && !isBoss(e.attacker)) neighborhood.bump('brawlLosses')
       if (e.push && e.target === myId) targetRef.current = null
       if (e.target === myId && (e.ko || e.stun || (e.move === 'meme' && e.outcome === 'hit'))) {
         targetRef.current = null
@@ -469,7 +469,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
       </header>
 
       <div className={`stage${phase === 'running' ? ' night' : ''}${danger && !modal ? ' danger' : ''}${phase === 'free' && neighborhood.eventDef.id === 'brownout' && !neighborhood.eventComplete ? ' brownout-event' : ''}`}>
-        {phase === 'free' && !dialogue && !fighter && roomId !== ARENA_ROOM && (
+        {phase === 'free' && !dialogue && !fighter && !isArena(roomId) && (
           <button className="hunt-launch" disabled={transitioning} onClick={startHunt}>
             Campus Chase · Play
           </button>
@@ -520,8 +520,8 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
           chestsReady={game.chestsReady}
         />
         <Hud roomName={room.name} online={online} status={status} />
-        {phase === 'free' && roomId === ARENA_ROOM && !dialogue && !transitioning && (
-          <ArenaPanel arena={arena} fighter={fighter} myId={myId} status={status} now={arenaNow} effects={arenaEffects} skin={skin} onJoin={enterArena} onLeave={exitArena} onMove={combatAction} />
+        {phase === 'free' && isArena(roomId) && !dialogue && !transitioning && (
+          <ArenaPanel onChase={roomId === CANTEEN ? startHunt : undefined} arena={arena} fighter={fighter} myId={myId} status={status} now={arenaNow} effects={arenaEffects} skin={skin} onJoin={enterArena} onLeave={exitArena} onMove={combatAction} />
         )}
         {phase === 'free' && !dialogue && !transitioning && !fighter && (
           <QuestBoard game={neighborhood} room={roomId} hidden={objectivesHidden} onToggleVisibility={toggleObjectives} onShoot={interact} onHunt={startHunt} onOpen={clearInput} />

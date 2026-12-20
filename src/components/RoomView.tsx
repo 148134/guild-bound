@@ -7,13 +7,13 @@ import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { UltimateBackdrop } from './UltimateBackdrop'
 import { AimMark, ChargePose, FallingStar } from './Ultimate'
-import { BOSS_ID, KITS } from '../game/arena'
+import { CANTEEN, isArena, KITS } from '../game/arena'
 import type { CastClock } from '../game/camera'
 import { advanceShake, cameraSize, combatImpulse, REVEAL_MS, ultimatePortrait } from '../game/camera'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
-import { BossLayer, BossWarning, QuizOrbs, JAY_FRAMES } from './BossLayer'
+import { BossLayer, BossWarning, QuizOrbs, JAY_FRAMES, MIMING_FRAMES } from './BossLayer'
 import { AfterDark } from './AfterDark'
 import type { ActiveEmote, EmoteMap } from '../game/emotes'
 import { ACTIVITY_SCORE } from '../game/state'
@@ -326,8 +326,8 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   const seenCombat = useRef(new WeakSet<ArenaEffect>())
   const combatPoses = useRef(new Map<string, CombatPose>())
   useEffect(() => {
-    if (room.id === 'umtc-court') {
-      for (const src of [PIXEL_FX_ATLAS, JAY_FRAMES]) { const image = new Image(); image.src = src }
+    if (isArena(room.id)) {
+      for (const src of [PIXEL_FX_ATLAS, room.id === CANTEEN ? MIMING_FRAMES : JAY_FRAMES]) { const image = new Image(); image.src = src }
     }
   }, [room.id])
   useEffect(() => {
@@ -432,7 +432,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   )
   const computeOrder = () => {
     const list = [...statics, { key: ME, y: posRef.current.y + PLAYER_RADIUS }]
-    if (arena?.boss) list.push({ key: BOSS_ID, y: arena.boss.y + 10 })
+    if (arena?.boss) list.push({ key: arena.boss.id, y: arena.boss.y + 10 + (arena.boss.jump ? 100 : 0) })
     for (const o of othersRef.current) list.push({ key: o.id, y: (lookup(o.id) ?? o).y + PLAYER_RADIUS })
     return list.sort((a, b) => a.y - b.y).map((e) => e.key)
   }
@@ -542,8 +542,8 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     f.cast ? [{key, cast:f.cast, skin:f.skin ?? 0}] : [])
   const boss = arena?.boss
   if (boss) {
-    const hit = [...arenaEffects].reverse().find(e => e.target === BOSS_ID && e.damage > 0)
-    byKey.set(BOSS_ID, <BossLayer key={BOSS_ID} boss={boss} hitId={hit?.id} />)
+    const hit = [...arenaEffects].reverse().find(e => e.target === boss.id && e.damage > 0)
+    byKey.set(boss.id, <BossLayer key={boss.id} boss={boss} hitId={hit?.id} />)
   }
   const order = computeOrder()
   renderedOrder.current = order.join('|')

@@ -27,7 +27,7 @@ Pick a combat avatar at the court before joining either opt-in mode. Leaving res
 
 Beams and meteors lock onto the nearest enemy in reach, or aim along your last movement direction. Step out of the marked area before impact. Charging roots you. A dash cancels your charge and the ultimate stays on cooldown. Tanks block more damage. Healers target the lowest-HP nearby raid member or themselves. In free-for-all PvP, support skills only help the caster. Tuning lives in `backend/app/kits.json` and is shared by both builds.
 
-The server owns HP, cooldowns, targeting and knockout outcomes. Movement uses client-reported positions. After a KO, cats respawn with brief protection. Other locations remain safe.
+The server owns HP, cooldowns, targeting and knockout outcomes. Movement uses client-reported positions. After a KO, cats respawn with brief protection. PvP is exclusive to Campus Court. The Canteen offers a separate opt-in co-op raid.
 
 Combat uses 37 animated effects rendered from [Patch's MIT-licensed PixelFX](https://github.com/patch-gg/pixelfx) at commit `5294518ce7c72e48b6100a744596e0acf57f2826`. The transparent atlas is baked from original effects, with outcome-driven visual variants for claw swipes, impacts, cartoon POW, dust and sparks, meme shockwaves, shields and dodges, stuns, KO fireworks and victory confetti. Effects are visual only; no extra damage or scoring. Reduced-motion users receive static frames and no combat camera shake. License and attribution are included in [public/fx/NOTICE.txt](public/fx/NOTICE.txt).
 
@@ -50,5 +50,15 @@ Watch the countdown and escape the red ring before the knockback blast.
 Blocking reduces both the damage and the push distance. Prof. El Jay has two phases and clears at zero power. Players can
 leave at any time; the raid resets when all participants leave.
 The user-supplied portrait inspired an eight-frame character sheet. Walk frames advance with travel distance, and the swing and warning poses follow the shared server clock.
+
+### Canteen · Miming Hitler boss raid
+
+Choose a combat cat and **Miming Hitler · Boss raid** in the Canteen. The 950 HP
+boss stalks the nearest raider. When the paw mark appears, dash away before
+the jump lands. Weave through the flying fish in Sardine Storm. The three-second
+nap grants bonus damage, then ends in a knockback blast. The cat speeds up
+at half health. The eight-frame sheet covers walking, crouching, jumping and
+sleeping. The Canteen and Court run independent encounters. Visitors can
+still complete objectives and play Campus Chase without joining.
 
 Run the server raid tests with `PYTHONPATH=backend python -m unittest discover -s backend/tests -v`.
