@@ -1,0 +1,9 @@
+{
+  "name": "UMTC Campus Sim",
+  "short_name": "UMTC",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#100e20",
+  "theme_color": "#100e20",
+  "icons": [{ "src": "bosses/miming.webp", "type": "image/webp", "sizes": "96x96" }]
+}

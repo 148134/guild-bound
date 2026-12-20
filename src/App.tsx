@@ -19,6 +19,7 @@ import { ARENA_KEYS, CANTEEN, isArena, isBoss } from './game/arena'
 import type { ArenaEffect, ArenaMode, ArenaMove } from './game/arena'
 import { emoteAsset } from './game/emotes'
 import { useNeighborhood } from './game/useNeighborhood'
+import { PhoneMenu, usePhoneLayout } from './components/PhoneMenu'
 import { GameStats } from './components/GameStats'
 import { Joystick } from './components/Joystick'
 import { useVoice } from './game/useVoice'
@@ -56,13 +57,17 @@ export default function App() {
 }
 
 function Game({ name, skin, initialRoom }: { name: string; skin: number; initialRoom: string }) {
+  const phone = usePhoneLayout()
   const { state: game } = useGameState()
   const [roomId, setRoomId] = useState(initialRoom)
   const [nearby, setNearby] = useState<Nearby | null>(null)
   const [dialogue, setDialogue] = useState<ActiveDialogue | null>(null)
   const [transitioning, setTransitioning] = useState(false)
   const [objectivesHidden, setObjectivesHidden] = useState(() => {
-    try { return localStorage.getItem('barangay:objectives-hidden') === 'yes' } catch { return false }
+    try {
+      const saved = localStorage.getItem('barangay:objectives-hidden')
+      return saved === null ? phone : saved === 'yes'
+    } catch { return phone }
   })
   const toggleObjectives = () => {
     const next = !objectivesHidden
@@ -458,17 +463,34 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   const activeNode = dialogue ? dialogues[dialogue.dialogueId]?.[dialogue.nodeId] : undefined
   const startHunt = () => { if (fighter) return; neighborhood.stopShot(); clearInput(); setPhase('intro') }
 
+  const stats = <GameStats progress={neighborhood.progress} />
+  const voiceSlot = status !== 'offline' && <div className="game-voice-slot">
+    {status === 'online' ? <VoiceControls voice={voice} /> : <span className="chip chip-muted">Voice reconnecting…</span>}
+  </div>
+  const travel = (
+    <select className="btn btn-small campus-travel" aria-label="Travel to campus location"
+      disabled={phase !== 'free' || transitioning || !!fighter || !!dialogue}
+      value={roomId} onChange={e => { selectLocation(e.target.value); e.currentTarget.blur() }}>
+      {Object.values(rooms).map(place => <option key={place.id} value={place.id}>{place.name.replace('UMTC · ', '')}</option>)}
+    </select>
+  )
+
   return (
-    <div className="app game-app">
-      <header className="app-header game-header">
+    <div className={phone ? 'app game-app phone' : 'app game-app'}>
+      {!phone && <header className="app-header game-header">
         <h1>UMTC Campus Sim</h1>
-        <GameStats progress={neighborhood.progress} />
-        <select className="btn btn-small campus-travel" aria-label="Travel to campus location" disabled={phase !== 'free' || transitioning || !!fighter || !!dialogue} value={roomId} onChange={e => { selectLocation(e.target.value); e.currentTarget.blur() }}>
-          {Object.values(rooms).map(place => <option key={place.id} value={place.id}>{place.name.replace('UMTC · ', '')}</option>)}
-        </select>
-      </header>
+        {stats}
+        {travel}
+      </header>}
 
       <div className={`stage${phase === 'running' ? ' night' : ''}${danger && !modal ? ' danger' : ''}${phase === 'free' && neighborhood.eventDef.id === 'brownout' && !neighborhood.eventComplete ? ' brownout-event' : ''}`}>
+        {phone && !modal && !dialogue && !transitioning && <>
+          {!fighter && phase === 'free' && <div className="phone-travel">{travel}</div>}
+          <PhoneMenu live={voice.enabled && !voice.muted}>
+            {stats}
+            {voiceSlot}
+          </PhoneMenu>
+        </>}
         {phase === 'free' && !dialogue && !fighter && !isArena(roomId) && (
           <button className="hunt-launch" disabled={transitioning} onClick={startHunt}>
             Campus Chase · Play
@@ -551,9 +573,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
         />
       </div>
 
-      {status !== 'offline' && <div className="game-voice-slot">
-        {status === 'online' ? <VoiceControls voice={voice} /> : <span className="chip chip-muted">Voice reconnecting…</span>}
-      </div>}
+      {!phone && voiceSlot}
     </div>
   )
 }

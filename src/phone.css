@@ -1,0 +1,196 @@
+/* Only the controls respect cutouts. The scene paints all the way to the edges. */
+html:has(.game-app.phone), body:has(.game-app.phone) {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.game-app.phone {
+  --top: max(8px, env(safe-area-inset-top));
+  --right: max(10px, env(safe-area-inset-right));
+  --bottom: max(12px, env(safe-area-inset-bottom));
+  --left: max(10px, env(safe-area-inset-left));
+  position: fixed;
+  margin: 0;
+  max-width: none;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  -webkit-text-size-adjust: 100%;
+}
+@media (orientation: landscape) {
+  .game-app.phone {
+    inset: 0;
+    width: 100vw;
+    width: 100dvw;
+    height: 100vh;
+    height: 100dvh;
+  }
+}
+@media (orientation: portrait) {
+  /* The app is rotated clockwise in styles.css. Map the physical edges to game axes. */
+  .game-app.phone {
+    --top: max(8px, env(safe-area-inset-right));
+    --right: max(10px, env(safe-area-inset-bottom));
+    --bottom: max(12px, env(safe-area-inset-left));
+    --left: max(10px, env(safe-area-inset-top));
+  }
+}
+.phone .stage {
+  flex: none;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  container-type: size;
+  --status-width: min(185px, 32%);
+  --action-width: min(204px, 40%);
+}
+
+/* Travel replaces the duplicate room chip. The middle of the view stays open. */
+.phone-travel, .phone-menu, .phone .stage .emote-menu, .phone .hud {
+  position: absolute;
+  top: var(--top);
+}
+.phone .hud {
+  left: auto;
+  right: calc(var(--right) + 92px);
+  height: 40px;
+  align-items: center;
+}
+.phone .hud .chip:first-child, .phone .chip-hint,
+.phone .stage:has(.arena-actions) .hud, .phone .stage:has(.dialog-wrap) .hud { display: none; }
+.phone .hud .chip { padding: 4px 8px; font-size: 11px; }
+.phone-travel { left: var(--left); z-index: 4; }
+.phone-travel::after {
+  content: '';
+  position: absolute;
+  right: 14px;
+  top: 15px;
+  width: 6px;
+  height: 6px;
+  border: solid var(--accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.phone .phone-travel .campus-travel, .phone-toggle, .phone .stage .emote-toggle, .phone .quest-board .quest-restore {
+  height: 40px;
+  border: 1px solid #ad8eba99;
+  border-radius: 11px;
+  background: #17132ce8;
+  color: #ffe4ad;
+  box-shadow: 0 2px 4px #0d071c55, inset 0 1px #fff1;
+  touch-action: manipulation;
+}
+.phone .campus-travel {
+  display: block;
+  appearance: none;
+  -webkit-appearance: none;
+  width: 168px;
+  max-width: none;
+  padding: 0 30px 0 12px;
+  font: 750 13px system-ui;
+}
+.phone-menu { right: var(--right); z-index: 12; }
+.phone .stage .emote-menu { right: calc(var(--right) + 46px); z-index: 10; }
+.phone .stage .emote-toggle, .phone-toggle {
+  width: 40px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.phone .stage .emote-toggle { font-size: 0; gap: 0; display: block; }
+.phone .emote-toggle span { font-size: 21px; line-height: 1; }
+.phone .stage .emote-panel { width: 232px; max-height: calc(100cqh - var(--top) - var(--bottom) - 52px); overflow: auto; }
+.phone-toggle[aria-expanded=true], .phone .emote-toggle[aria-expanded=true] { border-color: var(--accent); }
+.live-mic {
+  position: absolute; right: 1px; top: 1px; width: 10px; height: 10px;
+  background: var(--mint); border-radius: 50%; border: 2px solid var(--panel);
+}
+#phone-panel:not([hidden]) {
+  position: absolute;
+  top: 46px;
+  right: 0;
+  width: min(294px, 76cqw);
+  max-height: calc(100cqh - var(--top) - var(--bottom) - 46px);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--glass);
+  border: 1px solid #8b779e;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px #08061977;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#phone-panel > * { flex: none; }
+.phone .stats { display: grid; grid-template-columns: 1fr 1fr; }
+.phone .stats .chip { padding: 6px 8px; font-size: 12px; background: #29213e; }
+.phone .voice-btn, .phone .voice-fx-btn { min-height: 38px; padding: 5px 9px; font-size: 12px; }
+.phone .voice-bar { gap: 6px; }
+.phone .voice-btn:only-child, .phone .voice-bar { width: 100%; }
+.phone .voice-btn.is-muted { color: #ffacb8; border-color: #ff879c; }
+#phone-panel small { color: var(--muted); font-size: 12px; }
+#phone-panel > .btn { background: var(--accent); color: var(--ink); font-size: 13px; }
+
+.phone .quest-board {
+  top: calc(var(--top) + 46px);
+  left: var(--left);
+  max-height: calc(100% - var(--top) - var(--bottom) - 175px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.phone .quest-board.is-hidden { left: calc(var(--left) + 174px); top: var(--top); overflow: visible; }
+.phone .quest-board .quest-restore { width: 40px; padding: 0; font-size: 0; text-align: center; }
+.phone .quest-restore::before { content: '📋'; font-size: 19px; }
+.phone .quest-board > * { flex: none; }
+.phone .quest-board:has(.quest-panel) {
+  max-height: calc(100% - var(--top) - var(--bottom) - 46px);
+  z-index: 8;
+}
+.phone .quest-board:has(.quest-panel) .quest-event-preview { display: none; }
+.phone .quest-panel { flex: auto; min-height: 0; max-height: none; }
+.phone .quest-controls button { min-height: 32px; }
+.phone .stage .joystick { left: calc(var(--left) + 6px); bottom: calc(var(--bottom) + 4px); }
+.phone .stage :is(.arena-actions, .arena-entry, .hunt-launch, .hunt-clock) {
+  right: var(--right);
+  bottom: var(--bottom);
+}
+.phone .stage .arena-entry {
+  max-height: calc(100% - var(--top) - var(--bottom) - 50px);
+  gap: 6px;
+  padding: 0 0 4px;
+}
+.phone :is(.arena-join, .hunt-launch, .kit-select) { min-height: 38px; border-radius: 9px; }
+/* Fit both health bars between the screen cutout and the menu buttons. */
+.phone .stage .arena-status { top: var(--top); left: var(--left); width: var(--status-width); }
+.phone .stage .boss-hud {
+  top: var(--top);
+  left: calc(var(--left) + var(--status-width) + 8px);
+  right: calc(var(--right) + 94px);
+  width: auto;
+  max-width: 230px;
+  margin: 0 auto;
+  transform: none;
+}
+.phone .stage .arena-actions { width: var(--action-width); }
+.phone .stage .prompt-wrap {
+  bottom: var(--bottom);
+  left: calc(var(--left) + 128px);
+  right: calc(var(--right) + var(--action-width) + 8px);
+}
+.phone .prompt { min-height: 38px; max-width: 100%; overflow-wrap: anywhere; }
+@container (max-width: 550px) {
+  .phone .hud, .phone .boss-hud img { display: none; }
+  .phone .stage .arena-entry { max-width: 42%; }
+  .phone .stage .prompt-wrap { right: calc(var(--right) + 44%); }
+  .phone .prompt { padding: 4px; font-size: 11px; }
+}
+.phone .prompt kbd { display: none; }
+.phone .dialog-wrap { padding: var(--top) var(--right) var(--bottom) var(--left); max-height: 100%; overflow: auto; }
+.phone .hunt-overlay { padding: var(--top) var(--right) var(--bottom) var(--left); }

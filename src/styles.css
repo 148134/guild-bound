@@ -307,12 +307,6 @@ kbd {
   .name-card { width: min(560px, 92vh); max-height: 100%; padding: 14px 18px; gap: 8px; overflow: auto; }
   .name-card .skin-grid { grid-template-columns: repeat(8, 1fr); gap: 6px; }
   .name-card h1 { font-size: 1rem; }
-  /* The map takes the whole screen; stats and voice float over its bottom corners. */
-  .stage { flex: 1; min-height: 0; width: 100%; aspect-ratio: auto; }
-  .app-header { display: contents; }
-  .app-header h1 { display: none; }
-  .stats { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 4; pointer-events: none; }
-  .voice-bar { position: fixed; left: 12px; top: 44px; z-index: 5; max-width: 42%; }
   .joystick { left: 20px; bottom: 20px; }
   .chip-hint { display: none; }
   .hud { top: 6px; left: 6px; right: 6px; }
@@ -606,8 +600,7 @@ kbd { background: #29354d; color: white; }
 .quest-restore { text-align: left; }
 .quest-hide:focus-visible, .quest-restore:focus-visible { outline: 3px solid #8b5cf6; outline-offset: 2px; }
 
-/* Reserve separate space for the game stats and campus navigation. In
-   portrait rotation this replaces display:contents + fixed, overlapping stats. */
+/* Windowed layout on smaller screens. */
 .game-header .campus-travel { flex: 0 0 auto; white-space: nowrap; }
 @media (max-width: 760px), (max-height: 550px) {
   .game-app .game-header {
@@ -626,31 +619,10 @@ kbd { background: #29354d; color: white; }
   .game-app .campus-travel { margin-left: auto; min-height: 36px; padding: 5px 10px; font-size: .78rem; }
   .quest-hide, .quest-restore { padding: 4px 6px; }
 }
-@media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
-  .game-app { padding: 6px; gap: 6px; }
-  .game-app > .voice-bar {
-    position: static; inset: auto; max-width: 100%; max-height: 28%;
-    flex: 0 0 auto; overflow: auto; gap: 4px;
-  }
-}
-
-/* Reserve the same voice-control footprint through every WebSocket reconnect.
-   The rotated phone layout must not resize the SVG viewport on a room hop. */
+/* Avoid shifting the windowed layout on reconnect. */
 .game-voice-slot { display: flex; align-items: center; min-height: 32px; min-width: 0; }
 .game-voice-slot > .voice-bar { position: static; inset: auto; max-width: 100%; }
 .fade { z-index: 7; }
-@media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
-  .game-app > .game-voice-slot {
-    flex: 0 0 37px; height: 37px; min-height: 37px; max-height: 37px;
-    overflow-x: auto; overflow-y: hidden; align-items: center;
-  }
-  .game-voice-slot > .voice-bar {
-    flex: 0 0 auto; width: max-content; max-width: none;
-    flex-wrap: nowrap; white-space: nowrap; gap: 4px;
-  }
-  .game-voice-slot .voice-fx { width: max-content; flex: 0 0 auto; flex-wrap: nowrap; }
-}
-
 /* Opt-in Bardagulan Arena. */
 .arena-entry {
   position: absolute; right: 12px; bottom: 58px; z-index: 4;
@@ -854,16 +826,6 @@ body {
 }
 .arena-actions button > * { pointer-events:none; }
 
-/* Landscape phones need the same bounded play area as portrait-locked phones. */
-@media (orientation:landscape) and (pointer:coarse) and (max-height:550px) {
-  .app.game-app { height:100vh; height:100dvh; padding:5px; gap:5px; overflow:hidden; }
-  .game-app .stage { flex:1; min-height:0; aspect-ratio:auto; }
-  .game-app .game-voice-slot { flex:0 0 34px; min-height:0; overflow:auto; }
-  .game-voice-slot > .voice-bar { flex-wrap:nowrap; white-space:nowrap; }
-  .game-app .chip-hint { display:none; }
-  .game-app .hud { top:5px; left:6px; right:6px; }
-  .game-app .joystick { left:12px; bottom:10px; }
-}
 /* Fit the stage inside short windows without scaling the HUD with the world. */
 @media (orientation:landscape) {
   .app.game-app { max-height:100vh; max-height:100dvh; }
