@@ -3,6 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.arena import Arena, Fighter
+from app.boss import MAX_POWER
 from app.kits import KITS
 
 
@@ -76,7 +77,7 @@ class CombatTest(unittest.TestCase):
         self.assertEqual(p["b"].fighter.hp, 91)
         self.assertGreater(p["a"].fighter.ward_until, self.clock.return_value)
         self.assertEqual(p["c"].fighter.hp, 20)
-        self.assertEqual(self.arena.boss.hp, 360-30-38)
+        self.assertEqual(self.arena.boss.hp, MAX_POWER - 30 - 38)
 
     def test_blast_timing_bounds_and_dodge(self):
         p = self.players

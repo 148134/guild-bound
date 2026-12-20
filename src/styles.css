@@ -903,3 +903,24 @@ body {
   .stage .arena-entry > * { flex-shrink:0; }
   .stage .arena-entry > small { display:none; }
 }
+
+/* Keep the cinematic in world space. Mobile controls and danger timers stay live. */
+.ult-art { opacity:var(--ult-focus,0); }
+.ult-labels { opacity:calc(1 - var(--ult-focus,0)); }
+.ult-seal { transform-origin:0 0; animation:ult-orbit 4s linear infinite; }
+.ult-spark { animation:ult-sparks .78s ease-in infinite; }
+.ult-caption { animation:ult-enter .32s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes ult-orbit { to { transform:rotate(360deg); } }
+@keyframes ult-sparks {
+  from { transform:translateY(-70px); opacity:0; }
+  45% { opacity:1; }
+  to { transform:translateY(-12px) scale(.3); opacity:0; }
+}
+@keyframes ult-enter {
+  from { transform:translateX(24px); opacity:0; }
+  to { transform:translateX(0); opacity:1; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .ult-art { display:none; }
+  .ult-seal,.ult-spark,.ult-caption { animation:none; }
+}

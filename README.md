@@ -12,9 +12,9 @@ An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Vi
 
 ## Bardagulan at Campus Court
 
-Pick a combat avatar at the court before joining either opt-in mode. Leaving restores your exploration skin. Use **F / G / Q** for the three avatar skills, **R** to block, **Space** to dash and **X** for your ultimate. Touch controls use the same six skills. Use two dashes before both recharge together in 2.5 seconds. Holding the joystick doesn't block a second finger.
+Pick a combat avatar at the court before joining either opt-in mode. Leaving restores your exploration skin. Use **U / I / O** for the three avatar skills, **J** to block, **Space** to dash and **L** for your ultimate. Hold U to repeat the basic attack. The caster gets a short character close-up, then the camera pulls back 350 ms before release. Other players keep their view of the warning area. Enable reduced motion on your device to skip the close-up. Touch controls use the same six skills. Use two dashes before both recharge together in 2.5 seconds. Holding the joystick doesn't block a second finger.
 
-| Avatar | Class | F / G / Q | Ultimate |
+| Avatar | Class | U / I / O | Ultimate |
 | --- | --- | --- | --- |
 | Ginger | Fighter | Jab / Ki shot / Flash | Kamehameha · piercing beam |
 | Tuxedo | Tank | Bash / Boulder / Fortify | Fault line · stun nearby enemies |

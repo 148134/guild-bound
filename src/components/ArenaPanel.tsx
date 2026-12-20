@@ -36,7 +36,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, o
         }}>
           {SKINS.map((cat,i) => <option key={i} value={i}>{cat.label} · {KITS[i].role}</option>)}
         </select>
-        <span style={{color:kit.color}}>{ultimate.icon} {ultimate.name} · X</span>
+        <span style={{color:kit.color}}>{ultimate.icon} {ultimate.name} · {ARENA_MOVES.find(m => m.id === 'ultimate')?.key}</span>
       </label>}
       <button type="button" className="btn arena-join boss-join" disabled={!ready || boss?.stage === 'cleared'} onClick={() => onJoin('raid', avatar)}>
         <img src={`${import.meta.env.BASE_URL}bosses/prof-el-jay.webp`} alt="" />

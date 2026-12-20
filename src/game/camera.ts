@@ -36,3 +36,32 @@ export function advanceShake(s: Shake, dt: number) {
   s.ox = Math.cos(elapsed * 88) * amplitude
   s.oy = Math.sin(elapsed * 105) * amplitude * .8
 }
+
+export type CastClock = { start: number; total: number }
+export const REVEAL_MS = 350
+
+function ease(from: number, to: number, value: number) {
+  const t = Math.max(0, Math.min(1, (value - from) / (to - from)))
+  return t * t * (3 - 2 * t)
+}
+
+// Compose the foreground portrait inside the normal clamped zoom. Leave the
+// last 350 ms to the court camera, so even fast ultimates show their impact.
+export function ultimatePortrait(clock: CastClock, now: number,
+  view: { x: number; y: number; w: number; h: number }, player: { x: number; y: number }) {
+  const duration = clock.total - REVEAL_MS
+  const elapsed = now - clock.start
+  if (duration <= 0 || elapsed < 0 || elapsed >= duration) return undefined
+  const push = ease(0, Math.min(300, duration * .35), elapsed)
+  const pull = ease(duration - Math.min(220, duration * .3), duration, elapsed)
+  const amount = push * (1 - pull)
+  const drift = ease(.2, .9, elapsed / duration)
+  const x = view.x + view.w * (.40 - .035 * drift)
+  const y = view.y + view.h * .66
+  return {
+    x: (x - player.x) * amount,
+    y: (y - player.y) * amount,
+    scale: Math.pow(view.h / (68 - 7 * drift), amount),
+    focus: ease(.05, .62, amount),
+  }
+}

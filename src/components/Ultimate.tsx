@@ -30,50 +30,61 @@ export function AimMark({cast,skin}: Windup) {
 
 // Articulated forelegs in player-local coordinates. Paw tips travel from rest to
 // a cupped grip, pull back with the charge, then thrust along the locked aim.
-export function ChargePose({cast,skin}: Windup) {
+export function ChargePose({cast,skin,cinematic}: Windup & {cinematic?: boolean}) {
   const reduced = useReducedMotion()
   const {color,ultimate:u} = KITS[skin]
   const time = useRef(Math.max(.1,cast.remainingMs/1000)).current
   const dx = cast.destination.x - cast.origin.x, dy = cast.destination.y - cast.origin.y
   const facing = dx < 0 ? -1 : 1
   const beam = u.kind === 'beam', quake = u.kind === 'quake', bloom = u.kind === 'bloom'
-  const cx = beam ? -13*facing : 0
-  const cy = beam ? -6 : quake ? -15 : -28
+  const cx = cinematic ? -14 : beam ? -13*facing : 0
+  const cy = beam ? -6 : cinematic ? -5 : quake ? -15 : -28
   const endX = beam ? dx/u.range*18 : 0
   const endY = beam ? dy/u.range*18-9 : quake ? 9 : -35
   const t = reduced ? 1 : Math.max(0,1-cast.remainingMs/(1000*u.wind))
   const tuck = Math.min(1,t*3)
-  const thrust = reduced ? 0 : Math.max(0,(t-.8)*5)
+  const launch = cinematic && !beam ? .56 : .8
+  const thrust = reduced ? 0 : Math.max(0,(t-launch)/(1-launch))
   const x = cx*tuck + (endX-cx)*thrust, y = -5+(cy+5)*tuck+(endY-cy)*thrust
+  // Blend the server's ten position samples per second during the close-up.
+  const tween = { duration: cinematic ? .085 : 0, ease: 'linear' } as const
   const title = skin === 0 ? t < .38 ? 'KA… ME…' : t < .82 ? 'HA… ME…' : 'HAAA!' : u.name.toUpperCase()
   return <g pointerEvents="none" strokeLinejoin="round">
     <ellipse cy={12} rx={24} ry={6} fill={color} opacity=".38"/>
-    <text y={-58} textAnchor="middle" fontSize={9} fontWeight={1000} fill={color}
+    <text className={cinematic ? 'ult-labels' : undefined} y={-58} textAnchor="middle" fontSize={9} fontWeight={1000} fill={color}
       stroke="#17122d" strokeWidth={3} paintOrder="stroke">{title}</text>
     {[-1,1].map(side => {
       const px = x + side*(beam ? 4 : 11), py = y+side*(beam ? 9 : 0)
       const arm = `M${side*8} -12 Q${side*14} 1 ${px} ${py}`
       return <g key={side}>
-        <path d={arm} fill="none" stroke="#271c38" strokeWidth={6} strokeLinecap="round"/>
-        <path d={arm} fill="none" stroke={color} strokeWidth={4} strokeLinecap="round"/>
-        <g transform={`translate(${px} ${py}) rotate(${side*25})`}>
+        <motion.path initial={false} animate={{d:arm}} transition={tween}
+          fill="none" stroke="#271c38" strokeWidth={5} strokeLinecap="round"/>
+        <motion.path initial={false} animate={{d:arm}} transition={tween}
+          fill="none" stroke={cinematic ? '#ffedcf' : color} strokeWidth={3.6} strokeLinecap="round"/>
+        <motion.g initial={false} animate={{x:px,y:py}} transition={tween}>
+          <g transform={`rotate(${side*25})`}>
           <path d="M-5 -1Q-6 -6 -3 -5Q0 -9 3 -5Q7 -5 5 0Q5 6 0 6Q-5 6 -5 -1Z"
             fill="#fff9e9" stroke="#21182d" strokeWidth={1.4}/>
           <path d="M-3 -4V-2M1 -5V-3M-2 2Q0 -1 2 2" fill="none" stroke="#df9577" strokeWidth={1.2}/>
-        </g>
+          </g>
+        </motion.g>
       </g>
     })}
-    <g transform={`translate(${x} ${y})`}>
-      <motion.g initial={reduced ? false : {scale:.1}} animate={{scale:1}} transition={{duration:time*.8}}>
+    <motion.g initial={false} animate={{x,y}} transition={tween}>
+      <motion.g initial={reduced ? false : {scale:.1}} animate={{scale:cinematic ? .75 : 1}} transition={{duration:time*.8}}>
         <circle r={21} fill={color} opacity=".21"/><circle r={13} fill={color} opacity=".44"/>
         <circle r={8} fill="#fff" stroke={color} strokeWidth={2} />
+        {cinematic && <g stroke="#fff" strokeWidth=".48" fill="none">
+          <ellipse rx={16} ry={9} transform="rotate(-35)"/>
+          <ellipse rx={15} ry={10} transform="rotate(45)"/>
+        </g>}
         <motion.g animate={{rotate:reduced ? 0 : 260}} transition={{duration:time,ease:'linear'}}>
           {spokes.map((a,i) => <path key={a} transform={`rotate(${a})`} fill={i%2 ? '#fff' : color}
-            d={i%2 ? 'M-1 -11L0 -19L1 -11Z' : 'M-1 -15L0 -32L2 -16Z'} />)}
+            d={i%2 ? 'M-1 -11L0 -19L1 -11Z' : cinematic ? 'M-1 -14L0 -22L1 -14Z' : 'M-1 -15L0 -32L2 -16Z'} />)}
         </motion.g>
       </motion.g>
-    </g>
-    {bloom && [-1,1].map(side => <g key={side} transform={`scale(${side} 1)`}>
+    </motion.g>
+    {!cinematic && bloom && [-1,1].map(side => <g key={side} transform={`scale(${side} 1)`}>
       <path fill={color} stroke="white" d="M10 0Q18 -23 44 -33L36 -18L42 -19L30 -8L35 -8Q20 4 10 0Z" />
     </g>)}
   </g>

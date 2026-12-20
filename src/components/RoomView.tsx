@@ -1,13 +1,15 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react'
 import type { MutableRefObject, ReactNode } from 'react'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
 import type { RemotePlayer } from '../game/useMultiplayer'
 import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
+import { UltimateBackdrop } from './UltimateBackdrop'
 import { AimMark, ChargePose, FallingStar } from './Ultimate'
 import { BOSS_ID, KITS } from '../game/arena'
-import { advanceShake, cameraSize, combatImpulse } from '../game/camera'
+import type { CastClock } from '../game/camera'
+import { advanceShake, cameraSize, combatImpulse, REVEAL_MS, ultimatePortrait } from '../game/camera'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
@@ -90,7 +92,7 @@ interface Node {
  * Positions a character and applies its walk cycle straight to the DOM (no React render).
  * Walking = hop (lift) + squash/stretch + a slight sway; standing = a slow breathing wobble.
  */
-function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p: Vec, dir: Vec, dt: number, now: number, reaction?: CombatPose) {
+function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p: Vec, dir: Vec, dt: number, now: number, reaction?: CombatPose, portrait?: ReturnType<typeof ultimatePortrait>) {
   const n = nodes.get(id)
   if (!n) return
   let a = anims.get(id)
@@ -120,7 +122,8 @@ function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p:
   const drag = reaction?.push ? Math.max(0, 1-elapsed/220) ** 2 : 0
   const x = p.x - drag*(reaction?.push?.x ?? 0)
   const y = p.y - drag*(reaction?.push?.y ?? 0) - (reaction?.push ? pulse*14 : 0)
-  n.root.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`)
+  const framing = portrait ? ` translate(${portrait.x} ${portrait.y}) scale(${portrait.scale})` : ''
+  n.root.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})${framing}`)
   // Pivot at the feet (local y = PLAYER_RADIUS) so squash/sway grow from the ground.
   n.sprite?.setAttribute(
     'transform',
@@ -219,6 +222,7 @@ interface MoverProps {
   emote?: ActiveEmote
   fighter?: Fighter
   arenaNow?: number
+  shotAspect?: number
   id: string
   skin: number
   name?: string
@@ -235,11 +239,12 @@ interface MoverProps {
  * A walking character (you or another player). Its position, flip and walk cycle are applied to the
  * DOM by RoomView's frame loop, so this only re-renders when skin / name / name colour change.
  */
-const Mover = memo(function Mover({ id, skin, name, color, underline, bold, register, popups, onPopupDone, emote, fighter, arenaNow = 0 }: MoverProps) {
+const Mover = memo(function Mover({ id, skin, name, color, underline, bold, register, popups, onPopupDone, emote, fighter, shotAspect, arenaNow = 0 }: MoverProps) {
   // Stable ref callback: re-rendering (e.g. a new popup) must not detach/re-attach the node and reset its walk cycle.
   const setRef = useCallback((el: SVGGElement | null) => register(id, el), [register, id])
   return (
     <g ref={setRef}>
+      {shotAspect && <UltimateBackdrop skin={fighter?.skin ?? skin} aspect={shotAspect} />}
       <ellipse cy={PLAYER_RADIUS - 2} rx={PLAYER_RADIUS} ry={5} fill="rgba(0,0,0,0.35)" />
       {fighter && (fighter.blockUntil > arenaNow || fighter.shieldUntil > arenaNow || fighter.dodgeUntil > arenaNow) && (
         <ellipse cy={-9} rx={22} ry={31} fill={fighter.blockUntil > arenaNow ? '#6de6ff22' : '#ffe66d22'} stroke={fighter.blockUntil > arenaNow ? '#6de6ff' : '#ffe66d'} strokeWidth={2} strokeDasharray="5 3" />
@@ -251,15 +256,17 @@ const Mover = memo(function Mover({ id, skin, name, color, underline, bold, regi
           </g>
         </g>
       </g>
-      {fighter?.cast && <ChargePose cast={fighter.cast} skin={fighter.skin ?? skin} />}
-      {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
-      {fighter && <g transform="translate(-20 -50)" pointerEvents="none">
-        <rect width={40} height={6} rx={3} fill="#521e32" stroke="#29354d" strokeWidth={1} />
-        <rect x={1} y={1} width={38 * fighter.hp / 100} height={4} rx={2} fill={fighter.hp > 35 ? '#61e79c' : '#ff737d'} />
-        {fighter.stunUntil > arenaNow && <text x={20} y={-4} textAnchor="middle" fontSize={13}>💫</text>}
-        {fighter.hp === 0 && <text x={20} y={-4} textAnchor="middle" fontSize={13} fontWeight={900} fill="#ffde78" stroke="#29354d" strokeWidth={2} paintOrder="stroke">KO!</text>}
-      </g>}
-      <EmoteBubble emote={emote} y={PLAYER_RADIUS - SPRITE_H - (fighter ? 35 : 23)} />
+      {fighter?.cast && <ChargePose cinematic={!!shotAspect} cast={fighter.cast} skin={fighter.skin ?? skin} />}
+      <g className={shotAspect ? 'ult-labels' : undefined}>
+        {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
+        {fighter && <g transform="translate(-20 -50)" pointerEvents="none">
+          <rect width={40} height={6} rx={3} fill="#521e32" stroke="#29354d" strokeWidth={1} />
+          <rect x={1} y={1} width={38 * fighter.hp / 100} height={4} rx={2} fill={fighter.hp > 35 ? '#61e79c' : '#ff737d'} />
+          {fighter.stunUntil > arenaNow && <text x={20} y={-4} textAnchor="middle" fontSize={13}>💫</text>}
+          {fighter.hp === 0 && <text x={20} y={-4} textAnchor="middle" fontSize={13} fontWeight={900} fill="#ffde78" stroke="#29354d" strokeWidth={2} paintOrder="stroke">KO!</text>}
+        </g>}
+        <EmoteBubble emote={emote} y={PLAYER_RADIUS - SPRITE_H - (fighter ? 35 : 23)} />
+      </g>
       {popups?.map((p) => (
         <motion.g
           key={p.id}
@@ -296,7 +303,26 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   const handledSeq = useRef(lastEvent?.seq ?? 0)
   const onPopupDone = useCallback((id: number) => setPopups((list) => list.filter((p) => p.id !== id)), [])
 
-  const raiding = !!myId && arena?.fighters[myId]?.mode === 'raid'
+  const selfFighter = myId ? arena?.fighters[myId] : undefined
+  const raiding = selfFighter?.mode === 'raid'
+  const reduced = useReducedMotion()
+  const localCast = reduced ? undefined : selfFighter?.cast
+  const castClock = useRef<CastClock | null>(null)
+  const zoomRef = useRef(1)
+  useLayoutEffect(() => {
+    if (!localCast) {
+      castClock.current = null
+      svgRef.current?.style.removeProperty('--ult-focus')
+      if (reduced) zoomRef.current = 1
+      return
+    }
+    // Keep the first timestamp across server snapshots. A delayed packet
+    // cannot rewind the animation or restart the zoom after the reveal.
+    const now = performance.now()
+    const clock = castClock.current
+    if (!clock) castClock.current = {start:now, total:localCast.remainingMs}
+    else clock.total = Math.min(clock.total, now - clock.start + localCast.remainingMs)
+  }, [localCast, reduced])
   const seenCombat = useRef(new WeakSet<ArenaEffect>())
   const combatPoses = useRef(new Map<string, CombatPose>())
   useEffect(() => {
@@ -367,9 +393,6 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     return () => observer.disconnect()
   }, [])
   const camRef = useRef({ x: posRef.current.x, y: posRef.current.y - cameraLift, roomId: room.id })
-  // Cinematic ultimate: close-up while charging, snap back out ~350ms before release for the strike.
-  const castClock = useRef<{ start: number; total: number } | null>(null)
-  const zoomRef = useRef(1)
 
   const nodes = useRef(new Map<string, Node>())
   const anims = useRef(new Map<string, Anim>())
@@ -441,6 +464,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
         if (label.style.opacity !== opacity) label.style.opacity = opacity
       }
       svgRef.current?.setAttribute('viewBox', `${x} ${y} ${vw} ${vh}`)
+      return {x, y, w:vw, h:vh}
     }
     if (camRef.current.roomId !== room.id) {
       camRef.current = { x: posRef.current.x, y: posRef.current.y - cameraLift, roomId: room.id } // snap on room change
@@ -460,19 +484,21 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
 
       const clock = castClock.current
       const left = clock ? clock.total - (now - clock.start) : 0
-      const closeUp = clock && left > 350 && !prefersReducedMotion()
+      const closeUp = clock && left > REVEAL_MS && !reduced
       const zk = 1 - Math.exp(-(closeUp ? 6 : 14) * dt)
       zoomRef.current += ((closeUp ? 1.45 : 1) - zoomRef.current) * zk
 
       const s = shakeRef.current
       if (s.t > 0) advanceShake(s, dt)
-      apply()
+      const view = apply()
+      const portrait = clock && closeUp ? ultimatePortrait(clock, now, view, target) : undefined
+      if (clock) svgRef.current?.style.setProperty('--ult-focus', String(portrait?.focus ?? 0))
 
       for (const id of nodes.current.keys()) {
         const e = lookup(id)
         const reaction = combatPoses.current.get(id)
         if (reaction && now - reaction.started >= 220) combatPoses.current.delete(id)
-        if (e) pose(nodes.current, anims.current, id, e, e.dir, dt, now, reaction)
+        if (e) pose(nodes.current, anims.current, id, e, e.dir, dt, now, reaction, id === ME ? portrait : undefined)
       }
 
       // Only re-render React when the draw order actually changes (someone walks past a prop or player).
@@ -481,7 +507,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [room.id, room.cameraBounds, viewW, viewH, cameraLift, posRef, lookup])
+  }, [room.id, room.cameraBounds, viewW, viewH, cameraLift, posRef, lookup, reduced])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current
@@ -505,8 +531,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     byKey.set(`n:${n.id}`, <MNpc key={n.id} npc={n} active={nearby?.kind === 'npc' && nearby.id === n.id} />)
   }
   const myTag = tags.get(myId ?? '~me') ?? DEFAULT_TAG
-  const selfFighter = myId ? arena?.fighters[myId] : undefined
-  byKey.set(ME, <Mover fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
+  byKey.set(ME, <Mover shotAspect={localCast ? viewW/viewH : undefined} fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
   for (const o of others) {
     const t = tags.get(o.id) ?? DEFAULT_TAG
     const fighter = arena?.fighters[o.id]
@@ -515,10 +540,6 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
 
   const casts = Object.entries(arena?.fighters ?? {}).flatMap(([key, f]) =>
     f.cast ? [{key, cast:f.cast, skin:f.skin ?? 0}] : [])
-  const myCast = selfFighter?.cast
-  if (myCast && KITS[selfFighter?.skin ?? 0]) {
-    if (!castClock.current) castClock.current = { start: performance.now(), total: myCast.remainingMs }
-  } else castClock.current = null
   const boss = arena?.boss
   if (boss) {
     const hit = [...arenaEffects].reverse().find(e => e.target === BOSS_ID && e.damage > 0)
@@ -526,6 +547,8 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   }
   const order = computeOrder()
   renderedOrder.current = order.join('|')
+  // Keep the same keyed Mover and its live pose on top of the court while charging.
+  const drawOrder = localCast ? [...order.filter(key => key !== ME), ME] : order
 
   return (
     <svg
@@ -556,11 +579,13 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
           </g>
         </g>
       ))}
-      {order.map((k) => byKey.get(k))}
-      {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
-        <FallingStar key={key} cast={cast} skin={skin} />)}
-      {arenaEffects.map(e => <FightEffect key={e.id} effect={e} />)}
-      {boss && <QuizOrbs boss={boss} />}
+      {drawOrder.map((k) => byKey.get(k))}
+      <g className={localCast ? 'ult-labels' : undefined}>
+        {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
+          <FallingStar key={key} cast={cast} skin={skin} />)}
+        {arenaEffects.map(e => <FightEffect key={e.id} effect={e} />)}
+        {boss && <QuizOrbs boss={boss} />}
+      </g>
       {keeper && (
         <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">
           <ellipse cy={11} rx={20} ry={6} fill="#280513" opacity={0.7} />
