@@ -35,7 +35,7 @@ https://github.com/rehan-remade/hollow-crown, Copyright (c) 2026 rehan-remade, M
 `gallery/fonts/NOTICE.md`.
 
 
-UMTC Campus Sim atlas: 37 effects rendered from https://github.com/patch-gg/pixelfx at commit 5294518ce7c72e48b6100a744596e0acf57f2826. Original effect modules and artwork are MIT licensed. No gallery fonts or stock character artwork are distributed separately.
+Guild Bound atlas: 37 effects rendered from https://github.com/patch-gg/pixelfx at commit 5294518ce7c72e48b6100a744596e0acf57f2826. Original effect modules and artwork are MIT licensed. No gallery fonts or stock character artwork are distributed separately.
 
 Effects: 
 melee/claw-swipe

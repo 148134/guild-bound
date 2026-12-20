@@ -1,4 +1,6 @@
-# UMTC Campus Sim
+<img src="public/brand/crest-192.png" alt="" width="85" align="right">
+
+# Guild Bound
 
 An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Visayan Campus. Explore sunlit university grounds with pixel cats, then take on the after-dark boss arenas. Gusts carry leaves, embers and graded exam sheets through the campus.
 

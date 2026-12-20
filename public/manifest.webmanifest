@@ -1,9 +1,12 @@
 {
-  "name": "UMTC Campus Sim",
-  "short_name": "UMTC",
+  "name": "Guild Bound",
+  "short_name": "Guild Bound",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#100e20",
   "theme_color": "#100e20",
-  "icons": [{ "src": "bosses/miming.webp", "type": "image/webp", "sizes": "96x96" }]
+  "icons": [
+    { "src": "brand/crest-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "brand/crest-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
 }

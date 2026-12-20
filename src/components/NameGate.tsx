@@ -4,6 +4,7 @@ import { KITS } from '../game/arena'
 import { SKINS, clampSkin, OUTFITS, outfitId } from '../game/skins'
 import type { Outfit } from '../game/skins'
 import { CatIcon } from './SkinShape'
+import { GuildLogo } from './GuildLogo'
 
 const MAX = 16
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, MAX)
@@ -72,7 +73,7 @@ export function NameGate({
     <div className={profile ? 'wardrobe shade' : 'app name-gate wardrobe'}>
       <form className="outfitter" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="outfit-title">
         <section className="look">
-          <div className="crest">✦ &nbsp; GUILD BOUND &nbsp; ✦</div>
+          <GuildLogo />
           <div className="turntable">
             <button type="button" aria-label="Turn left" onClick={() => setTurn((t) => t - 1)}>
               ‹

@@ -52,7 +52,7 @@ async def lifespan(_app):
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
 
-app = FastAPI(title="UMTC Campus Sim Multiplayer Server", lifespan=lifespan)
+app = FastAPI(title="Guild Bound Multiplayer Server", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,

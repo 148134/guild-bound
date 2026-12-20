@@ -23,6 +23,7 @@ import { emoteAsset } from './game/emotes'
 import { useNeighborhood } from './game/useNeighborhood'
 import { PhoneMenu, usePhoneLayout } from './components/PhoneMenu'
 import { GameStats } from './components/GameStats'
+import { GuildLogo } from './components/GuildLogo'
 import { Joystick } from './components/Joystick'
 import { useVoice } from './game/useVoice'
 import { VoiceControls } from './components/VoiceControls'
@@ -434,7 +435,7 @@ function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile
   return (
     <div className={phone ? 'app game-app phone' : 'app game-app'}>
       {!phone && <header className="app-header game-header">
-        <h1>UMTC Campus Sim</h1>
+        <h1><GuildLogo /></h1>
         {stats}
         {travel}
       </header>}
@@ -443,6 +444,7 @@ function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile
         {phone && !modal && !wardrobe && !transitioning && <>
           {!fighter && phase === 'free' && <div className="phone-travel">{travel}</div>}
           <PhoneMenu live={voice.enabled && !voice.muted}>
+            <GuildLogo />
             {stats}
             {voiceSlot}
           </PhoneMenu>
@@ -468,7 +470,7 @@ function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile
             <div className="hunt-card">
               <img alt="" src={`${import.meta.env.BASE_URL}aling-belen.webp`} />
               <div>
-                <small>UMTC Campus Sim · Solo hunt</small>
+                <small>Guild Bound · Solo hunt</small>
                 <h2 id="hunt-title">{phase === 'caught' ? 'You died!' : phase === 'dawn' ? 'You survived' : 'Aling Belen'}</h2>
                 <p>{phase === 'caught' ? `Aling Belen caught you after ${Math.floor(huntRef.current?.elapsed ?? 0)} seconds.`
                   : phase === 'dawn' ? 'The sun is up. Aling Belen has gone home for breakfast.'
