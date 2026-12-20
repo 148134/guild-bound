@@ -108,7 +108,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, o
         const hint = skill ? [skill.name, skill.power && skill.power + ' damage',
           skill.heal && '+' + skill.heal + ' HP', skill.shield && skill.shield + 's shield',
           skill.stun && skill.stun + 's stun', ult && ultimate.wind + 's charge',
-          (skill.cd + 's cooldown')].filter(Boolean).join(' · ') : dash ? 'Two dashes · recharge together after 2.5s' : m.description
+          (skill.cd + 's cooldown')].filter(Boolean).join(' · ') : dash ? 'Two dashes · recharge together after 0.5s' : m.description
         const disabled = cleared || down || stunned || cd > 0 || (!!fighter.cast && !dash)
         return <button key={m.id} type="button" title={hint} className={ult ? 'ultimate-key' : undefined}
           style={ult && !disabled ? {borderColor:kit.color, color:kit.color} : undefined} disabled={disabled}

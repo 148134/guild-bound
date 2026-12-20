@@ -10,6 +10,7 @@ from .kits import KITS, aim, distance, in_blast, point, push_away
 
 ARENA_ROOM = "umtc-court"
 RESPAWN_SECONDS = 3.0
+DASH_RECHARGE_SECONDS = 0.5
 MAX_HP = 100
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
@@ -200,11 +201,11 @@ class Arena:
             f.block_until = now + (1.55 if kit["role"] == "Tank" else 1.15)
             return self.effect(gid, move, origin, origin, "guard")
         if move == "dodge":
-            # Bank the second dash indefinitely. Quick double taps extend the burst.
+            # Refresh the burst so fast double taps can't bank immunity across recharges.
             f.cast = None
-            f.dodge_until = max(now, f.dodge_until) + .38
+            f.dodge_until = now + .38
             if f.dash_spent:
-                f.cooldowns[move] = now + 2.5
+                f.cooldowns[move] = now + DASH_RECHARGE_SECONDS
             f.dash_spent = not f.dash_spent
             return self.effect(gid, move, origin, origin, "dash")
 

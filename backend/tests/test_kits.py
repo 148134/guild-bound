@@ -24,14 +24,23 @@ class CombatTest(unittest.TestCase):
         return self.arena.act(self.players, who, move)
 
     def test_double_dash(self):
-        for expected in (1, 0):
-            self.assertEqual(self.act("dodge")["outcome"], "dash")
-            self.assertEqual(self.arena.snapshot(self.players)["fighters"]["a"]["dashes"], expected)
-            self.clock.return_value += .2
+        def state():
+            return self.arena.snapshot(self.players)["fighters"]["a"]
+
+        self.assertEqual(self.act("dodge")["outcome"], "dash")
+        self.assertEqual(state()["dashes"], 1)
+        self.assertEqual(state()["cooldowns"]["dodge"], 0)
+        self.clock.return_value = 100.1
+        self.assertEqual(self.act("dodge")["outcome"], "dash")
+        self.assertEqual(state()["dashes"], 0)
+        self.assertEqual(state()["cooldowns"]["dodge"], 500)
+        self.clock.return_value = 100.599
+        self.assertEqual(state()["dodgeMs"], 0)
         self.assertIsNone(self.act("dodge"))
-        self.clock.return_value = 102.71
-        self.assertEqual(self.arena.snapshot(self.players)["fighters"]["a"]["dashes"], 2)
-        self.assertIsNotNone(self.act("dodge"))
+        self.clock.return_value = 100.6
+        self.assertEqual(state()["dashes"], 2)
+        self.assertEqual(state()["cooldowns"]["dodge"], 0)
+        self.assertEqual(self.act("dodge")["outcome"], "dash")
 
     def test_beam_locks_aim_and_pierces_without_raid(self):
         self.assertEqual(self.act("ultimate")["outcome"], "charge")
