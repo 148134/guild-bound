@@ -8,6 +8,8 @@ import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { UltimateBackdrop } from './UltimateBackdrop'
 import { AimMark, ChargePose, FallingStar } from './Ultimate'
 import { CANTEEN, isArena, KITS } from '../game/arena'
+import { paintSkills, startSkill } from '../game/skillFx'
+import type { SkillFx } from '../game/skillFx'
 import type { CastClock } from '../game/camera'
 import { advanceShake, cameraSize, combatImpulse, REVEAL_MS, ultimatePortrait } from '../game/camera'
 import { NameLabel, SPRITE_H, SkinShape } from './SkinShape'
@@ -297,6 +299,9 @@ const Mover = memo(function Mover({ id, skin, name, color, underline, bold, regi
 
 export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaEffects = [], arenaNow = 0, keeper, room, posRef, dirRef, remotesRef, name, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const overlayRef = useRef<SVGSVGElement>(null)
+  const skills = useRef<SkillFx[]>([])
   const [, rerender] = useReducer((n: number) => n + 1, 0)
   const [popups, setPopups] = useState<Popup[]>([])
   const shakeRef = useRef({ t: 0, dur: 1, amp: 0, ox: 0, oy: 0 })
@@ -337,6 +342,16 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       if (prefersReducedMotion()) continue
       const direction = Math.sign(event.destination.x - event.origin.x) || 1
       const started = performance.now()
+      const fx = startSkill(event, started)
+      if (fx) {
+        const active = skills.current
+        active.push(fx)
+        // Bound simultaneous spells in crowded rooms, keeping signature moves longest.
+        if (active.length > 12) {
+          const basic = active.findIndex(f => f.event.move !== 'ultimate')
+          active.splice(Math.max(0,basic),1)
+        }
+      }
       if (event.outcome !== 'charge' && event.outcome !== 'heal' && event.move !== 'block' && event.move !== 'dodge') combatPoses.current.set(event.attacker === myId ? ME : event.attacker, { started, dir: direction, hit: false })
       if (event.target && event.damage) combatPoses.current.set(event.target === myId ? ME : event.target, {
         started, dir: direction, hit: true,
@@ -384,7 +399,14 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     if (!svg) return
     // Use local layout dimensions, which stay in game axes even when CSS rotates a phone.
     const measure = () => {
-      const size = cameraSize(svg.clientWidth, svg.clientHeight)
+      const w = svg.clientWidth, h = svg.clientHeight
+      const size = cameraSize(w, h)
+      const canvas = canvasRef.current
+      if (canvas && w && h) {
+        const ratio = Math.min(window.devicePixelRatio || 1, 1440/w, 900/h)
+        canvas.width = Math.round(w*ratio)
+        canvas.height = Math.round(h*ratio)
+      }
       setView(prev => prev.viewW === size.viewW && prev.viewH === size.viewH ? prev : size)
     }
     measure()
@@ -463,7 +485,9 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
         const opacity = String(Math.min(1, Math.max(0, Math.min(margin, vertical) / 6)))
         if (label.style.opacity !== opacity) label.style.opacity = opacity
       }
-      svgRef.current?.setAttribute('viewBox', `${x} ${y} ${vw} ${vh}`)
+      const box = `${x} ${y} ${vw} ${vh}`
+      svgRef.current?.setAttribute('viewBox', box)
+      overlayRef.current?.setAttribute('viewBox', box)
       return {x, y, w:vw, h:vh}
     }
     if (camRef.current.roomId !== room.id) {
@@ -492,7 +516,10 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       if (s.t > 0) advanceShake(s, dt)
       const view = apply()
       const portrait = clock && closeUp ? ultimatePortrait(clock, now, view, target) : undefined
-      if (clock) svgRef.current?.style.setProperty('--ult-focus', String(portrait?.focus ?? 0))
+      const focus = portrait?.focus ?? 0
+      if (clock) svgRef.current?.style.setProperty('--ult-focus', String(focus))
+      if (overlayRef.current) overlayRef.current.style.opacity = String(1-focus)
+      if (canvasRef.current) paintSkills(canvasRef.current, skills.current, view, now, reduced ? 1 : focus)
 
       for (const id of nodes.current.keys()) {
         const e = lookup(id)
@@ -550,7 +577,8 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   // Keep the same keyed Mover and its live pose on top of the court while charging.
   const drawOrder = localCast ? [...order.filter(key => key !== ME), ME] : order
 
-  return (
+  const layer = {position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'} as const
+  return <>
     <svg
       ref={svgRef}
       className={boss && boss.stage !== 'cleared' ? 'room-svg raid-active' : 'room-svg'}
@@ -563,7 +591,6 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
       <image className="campus-map" href={`${import.meta.env.BASE_URL}maps/neighborhood/${room.id}.webp`} width={WORLD_W} height={WORLD_H} preserveAspectRatio="none" />
       <AfterDark room={room.id} />
       {casts.map(({key,cast,skin}) => <AimMark key={key} cast={cast} skin={skin} />)}
-      {boss && <BossWarning boss={boss} />}
 
       {room.doors.filter(d => !selfFighter || (nearby?.kind === 'door' && nearby.id === d.id)).map((d) => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
@@ -580,12 +607,6 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
         </g>
       ))}
       {drawOrder.map((k) => byKey.get(k))}
-      <g className={localCast ? 'ult-labels' : undefined}>
-        {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
-          <FallingStar key={key} cast={cast} skin={skin} />)}
-        {arenaEffects.map(e => <FightEffect key={e.id} effect={e} />)}
-        {boss && <QuizOrbs boss={boss} />}
-      </g>
       {keeper && (
         <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">
           <ellipse cy={11} rx={20} ry={6} fill="#280513" opacity={0.7} />
@@ -593,5 +614,15 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
         </g>
       )}
     </svg>
-  )
+    {isArena(room.id) && <>
+      <canvas ref={canvasRef} style={layer} aria-hidden="true" />
+      <svg ref={overlayRef} style={layer} aria-hidden="true" viewBox={`0 0 ${viewW} ${viewH}`}>
+        {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
+          <FallingStar key={key} cast={cast} skin={skin} />)}
+        {arenaEffects.map(e => <FightEffect key={e.id} effect={e} />)}
+        {boss && <BossWarning boss={boss} />}
+        {boss && <QuizOrbs boss={boss} />}
+      </svg>
+    </>}
+  </>
 }

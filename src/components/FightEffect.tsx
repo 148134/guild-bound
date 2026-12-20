@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { motion } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import type { ArenaEffect } from '../game/arena'
 import { Detonation } from './Ultimate'
 import { BOSS_ID, MIMING_ID, isBoss, KITS } from '../game/arena'
@@ -280,6 +280,7 @@ const face = (v: Vec) => ({ x: v.x, y: v.y - 19 })
 
 /** Cosmetic layers only; attack, damage, stun, and KO come from the existing server event. */
 export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
+  const reduced = useReducedMotion()
   if (e.outcome === 'charge') return null // Fighter.cast owns the interruptible windup.
   const kit = e.skin == null ? undefined : KITS[e.skin]
   const release = e.outcome === 'release' || (e.move === 'blast' && !e.target)
@@ -301,15 +302,15 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
       add('mana-burst',origin,125,0,false,530)
       add('plasma-explosion',target,148,50,false,720)
     } else if (kit?.ultimate.kind === 'meteor') {
-      add('dirt-explosion',target,245,0,false,880)
+      add(e.skin === 7 ? 'plasma-explosion' : 'ground-slam',target,176,0,false,630)
       add('small-explosion',target,200,10,false,670)
       add('firework-burst',target,230,110,false,800)
     } else if (kit?.ultimate.kind === 'bloom') {
       add('divine-shield',origin,195,0,false,920)
-      add('achievement',impact,130,60,false,820)
+      add('mana-burst',impact,116,60,false,640)
     } else {
       add(e.skin === 4 ? 'frost-nova' : 'ground-slam',origin,285,0,false,900)
-      add(e.skin === 4 ? 'snowflake-burst' : 'dirt-explosion',origin,235,60,false,850)
+      add(e.skin === 4 ? 'snowflake-burst' : 'firework-burst',origin,184,60,false,780)
     }
   } else if (e.move === 'ultimate' || e.move === 'blast') {
     if (e.damage) add('crit-hit',impact,95,0,true,390)
@@ -385,10 +386,10 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
         <path fill="#fff6ce" d="M-90 -43C-128 34 -23 62 72 29L101 12C7 43 -103 32 -90 -43Z" />
       </g>
     )}
-    {release && <Detonation effect={e} />}
+    {release && (reduced || !kit || e.move === 'blast') && <Detonation effect={e} />}
     {bursts.map((b,i) => <PixelBurst key={i} {...b} />)}
-    {!isBoss(e.attacker) && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>{kit?.slipper.icon ?? '🩴'}</text></motion.g>}
-    {!isBoss(e.attacker) && e.outcome !== 'heal' && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>{kit?.meme.icon ?? '😹'}</text></motion.g>}
+    {!kit && !isBoss(e.attacker) && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>{'🩴'}</text></motion.g>}
+    {!kit && !isBoss(e.attacker) && e.outcome !== 'heal' && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>{'😹'}</text></motion.g>}
     {e.target && <motion.g initial={{ x:e.destination.x,y:e.destination.y-52, opacity:1,scale:.8 }} animate={{ y:e.destination.y-88,opacity:[1,1,0],scale:[.8,1.25,1] }} transition={{duration:.95}}>
       <text textAnchor="middle" fontSize={e.ko?20:15} fontWeight={950} fill={e.outcome==='heal'?'#80ffd1':e.ko?'#ffe66d':e.damage?'#ff9ba2':'#a3edff'} stroke="#29354d" strokeWidth={3.2} paintOrder="stroke">
         {e.outcome==='heal' ? e.heal ? '+' + e.heal : 'WARD' : e.ko?(isBoss(e.target) ? 'CLEAR!' : 'KO!'):e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
