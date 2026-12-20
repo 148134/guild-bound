@@ -79,7 +79,7 @@ export const Shadows = memo(function Shadows({ room }: { room: string }) {
   return (
     <g pointerEvents="none">
       {grove[room]?.map(([x, y, w]) => (
-        <g key={x}>
+        <g key={x} className="tree-shadow" data-y={y}>
           <ellipse cx={x + w * 0.19} cy={y - 2} rx={w * 0.46} ry={w * 0.14} fill="#22163f" opacity=".36" />
           <ellipse cx={x} cy={y - 2} rx={w * 0.2} ry={w * 0.06} fill="#261732" opacity=".5" />
         </g>

@@ -18,6 +18,7 @@ import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import { BossLayer, BossWarning, QuizOrbs, JAY_FRAMES, MIMING_FRAMES } from './BossLayer'
 import type { Monster } from '../game/field'
 import { Critter, Plant, Shadows, plants } from './Meadow'
+import { terrainLens } from '../game/tiltShift'
 import { AfterDark } from './AfterDark'
 import type { ActiveEmote, EmoteMap } from '../game/emotes'
 import { ACTIVITY_SCORE } from '../game/state'
@@ -298,6 +299,9 @@ const Mover = memo(function Mover({ id, skin, outfit, name, color, underline, bo
 
 export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], arena = null, arenaEffects = [], arenaNow = 0, keeper, room, posRef, dirRef, remotesRef, name, outfit, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
+  const sceneryRef = useRef<HTMLCanvasElement>(null)
+  const mapScale = useRef(1)
+  const terrain = `${import.meta.env.BASE_URL}maps/neighborhood/${room.id}.webp`
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const overlayRef = useRef<SVGSVGElement>(null)
   const skills = useRef<SkillFx[]>([])
@@ -405,6 +409,7 @@ export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], aren
     const measure = () => {
       const w = svg.clientWidth, h = svg.clientHeight
       const size = cameraSize(w, h, outside)
+      mapScale.current = Math.min(w / size.viewW, h / size.viewH)
       const canvas = canvasRef.current
       if (canvas && w && h) {
         const ratio = Math.min(window.devicePixelRatio || 1, 1440/w, 900/h)
@@ -474,7 +479,11 @@ export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], aren
     const footprints = svgRef.current?.querySelectorAll<SVGGElement>('.step-dust')
     const recent: {x:number;y:number;at:number}[]=[]
     let prev = {...posRef.current}
-    const trees = svgRef.current?.querySelectorAll<SVGGElement>('.tree-layer,.grain-layer')
+    const trees = svgRef.current?.querySelectorAll<SVGGElement>('.tree-layer,.grain-layer,.tree-shadow')
+    const scenery = sceneryRef.current
+    if (!scenery) return
+    const paintTerrain = terrainLens(scenery, terrain)
+    let lastPosition = ''
     const apply = () => {
       const c = camRef.current
       const s = shakeRef.current
@@ -487,6 +496,17 @@ export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], aren
       const baseY = Math.min(Math.max(c.y - vh / 2, limits.y), edgeY)
       const x = Math.min(edgeX, Math.max(limits.x, baseX + s.ox))
       const y = Math.min(edgeY, Math.max(limits.y, baseY + s.oy))
+      // Match the SVG's xMidYMid meet camera in local (pre-phone-rotation) pixels.
+      // Keep the softened image on its own layer so movement only changes its transform.
+      const position = `scale(${mapScale.current * z}) translate(${-x - vw / 2}px, ${-y - vh / 2}px)`
+      if (position !== lastPosition) {
+        scenery.style.transform = position
+        lastPosition = position
+      }
+      // Follow the smoothed subject as the camera clamps at either end of the map.
+      const focus = Math.max(.25, Math.min(.76, (c.y + cameraLift - 10 - baseY) / vh))
+      const plane = baseY + focus * vh
+      paintTerrain(plane, vh)
       // Fade the entire sign as it scrolls out instead of leaving a sliver at the edge.
       if (labels) for (let i = 0; i < labels.length; i++) {
         const label = labels[i] as SVGGElement
@@ -499,10 +519,16 @@ export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], aren
         if (label.style.opacity !== opacity) label.style.opacity = opacity
       }
       trees?.forEach(tree=>{
-        const tx=Number(tree.dataset.x), ty=Number(tree.dataset.y)
-        const dx=tx-posRef.current.x, dy=ty-posRef.current.y
-        const width=Number(tree.dataset.w)
+        const ty = Number(tree.dataset.y)
+        const width = Number(tree.dataset.w ?? 0)
         const isTree=tree.classList.contains('tree-layer')
+        // Use the visual center of foliage and the ground level of each shadow.
+        const depth = Math.abs(ty - width * (isTree ? .54 : .27) - plane) / vh
+        const blur = depth > .37 ? 'far' : depth > .23 ? 'soft' : 'sharp'
+        if (tree.dataset.focus !== blur) tree.dataset.focus = blur
+        if (tree.classList.contains('tree-shadow')) return
+        const tx = Number(tree.dataset.x)
+        const dx = tx - posRef.current.x, dy = ty - posRef.current.y
         const behind=dy>12 && dy<(isTree?width+21:width*.25+10) && Math.abs(dx)<width*.48
         const opacity=behind?(isTree?'.33':'.44'):'1'
         if(tree.style.opacity!==opacity) tree.style.opacity=opacity
@@ -578,7 +604,7 @@ export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], aren
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [room.id, room.cameraBounds, viewW, viewH, cameraLift, posRef, lookup, reduced, watching, outside])
+  }, [room.id, terrain, room.cameraBounds, viewW, viewH, cameraLift, posRef, lookup, reduced, watching, outside])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current
@@ -621,17 +647,19 @@ export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], aren
   const drawOrder = localCast ? [...order.filter(key => key !== ME), ME] : order
 
   const layer = {position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'} as const
+  const raidActive = boss && boss.stage !== 'cleared'
   return <>
+    <canvas aria-hidden="true" ref={sceneryRef} style={{ width: WORLD_W, height: WORLD_H }}
+      className={raidActive ? 'campus-map raid-active' : 'campus-map'} />
     <svg
       ref={svgRef}
-      className={boss && boss.stage !== 'cleared' ? 'room-svg raid-active' : 'room-svg'}
+      className={raidActive ? 'room-svg raid-active' : 'room-svg'}
       viewBox={`0 0 ${viewW} ${viewH}`}
       preserveAspectRatio="xMidYMid meet"
       onPointerDown={handlePointerDown}
       role="img"
       aria-label={`${room.name}. Click or tap the floor to walk.`}
     >
-      <image className="campus-map" href={`${import.meta.env.BASE_URL}maps/neighborhood/${room.id}.webp`} width={WORLD_W} height={WORLD_H} preserveAspectRatio="none" />
       <AfterDark room={room.id} />
       <Shadows room={room.id}/>
       {outside && !reduced && [0,1,2,3].map(i=><g key={'dust'+i} className="step-dust" style={{opacity:0}} pointerEvents="none">

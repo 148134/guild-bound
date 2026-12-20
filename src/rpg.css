@@ -421,6 +421,15 @@
 .critter {
   cursor: crosshair;
 }
+.tree-layer, .grain-layer, .tree-shadow {
+  transition: filter .23s ease;
+}
+[data-focus="soft"] {
+  filter: blur(1px);
+}
+[data-focus="far"] {
+  filter: blur(2.6px);
+}
 .tree-art,
 .grain-art,
 .flap,
@@ -484,6 +493,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .tree-layer, .grain-layer, .tree-shadow {
+    transition: none;
+  }
   .grain-art,
   .tree-art,
   .mob-bob,

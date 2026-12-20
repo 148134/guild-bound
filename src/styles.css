@@ -59,6 +59,7 @@ body {
 }
 
 .room-svg {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -393,7 +394,6 @@ kbd {
 .hunt-launch:hover { filter: brightness(1.25); }
 .hunt-clock { display: flex; gap: 10px; align-items: center; }
 .hunt-clock button { background: transparent; color: inherit; border: 0; text-decoration: underline; padding: 3px; }
-.night .room-svg > image { filter: brightness(.56) saturate(.7) hue-rotate(-18deg); }
 .night::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
   background: radial-gradient(ellipse, transparent 36%, #08031b9c 100%);
@@ -574,7 +574,6 @@ kbd { background: #29354d; color: white; }
 @keyframes quest-aim { from { left: 0%; } to { left: 100%; } }
 .quest-marker-bob { animation: quest-bob 1.3s ease-in-out infinite alternate; }
 @keyframes quest-bob { to { transform: translateY(-4px); } }
-.brownout-event .room-svg > image { filter: brightness(.67) saturate(.83); }
 @media (prefers-reduced-motion: reduce) { .quest-marker-bob { animation: none; } }
 @media (max-width: 700px), (max-height: 550px) {
   .quest-board { left: 6px; top: 34px; width: min(218px, 40%); gap: 3px; font-size: .7rem; }
@@ -720,11 +719,15 @@ body {
   color:#ffdfa1; letter-spacing:-.04em; text-shadow:0 2px #a14346,0 4px #210e26;
 }
 .game-app .stage { border-radius:9px; border:2px solid #736084; background:#100e20; box-shadow:0 0 0 3px #0b0918,0 12px 40px #0008; }
-.room-svg > .campus-map, .jay-sheet { image-rendering:pixelated; }
-.room-svg > .campus-map { filter:brightness(.9); transition:filter .45s; }
-.night .room-svg > .campus-map { filter:brightness(.64) saturate(.9); }
-.brownout-event .room-svg > .campus-map { filter:brightness(.72) saturate(.82); }
-.stage .room-svg.raid-active > .campus-map { filter:brightness(.55) saturate(.88); }
+.campus-map, .jay-sheet { image-rendering:pixelated; }
+.campus-map {
+  position:absolute; top:50%; left:50%; pointer-events:none;
+  transform-origin:0 0;
+  opacity:.91; transition:opacity .45s, filter .45s;
+}
+.night .campus-map { opacity:.64; filter:saturate(.9); }
+.brownout-event .campus-map { opacity:.72; filter:saturate(.82); }
+.stage .campus-map.raid-active { opacity:.55; filter:saturate(.88); }
 .raid-active .campus-gust { opacity:.57; }
 .raid-active .lurker { display:none; }
 .campus-door rect { fill:#191329ed; stroke:#ecb883; }
@@ -802,7 +805,7 @@ body {
   .arena-entry { bottom:7px; gap:4px; }
 }
 @media(prefers-reduced-motion:reduce) {
-  .room-svg > .campus-map { transition:none; }
+  .campus-map { transition:none; }
   .jay-recoil,.lurker { animation:none; }
   .campus-gust,.ruler-arc { display:none; }
 }
