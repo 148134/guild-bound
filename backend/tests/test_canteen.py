@@ -76,6 +76,13 @@ class CanteenTest(unittest.TestCase):
         self.assertTrue(walkable(**events[1]["push"]))
         self.assertEqual(self.cat.stage, "idle")
 
+    def test_blink_cannot_cross_mimi_or_counter(self):
+        state = self.p["a"].state
+        state.update(x=175, y=266)
+        self.assertEqual(self.a.act(self.p, "a", "dodge")["destination"]["x"], 185)
+        state.update(x=160, y=277, dir={"x": 0, "y": -1})
+        self.assertEqual(self.a.act(self.p, "a", "dodge")["destination"]["y"], 237)
+
     def test_tables_npc_and_respawn(self):
         self.assertFalse(walkable(65,305))
         self.assertFalse(walkable(215,266))

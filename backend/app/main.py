@@ -127,6 +127,7 @@ class Player:
     last_arena_toggle: float = -10.0
     ultimate_until: float = 0.0
     last_arena_action: float = -10.0
+    dash_id: int | None = None
     sig_window: float = 0.0
     sig_count: int = 0
 
@@ -342,11 +343,20 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                             await broadcast_arena(arena)
                         else:
                             await websocket.send_json({"type": "arena_state", "arena": arena.snapshot(manager.rooms.get(room_id, {}))})
-                    elif now - player.last_arena_action >= 0.09:
+                    elif (now - player.last_arena_action >= 0.09 or
+                          (packet.get("move") == "dodge" and player.fighter and player.fighter.dash_spent)):
+                        direction = packet.get("dir") if packet.get("move") == "dodge" else None
+                        if direction is not None:
+                            if not isinstance(direction, dict) or not all(
+                                _is_number(direction.get(k)) and abs(direction[k]) <= 1.01 for k in ("x", "y")
+                            ):
+                                continue
                         player.last_arena_action = now
                         players = manager.rooms.get(room_id, {})
-                        effect = arena.act(players, guest_id, packet.get("move"))
+                        effect = arena.act(players, guest_id, packet.get("move"), direction)
                         if effect is not None:
+                            if effect["outcome"] == "dash" and direction is not None:
+                                player.dash_id = effect["id"]
                             if effect["move"] == "ultimate":
                                 player.ultimate_until = player.fighter.cooldowns["ultimate"]
                             if effect["ko"]:
@@ -413,6 +423,9 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                     break
                 continue
 
+            # Discard coordinates already in flight when the server moved the cat.
+            if player.dash_id is not None and packet.get("dashId") != player.dash_id:
+                continue
             if player.fighter is not None and (player.fighter.hp <= 0 or player.fighter.stun_until > now or player.fighter.cast):
                 continue  # locked while down, stunned or charging
             if player.fighter and arena and arena.food_fight and not arena.in_bounds(state):

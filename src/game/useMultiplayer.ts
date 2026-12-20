@@ -80,6 +80,7 @@ export function useMultiplayer(
     let raf = 0
     let cleanupFx = 0
     let lastSent = ''
+    let dashId: number | undefined
     let structDirty = true // players added/removed/renamed: publish to React right away
     let posDirty = false // only positions moved: publish at a throttled rate
     let lastPublish = 0
@@ -113,7 +114,7 @@ export function useMultiplayer(
       if (!ws || ws.readyState !== WebSocket.OPEN) return
       const p = posRef.current
       const d = dirRef.current
-      const msg = JSON.stringify({ type: 'move', x: r1(p.x), y: r1(p.y), dir: { x: r2(d.x), y: r2(d.y) } })
+      const msg = JSON.stringify({ type: 'move', x: r1(p.x), y: r1(p.y), dir: { x: r2(d.x), y: r2(d.y) }, dashId })
       if (msg === lastSent) return // standing still: send nothing
       lastSent = msg
       ws.send(msg)
@@ -134,6 +135,7 @@ export function useMultiplayer(
 
       socket.onopen = () => {
         retry = 0
+        dashId = undefined
         lastSent = ''
         send() // announce spawn position immediately
         sendTimer = window.setInterval(send, SEND_INTERVAL_MS)
@@ -176,6 +178,21 @@ export function useMultiplayer(
             if (!effect) break
             setArenaEffects(old => old.some(e => e.id === effect.id) ? old : [...old, effect].slice(-48))
             expireEffects()
+            // Snap every viewer to the same landing, bypassing walking interpolation.
+            if (effect.outcome === 'dash' && effect.dir) {
+              const { x, y } = effect.destination
+              if (effect.attacker === myId) {
+                posRef.current = { x, y }
+                dirRef.current = effect.dir
+                dashId = effect.id
+              } else {
+                const remote = remotes.get(effect.attacker)
+                if (remote) {
+                  Object.assign(remote, { x, y, tx: x, ty: y, dir: effect.dir })
+                  posDirty = true
+                }
+              }
+            }
             if (effect.outcome === 'charge' && effect.attacker === myId) {
               posRef.current = { ...effect.origin }
               lastSent = ''
@@ -326,13 +343,13 @@ export function useMultiplayer(
     return true
   }, [roomId, scope, arena])
 
-  const actArena = useCallback((move: ArenaMove) => {
+  const actArena = useCallback((move: ArenaMove, dir?: Vec) => {
     const w = wsRef.current
     const fighter = myId ? arena?.fighters[myId] : undefined
     if (!isArena(roomId) || scope !== roomId || !w || w.readyState !== WebSocket.OPEN || !fighter || fighter.hp <= 0) return false
     const now = performance.now()
     if ((fighter.cast && move !== 'dodge') || fighter.stunUntil > now || (fighter.cooldowns[move] ?? 0) > now) return false
-    w.send(JSON.stringify({ type: 'arena_action', move }))
+    w.send(JSON.stringify({ type: 'arena_action', move, dir }))
     return true
   }, [roomId, scope, arena, myId])
 

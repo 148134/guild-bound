@@ -2,6 +2,7 @@
 Movement coordinates are the existing multiplayer positions; damage, cooldowns,
 status effects and knockout rewards are calculated here, not by the browser.
 """
+import math
 import time
 from dataclasses import dataclass, field
 from .boss import Boss
@@ -11,9 +12,12 @@ from .kits import KITS, aim, distance, in_blast, point, push_away
 ARENA_ROOM = "umtc-court"
 RESPAWN_SECONDS = 3.0
 DASH_RECHARGE_SECONDS = 0.5
+DASH_DISTANCE = 84
 MAX_HP = 100
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
+# Left, right and bottom edges of the court bleachers and pillars in rooms.ts.
+COURT_SOLIDS = ((68, 342, 204), (453, 735, 204), (0, 27, 207), (775, 800, 207))
 
 
 @dataclass
@@ -64,6 +68,13 @@ def fighter_wire(f: Fighter, now: float) -> dict:
 
 def in_court(state: dict | None) -> bool:
     return bool(state and 32 <= state["x"] <= 768 and 217 <= state["y"] <= 433)
+
+
+def court_walkable(x, y):
+    if not (32 <= x <= 768 and 217 <= y <= 433) or math.hypot(x-690, y-240) < 30:
+        return False
+    return all(math.hypot(max(left-x, 0, x-right), y-bottom) >= 14
+               for left, right, bottom in COURT_SOLIDS)
 
 
 class Arena:
@@ -184,7 +195,24 @@ class Arena:
             e["stun"] = True
         return e
 
-    def act(self, players: dict, gid: str, move) -> dict | None:
+    def blink(self, state, direction):
+        """Sweep from the server position, never trusting a client landing point."""
+        dx, dy = direction["x"], direction["y"]
+        length = math.hypot(dx, dy)
+        if not length:
+            dx, dy, length = 0, 1, 1
+        dx, dy = dx / length, dy / length
+        landing = point(state)
+        walkable = canteen.walkable if self.food_fight else court_walkable
+        for step in range(1, DASH_DISTANCE + 1):
+            x, y = state["x"] + step * dx, state["y"] + step * dy
+            if not walkable(x, y):
+                break
+            landing = {"x": x, "y": y}
+        state.update(landing, dir={"x": dx, "y": dy})
+        return landing
+
+    def act(self, players: dict, gid: str, move, direction=None) -> dict | None:
         player = players.get(gid)
         if not isinstance(move, str) or move not in MOVES or player is None or not self.in_bounds(player.state):
             return None
@@ -207,7 +235,8 @@ class Arena:
             if f.dash_spent:
                 f.cooldowns[move] = now + DASH_RECHARGE_SECONDS
             f.dash_spent = not f.dash_spent
-            return self.effect(gid, move, origin, origin, "dash")
+            dest = self.blink(player.state, direction or player.state["dir"])
+            return self.effect(gid, move, origin, dest, "dash", skin=f.skin, dir=player.state["dir"])
 
         skill = kit[move]
         f.cooldowns[move] = now + skill["cd"]

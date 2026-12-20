@@ -45,7 +45,7 @@ export type ArenaState = { kits: boolean; revision: number; fighters: Record<str
 export type ArenaEffect = {
   id: number; attacker: string; target: string | null; move: ArenaMove | 'blast'; damage: number
   origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash' | 'charge' | 'release' | 'heal'; ko: boolean
-  skin?: number; heal?: number; push?: Vec; stun?: boolean; radius?: number
+  skin?: number; heal?: number; push?: Vec; dir?: Vec; stun?: boolean; radius?: number
 }
 const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
 const vec = (v: unknown): v is Vec => !!v && typeof v === 'object' && Number.isFinite((v as Vec).x) && Number.isFinite((v as Vec).y)
@@ -82,7 +82,8 @@ export function decodeArenaEffect(value: unknown): ArenaEffect | null {
     (e.move !== 'blast' && !ARENA_MOVES.some(m => m.id === e.move)) || !vec(e.origin) || !vec(e.destination) ||
     !['miss', 'hit', 'blocked', 'dodged', 'shield', 'guard', 'dash', 'charge', 'release', 'heal'].includes(e.outcome)) return null
   return { ...e, skin: e.skin == null ? undefined : clampSkin(e.skin), heal: count(e.heal),
-    push: vec(e.push) ? e.push : undefined, radius: Math.min(150, count(e.radius)), damage: count(e.damage), ko: e.ko === true }
+    dir: vec(e.dir) ? e.dir : undefined, push: vec(e.push) ? e.push : undefined,
+    radius: Math.min(150, count(e.radius)), damage: count(e.damage), ko: e.ko === true }
 }
 
 function decodeBoss(value: unknown): BossState | null {

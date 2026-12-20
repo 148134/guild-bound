@@ -47,6 +47,13 @@ function warmMap(id: string) {
 }
 const MOVE_KEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright'])
 
+function movementInput(keys: Set<string>, stick: Vec): Vec {
+  return {
+    x: stick.x + Number(keys.has('d') || keys.has('arrowright')) - Number(keys.has('a') || keys.has('arrowleft')),
+    y: stick.y + Number(keys.has('s') || keys.has('arrowdown')) - Number(keys.has('w') || keys.has('arrowup')),
+  }
+}
+
 const sameNearby = (a: Nearby | null, b: Nearby | null) =>
   a === b || (!!a && !!b && a.kind === b.kind && a.id === b.id)
 
@@ -205,6 +212,19 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   const combatAction = (move: ArenaMove) => {
     if (!fighter || phase !== 'free' || dialogueRef.current || transitionRef.current) return
     resumeFightAudio()
+    if (move === 'dodge') {
+      // Sample on press, even during a cast or before the next walking frame.
+      let { x, y } = movementInput(keysRef.current, joyRef.current)
+      const target = targetRef.current
+      if (!x && !y && target) {
+        x = target.x - posRef.current.x
+        y = target.y - posRef.current.y
+      }
+      const length = Math.hypot(x, y)
+      const dir = length ? { x: x / length, y: y / length } : dirRef.current
+      if (actArena(move, dir)) targetRef.current = null
+      return
+    }
     actArena(move)
   }
   const combatKeysRef = useRef({ active: false, action: combatAction })
@@ -387,10 +407,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   useGameLoop((dt) => {
     if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) { neighborhood.tick(dt, false, false); return }
     const current = rooms[roomIdRef.current]
-    const keys = keysRef.current
-
-    let ix = joyRef.current.x + (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0)
-    let iy = joyRef.current.y + (keys.has('s') || keys.has('arrowdown') ? 1 : 0) - (keys.has('w') || keys.has('arrowup') ? 1 : 0)
+    let { x: ix, y: iy } = movementInput(keysRef.current, joyRef.current)
     const keyboard = ix !== 0 || iy !== 0
     let maxStep = Infinity
 
@@ -409,13 +426,11 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
       }
     }
 
-    const dodging = !!fighter && fighter.dodgeUntil > performance.now()
-    if (dodging && ix === 0 && iy === 0) { ix = dirRef.current.x; iy = dirRef.current.y }
     if (ix !== 0 || iy !== 0) {
       const len = Math.hypot(ix, iy)
       ix /= len
       iy /= len
-      const step = Math.min(PLAYER_SPEED * (dodging ? 1.85 : 1) * dt, maxStep)
+      const step = Math.min(PLAYER_SPEED * dt, maxStep)
       const cur = posRef.current
       const next = stepMove(cur, ix * step, iy * step, current)
       if (next === cur) {

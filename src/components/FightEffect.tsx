@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import type { ArenaEffect } from '../game/arena'
 import { Detonation } from './Ultimate'
+import { SkinShape } from './SkinShape'
 import { BOSS_ID, MIMING_ID, isBoss, KITS } from '../game/arena'
 import type { Vec } from '../game/types'
 
@@ -278,6 +279,33 @@ const choose = (ids: readonly FxName[], id: number) => ids[Math.abs(id) % ids.le
 const floor = (v: Vec) => ({ x: v.x, y: v.y + 12 })
 const face = (v: Vec) => ({ x: v.x, y: v.y - 19 })
 
+function BlinkTrail({effect: e}: {effect: ArenaEffect}) {
+  const {origin: a, destination: b, skin = 0} = e
+  const dx = b.x-a.x, dy = b.y-a.y
+  const length = Math.hypot(dx, dy)
+  if (length < 6) return null
+  const angle = Math.atan2(dy,dx)*180/Math.PI
+  const color = KITS[skin].color
+  return <motion.g initial={{opacity:1}} animate={{opacity:0}} transition={{duration:.32,ease:'easeIn'}}>
+    <g transform={`translate(${a.x} ${a.y-9}) rotate(${angle})`}>
+      <path d={`M0 0L${length} -9V9Z`} fill={color} opacity=".36"/>
+      {[-15,-7,0,6,14].map((y,i) =>
+        <path key={y} d={`M${length*(i%3)*.12} ${y}l${length*.7} -1.3L${length} ${y}Z`}
+          fill={i%2 ? color : 'white'}/>)}
+    </g>
+    {[0,.3,.6].map((t,i) => length*(1-t)>14 && (
+      <g key={t} transform={`translate(${a.x+t*dx} ${a.y+t*dy})`} opacity={.28+i*.12}>
+        <SkinShape skin={skin} dir={e.dir}/>
+      </g>
+    ))}
+    <g transform={`translate(${b.x} ${b.y-9}) rotate(${angle})`}>
+      <motion.ellipse rx={9} ry={24} fill="none" stroke={color} strokeWidth={2}
+        initial={{scale:.55}} animate={{scale:1.6,opacity:0}} transition={{duration:.24}}/>
+      <path d="M-8 -17L0 -19L2 -29L4 -19L12 -17L4 -15L2 -6L0 -15Z" fill="#fff"/>
+    </g>
+  </motion.g>
+}
+
 /** Cosmetic layers only; attack, damage, stun, and KO come from the existing server event. */
 export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
   const reduced = useReducedMotion()
@@ -334,8 +362,8 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
     add(choose(['force-field','divine-shield'],e.id),origin,110,0,false,720)
     add('shield-block',origin,85,40,true,520)
   } else if (e.move === 'dodge') {
-    add(choose(['poof','smoke-bomb','heavy-landing'],e.id),origin,110,0,false,620)
-    add('spark-arc',origin,78,30,false,380)
+    add('poof',origin,82,0,false,310)
+    add('heavy-landing',target,94,0,false,330)
   } else if (kit && (kit.role === 'Mage' || kit.role === 'Healer') && e.move === 'slap') {
     add('spark-arc',origin,72,0,true,300)
     add(kit.role === 'Mage' ? 'zap-hit' : 'mana-burst',target,92,105,false,390)
@@ -380,6 +408,7 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
     add('achievement',{x:origin.x,y:origin.y-76},100,360,false,950)
   }
   return <g pointerEvents="none" aria-hidden="true">
+    {e.outcome === 'dash' && !reduced && <BlinkTrail effect={e}/>}
     {e.attacker === BOSS_ID && !e.target && e.move === 'slap' && (
       <g transform={`translate(${e.origin.x} ${e.origin.y-18})`} className="ruler-arc">
         <path fill="#ff7744" d="M-91 -38C-129 29 -48 72 51 44L101 12C43 46 -114 45 -91 -38Z" />

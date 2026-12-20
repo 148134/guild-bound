@@ -42,6 +42,25 @@ class CombatTest(unittest.TestCase):
         self.assertEqual(state()["cooldowns"]["dodge"], 0)
         self.assertEqual(self.act("dodge")["outcome"], "dash")
 
+    def test_blink_moves_immediately_and_can_reverse(self):
+        first = self.arena.act(self.players, "a", "dodge", {"x": .3, "y": -.4})
+        self.assertEqual(first["origin"], {"x": 400, "y": 310})
+        self.assertAlmostEqual(first["destination"]["x"], 450.4)
+        self.assertAlmostEqual(first["destination"]["y"], 242.8)
+        self.assertEqual(self.players["a"].state["x"], first["destination"]["x"])
+        second = self.arena.act(self.players, "a", "dodge", {"x": -.3, "y": .4})
+        self.assertEqual(second["origin"], first["destination"])
+        self.assertAlmostEqual(second["destination"]["x"], 400)
+        self.assertAlmostEqual(second["destination"]["y"], 310)
+        self.assertIsNone(self.act("dodge"))
+
+    def test_blink_stops_at_court_obstacles(self):
+        state = self.players["a"].state
+        state.update(x=650, y=240)
+        self.assertEqual(self.act("dodge")["destination"]["x"], 660)
+        state.update(x=170, y=270, dir={"x": 0, "y": -1})
+        self.assertEqual(self.act("dodge")["destination"]["y"], 218)
+
     def test_beam_locks_aim_and_pierces_without_raid(self):
         self.assertEqual(self.act("ultimate")["outcome"], "charge")
         self.assertIsNone(self.act("slap"))
@@ -106,7 +125,7 @@ class CombatTest(unittest.TestCase):
         events = self.arena.tick_boss(p)
         self.assertEqual([e["outcome"] for e in events], ["miss", "hit", "dodged", "blocked"])
         self.assertEqual(p["a"].state["x"], 322)
-        self.assertEqual(p["b"].state["x"], 450)
+        self.assertEqual(p["b"].state["x"], 534)  # blinked 84, no extra knockback
         self.assertEqual(p["d"].state["x"], 458)
         self.assertEqual(boss.stage, "idle")
         self.assertFalse(self.arena.tick_boss(p))
