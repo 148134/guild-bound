@@ -1,2 +1,0 @@
-/* Replace the old ".name-card .skin-slot svg" rule in src/styles.css with this: */
-.name-card .skin-slot img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
