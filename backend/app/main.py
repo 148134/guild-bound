@@ -3,7 +3,7 @@ import json
 import math
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
@@ -14,6 +14,7 @@ from .emotes import EMOTE_INTERVAL, valid_emote
 from .neighborhood import NeighborhoodEvent
 from .arena import ARENA_ROOM, RESPAWN_SECONDS, Arena, Fighter, new_fighter
 from .canteen import CANTEEN_ROOM
+from .field import Field, RULES, clock
 
 # --- Config -----------------------------------------------------------------
 
@@ -120,6 +121,8 @@ class Player:
     name: str = ""
     skin: int = 0
     state: dict | None = None  # last valid {x, y, dir}; None until first move
+    outfit: int = 0
+    field_ready: dict = field(default_factory=dict)
     last_update: float = 0.0
     last_emote: float = -EMOTE_INTERVAL
     last_event_claim: float = -1.0
@@ -162,7 +165,7 @@ class ConnectionManager:
 
     def snapshot(self, room_id: str, exclude: str) -> list[dict]:
         return [
-            {"guest_id": gid, "name": p.name, "skin": p.skin, **p.state}
+            {"guest_id": gid, "name": p.name, "skin": p.skin, "outfit": p.outfit, **p.state}
             for gid, p in self.rooms.get(room_id, {}).items()
             if gid != exclude and p.state is not None
         ]
@@ -181,6 +184,7 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 neighborhood = NeighborhoodEvent()
+fields = {room: Field(room) for room in RULES['spawns']}
 arenas = {room: Arena(room) for room in (ARENA_ROOM, CANTEEN_ROOM)}
 
 
@@ -201,7 +205,7 @@ async def respawn_fighter(arena: Arena, guest_id: str, player: Player, fighter: 
         await player.ws.send_json({"type": "arena_respawn", "x": state["x"], "y": state["y"]})
     except Exception:
         pass
-    await manager.broadcast(room_id, {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "data": state}, exclude=guest_id)
+    await manager.broadcast(room_id, {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "outfit": player.outfit, "data": state}, exclude=guest_id)
     await broadcast_arena(arena)
 
 
@@ -275,6 +279,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
     player.raid_key = ("id:" + profile if len(profile) == 32 and profile.isalnum()
                        else "name:" + player.name.casefold())
     arena = arenas.get(room_id)
+    meadow = fields.get(room_id)
 
     strikes = 0
     try:
@@ -289,6 +294,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 "online_count": manager.count(room_id),
                 "players": manager.snapshot(room_id, exclude=guest_id),
                 "neighborhood_event": neighborhood.snapshot(),
+                "field": meadow.snapshot(clock()) if meadow else None,
                 "arena": arena.snapshot(manager.rooms.get(room_id, {})) if arena is not None else None,
             }
         )
@@ -323,6 +329,12 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                     packet = json.loads(raw)
                 except ValueError:
                     packet = None
+                if isinstance(packet, dict) and packet.get("type") == "field_attack":
+                    if meadow:
+                        event = meadow.attack(guest_id, player, packet, clock())
+                        if event:
+                            await manager.broadcast(room_id, {"type": "field_hit", "field": event})
+                    continue
                 if isinstance(packet, dict) and packet.get("type") in ("arena_join", "arena_action"):
                     # Safe rooms never accept combat. The Canteen only supports co-op.
                     if arena is None:
@@ -443,11 +455,15 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 continue  # locked while down, stunned or charging
             if player.fighter and arena and arena.food_fight and not arena.in_bounds(state):
                 continue
+            if type(packet.get("outfit")) is int and 0 <= packet["outfit"] <= 2:
+                player.outfit = packet["outfit"]
+            if not player.fighter and type(packet.get("skin")) is int and 0 <= packet["skin"] < SKIN_COUNT:
+                player.skin = packet["skin"]
             player.last_update = now
             player.state = state
             await manager.broadcast(
                 room_id,
-                {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "data": state},
+                {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "outfit": player.outfit, "data": state},
                 exclude=guest_id,
             )
 

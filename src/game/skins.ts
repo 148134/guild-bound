@@ -1,28 +1,7 @@
-
-const BASE = import.meta.env.BASE_URL
-
-export interface SkinDef {
-  label: string
-  /** Transparent PNG sprite in public/skins. */
-  src: string
-  /** Sprite width / height. */
-  aspect: number
-
-}
-
-/** Index in this list is the skin id sent to the server (keep in sync with SKIN_COUNT in backend). */
-export const SKINS: SkinDef[] = [
-
-  { label: 'Ginger', src: `${BASE}skins/cat0.png`, aspect: 119/224 },
-  { label: 'Tuxedo', src: `${BASE}skins/cat1.png`, aspect: 119/224 },
-  { label: 'Alien', src: `${BASE}skins/cat2.png`, aspect: 108/224 },
-  { label: 'Happy', src: `${BASE}skins/cat3.png`, aspect: 120/224 },
-  { label: 'Patch', src: `${BASE}skins/cat4.png`, aspect: 132/224 },
-  { label: 'Kitten', src: `${BASE}skins/cat5.png`, aspect: 104/224 },
-  { label: 'Teary', src: `${BASE}skins/cat6.png`, aspect: 111/224 },
-  { label: 'Tabby', src: `${BASE}skins/cat7.png`, aspect: 110/224 },
-
-]
+export const SKINS = ['Ginger','Tuxedo','Alien','Happy','Patch','Kitten','Teary','Tabby'].map(label => ({label}))
+export const OUTFITS = ['Trail scarf', 'Knight armor', 'Magic gown'] as const
+export type Outfit = 0 | 1 | 2
+export const outfitId = (id: unknown): Outfit => id === 1 || id === 2 ? id : 0
 
 export const clampSkin = (n: unknown) => (Number.isInteger(n) && (n as number) >= 0 && (n as number) < SKINS.length ? (n as number) : 0)
 

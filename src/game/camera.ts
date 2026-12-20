@@ -4,10 +4,10 @@ import { WORLD_W, WORLD_H } from './constants'
 
 // A 46-unit cat should occupy about 9.8% of the screen width (126px at 1289px).
 const ZOOM = 1.7
-export function cameraSize(width: number, height: number) {
+export function cameraSize(width: number, height: number, outdoors = false) {
   const aspect = width > 0 && height > 0 ? width / height : WORLD_W / WORLD_H
   // Keep enough vertical space for the boss and warning circle on very wide phones.
-  const viewW = Math.min(WORLD_W, Math.max(WORLD_W / ZOOM, 160 * aspect))
+  const viewW = Math.min(WORLD_W, Math.max(outdoors ? 572 : WORLD_W / ZOOM, 160 * aspect))
   return { viewW, viewH: Math.min(WORLD_H, viewW / aspect) }
 }
 

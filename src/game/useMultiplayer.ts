@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
+import { outfitId } from './skins'
+import type { Outfit } from './skins'
+import type { FieldMessage, FieldMove } from './field'
 import type { Vec } from './types'
 import type { EmoteId } from './emotes'
 import { useEmotes } from './useEmotes'
@@ -12,6 +15,7 @@ export interface RemotePlayer {
   id: string
   name: string
   skin: number
+  outfit: Outfit
   x: number
   y: number
   dir: Vec
@@ -63,9 +67,14 @@ export function useMultiplayer(
   roomId: string,
   name: string,
   skin: number,
+  outfit: Outfit,
   posRef: MutableRefObject<Vec>,
   dirRef: MutableRefObject<Vec>,
 ) {
+  const appearance = useRef({skin,outfit})
+  appearance.current = {skin,outfit}
+  const fieldRef = useRef<((packet: FieldMessage | null, id: string) => void) | null>(null)
+  const fieldReady = useRef(false)
   const wsRef = useRef<WebSocket | null>(null)
   const emotes = useEmotes(roomId)
   const { receive, trigger } = emotes
@@ -101,6 +110,7 @@ export function useMultiplayer(
     const remotes = new Map<string, Tracked>()
     remotesRef.current = remotes
 
+    fieldReady.current = false
     setScope(roomId)
     setOthers([])
     setArena(null)
@@ -109,17 +119,18 @@ export function useMultiplayer(
     setMyId(null)
     setStatus('connecting')
 
-    const upsert = (id: string, name: string, skin: number, x: number, y: number, dir: Vec, snap: boolean) => {
+    const upsert = (id: string, name: string, skin: number, x: number, y: number, dir: Vec, snap: boolean, outfit: Outfit) => {
       const existing = remotes.get(id)
       if (existing && !snap) {
         existing.tx = x
         existing.ty = y
         existing.dir = dir
-        if (existing.name !== name || existing.skin !== skin) structDirty = true
+        if (existing.name !== name || existing.skin !== skin || existing.outfit !== outfit) structDirty = true
         existing.name = name
         existing.skin = skin
+        existing.outfit = outfit
       } else {
-        remotes.set(id, { id, name, skin, x, y, dir, tx: x, ty: y })
+        remotes.set(id, { id, name, skin, outfit, x, y, dir, tx: x, ty: y })
         structDirty = true
       }
     }
@@ -128,7 +139,7 @@ export function useMultiplayer(
       if (!ws || ws.readyState !== WebSocket.OPEN) return
       const p = posRef.current
       const d = dirRef.current
-      const msg = JSON.stringify({ type: 'move', x: r1(p.x), y: r1(p.y), dir: { x: r2(d.x), y: r2(d.y) }, dashId })
+      const msg = JSON.stringify({ type: 'move', x: r1(p.x), y: r1(p.y), dir: { x: r2(d.x), y: r2(d.y) }, dashId, ...appearance.current })
       if (msg === lastSent) return // standing still: send nothing
       lastSent = msg
       ws.send(msg)
@@ -143,7 +154,7 @@ export function useMultiplayer(
     const connect = () => {
       if (cancelled) return
       const key = isArena(roomId) ? '&raidKey=' + raidKey() : ''
-      const socket = new WebSocket(`${WS_BASE}/ws/${encodeURIComponent(roomId)}?name=${encodeURIComponent(name)}&skin=${skin}${key}`)
+      const socket = new WebSocket(`${WS_BASE}/ws/${encodeURIComponent(roomId)}?name=${encodeURIComponent(name)}&skin=${appearance.current.skin}${key}`)
       ws = socket
       wsRef.current = socket
       let myId: string | null = null
@@ -160,6 +171,7 @@ export function useMultiplayer(
       }
 
       socket.onmessage = (ev) => {
+        if (cancelled || wsRef.current !== socket) return
         let msg: any
         try {
           msg = JSON.parse(ev.data)
@@ -169,17 +181,22 @@ export function useMultiplayer(
         switch (msg.type) {
           case 'welcome':
             myId = msg.guest_id
+            fieldReady.current = !!msg.field
+            if (msg.field) fieldRef.current?.(msg.field, msg.guest_id)
             setStatus('online')
             setMyId(msg.guest_id)
             setArena(isArena(roomId) ? decodeArena(msg.arena) : null)
             setOnline(msg.online_count)
             setNeighborhoodEvent(decodeEvent(msg.neighborhood_event))
-            for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true)
+            for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true, outfitId(p.outfit))
             break
           case 'player_joined':
           case 'player_left':
             if (typeof msg.online_count === 'number') setOnline(msg.online_count)
             if (msg.type === 'player_left' && remotes.delete(msg.guest_id)) structDirty = true
+            break
+          case 'field_hit':
+            if (myId && msg.field) fieldRef.current?.(msg.field, myId)
             break
           case 'arena_state': {
             if (!isArena(roomId)) break
@@ -255,7 +272,7 @@ export function useMultiplayer(
           case 'player_update': {
             if (msg.guest_id === myId) break
             const d = msg.data
-            if (d) upsert(msg.guest_id, msg.name ?? msg.guest_id, msg.skin ?? 0, d.x, d.y, d.dir, false)
+            if (d) upsert(msg.guest_id, msg.name ?? msg.guest_id, msg.skin ?? 0, d.x, d.y, d.dir, false, outfitId(msg.outfit))
             break
           }
         }
@@ -265,6 +282,8 @@ export function useMultiplayer(
         window.clearInterval(sendTimer)
         window.clearInterval(pingTimer)
         if (cancelled) return
+        if (fieldReady.current) fieldRef.current?.(null, '')
+        fieldReady.current = false
         remotes.clear()
         structDirty = true
         wsRef.current = null
@@ -305,7 +324,7 @@ export function useMultiplayer(
         structDirty = false
         posDirty = false
         lastPublish = now
-        setOthers(Array.from(remotes.values(), ({ id, name, skin, x, y, dir }) => ({ id, name, skin, x, y, dir })))
+        setOthers(Array.from(remotes.values(), ({ id, name, skin, outfit, x, y, dir }) => ({ id, name, skin, outfit, x, y, dir })))
       }
       raf = requestAnimationFrame(tick)
     }
@@ -330,7 +349,14 @@ export function useMultiplayer(
         ws.close()
       }
     }
-  }, [roomId, name, skin, posRef, dirRef, receive])
+  }, [roomId, name, posRef, dirRef, receive])
+
+  const attackField = (index: number, move: FieldMove) => {
+    const w = wsRef.current
+    if (!fieldReady.current || !w || w.readyState !== WebSocket.OPEN) return false
+    w.send(JSON.stringify({type:'field_attack', index, move}))
+    return true
+  }
 
   const sendSignal = useCallback((to: string, data: unknown) => {
     const w = wsRef.current
@@ -371,7 +397,7 @@ export function useMultiplayer(
   // Never expose the old room's sprites, identity or fight state on the first render after a door.
   const current = scope === roomId
   return {
-    others: current ? others : [], online: current ? online : null,
+    fieldRef, attackField, others: current ? others : [], online: current ? online : null,
     status: current ? status : WS_BASE ? 'connecting' as const : 'offline' as const,
     myId: current ? myId : null, sendSignal, signalRef, remotesRef, emotes, sendEmote, neighborhoodEvent, eventClaim, claimNeighborhood,
     arena: current ? arena : null, arenaEffects: current ? arenaEffects : [], joinArena, actArena,

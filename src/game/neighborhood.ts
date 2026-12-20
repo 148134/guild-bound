@@ -31,7 +31,7 @@ export const QUESTS = [
     spot("paper-3", N, 540, 260, "📄", "Collect the last page"),
     spot("paper-end", U, 605, 360, "📚", "Submit the project"),
   ] },
-  { id: "delivery", title: "Canteen Rush", icon: "🛍️", reward: 90, detail: "Pick up snacks from Ate Mimi and deliver them across campus.", steps: [
+  { id: "delivery", title: "Canteen Rush", icon: "🛍️", reward: 90, detail: "Pick up snacks from the counter and deliver them across campus.", steps: [
     spot("snacks", N, 280, 286, "🛍️", "Pick up snack orders"),
     spot("snacks-hall", L, 605, 325, "🍜", "Deliver to Landmark Plaza"),
     spot("snacks-court", C, 458, 334, "🥤", "Deliver to the court"),
@@ -51,7 +51,7 @@ export const QUESTS = [
     spot("campus-notebook", U, 622, 251, "📓", "Pick up your notebook"),
     spot("campus-checkin", L, 400, 244, "🎓", "Check in at the landmark"),
   ] },
-  { id: "distraction", title: "Meme Squad", icon: "😹", reward: 60, detail: "Stand by Kuya Pogi at Campus Court and perform three cat emotes.", steps: [
+  { id: "distraction", title: "Meme Squad", icon: "😹", reward: 60, detail: "Stand at the marked spot on Campus Court and perform three cat emotes.", steps: [
     spot("meme-1", C, 650, 279, "😹", "Use an emote here", "emote"),
     spot("meme-2", C, 650, 279, "😹", "Use another emote", "emote"),
     spot("meme-3", C, 650, 279, "😹", "Use one more emote", "emote"),

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { CatIcon } from './SkinShape'
+import type { Outfit } from '../game/skins'
 import { SKINS } from '../game/skins'
 import { ARENA_MOVES, KITS } from '../game/arena'
 import type { Skill, ArenaMode, ArenaEffect, ArenaMove, ArenaState, Fighter } from '../game/arena'
@@ -11,6 +13,7 @@ type Props = {
   status: MultiplayerStatus
   now: number
   effects: ArenaEffect[]
+  outfit: Outfit
   skin: number
   onJoin: (mode: ArenaMode, avatar: number) => void
   onChase?: () => void
@@ -18,7 +21,7 @@ type Props = {
   onMove: (move: ArenaMove) => void
 }
 
-export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, onChase, onJoin, onLeave, onMove }: Props) {
+export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, outfit, onChase, onJoin, onLeave, onMove }: Props) {
   const [avatar, choose] = useState(skin)
   const kit = KITS[fighter?.skin ?? avatar]
   const ultimate = kit.ultimate
@@ -36,7 +39,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, o
   if (!fighter) return (
     <section className="arena-entry" aria-label={canteen ? 'Canteen activities' : 'Campus Court activities'}>
       {arena?.kits && <label className="kit-select" style={{borderColor:kit.color}}>
-        <img src={SKINS[avatar].src} alt="" />
+        <CatIcon skin={avatar} outfit={outfit}/>
         <select aria-label="Combat avatar and class" value={avatar} onChange={e => {
           choose(Number(e.target.value))
           e.currentTarget.blur()

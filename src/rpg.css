@@ -1,0 +1,493 @@
+/* The fitting screen and HUD use game axes, even inside a rotated phone. */
+.wardrobe {
+  --line: #74618a;
+  --gold: #ffdb8c;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  background:
+    linear-gradient(#17102c55, #120e27a8),
+    url('/maps/neighborhood/umtc-campus.webp') center/cover;
+}
+.app.name-gate.wardrobe {
+  width: 100%;
+  height: 100dvh;
+  padding: 0;
+  max-width: none;
+}
+.wardrobe.shade {
+  position: absolute;
+  inset: 0;
+  z-index: 35;
+  background: #100c21b5;
+  backdrop-filter: blur(5px);
+}
+.outfitter {
+  width: min(760px, 94cqw);
+  max-height: 94cqh;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: 39% 1fr;
+  gap: 0;
+  background: #1b182b;
+  border: 2px solid #ffdb8c;
+  border-radius: 14px;
+  box-shadow:
+    0 0 0 5px #20162f,
+    0 20px 60px #100d2380;
+  color: #fff1d8;
+}
+.look,
+.choices {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 14px;
+  padding: clamp(15px, 4cqh, 32px);
+}
+.look {
+  text-align: center;
+  align-items: center;
+  gap: 5px;
+  background:
+    linear-gradient(#0d192f88, #19243822 58%, #171329ee 93%),
+    url('/maps/neighborhood/umtc-campus.webp') center/auto 100%;
+  text-shadow: 0 2px 4px #090715;
+}
+.look strong {
+  font-size: 19px;
+}
+.look small {
+  color: #fff6d7;
+  font-weight: bold;
+}
+.crest {
+  font: bold 12px monospace;
+  letter-spacing: 1.5px;
+  text-shadow: 0 1px 4px #000;
+}
+.turntable {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 8% 0;
+  position: relative;
+}
+.turntable::before {
+  content: '';
+  position: absolute;
+  left: 23%;
+  right: 23%;
+  height: 13%;
+  background: #1e133265;
+  border-radius: 50%;
+  bottom: 1%;
+}
+.turntable .cat-icon {
+  width: 78%;
+  z-index: 1;
+  filter: drop-shadow(0 3px 0 #180d2222);
+}
+.choices h1 {
+  font-size: clamp(20px, 4cqh, 29px);
+  margin: 0;
+  letter-spacing: -0.04em;
+  line-height: 1.15;
+}
+.choices input,
+.outfitter button {
+  color: #ffedc4;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #2d263f;
+  padding: 10px;
+  font: 700 14px system-ui;
+}
+.choices input {
+  color: white;
+  font-size: 16px;
+  background: #100e20;
+}
+.outfitter button {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.turntable button {
+  width: 34px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+  font: 700 26px/1 system-ui;
+  background: #19152de0;
+}
+.fur-grid,
+.garments,
+.save-look {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.fur-grid button {
+  padding: 3px;
+}
+.fur-grid .cat-icon {
+  height: clamp(40px, 11cqh, 74px);
+  display: block;
+  margin: auto;
+  max-width: 100%;
+}
+.garments {
+  grid-template-columns: repeat(3, 1fr);
+}
+.garments button {
+  padding: 10px 2px;
+  font-size: 13px;
+}
+.outfitter button[aria-pressed='true'] {
+  color: #ffecae;
+  background: linear-gradient(#47324b, #765033);
+  border-color: var(--gold);
+  box-shadow: inset 0 0 0 1px var(--gold);
+}
+.save-look {
+  display: flex;
+}
+.save-look button[type='submit'] {
+  flex: 1;
+  color: #271934;
+  background: linear-gradient(#ffe59c, #ffb658);
+  border-color: #fff2c2;
+  box-shadow: 0 3px #b16237;
+}
+.save-look button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.outfitter button:hover:not(:disabled) {
+  border-color: #fff2c2;
+  filter: brightness(1.15);
+}
+.kit-select .cat-icon {
+  width: 32px;
+  grid-row: span 2;
+}
+@media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
+  .app.name-gate.wardrobe {
+    width: 100dvh;
+    height: 100dvw;
+  }
+}
+@container (max-height:480px) {
+  .outfitter {
+    width: min(94cqw, 660px);
+  }
+  .look,
+  .choices {
+    padding: 12px 18px;
+    gap: 7px;
+  }
+  .turntable {
+    margin: 0;
+  }
+  .turntable .cat-icon {
+    max-height: 47cqh;
+  }
+  .choices h1 {
+    font-size: 19px;
+  }
+  .choices input,
+  .choices button {
+    padding: 6px 2px;
+  }
+  .choices input {
+    padding-left: 10px;
+  }
+  .fur-grid {
+    gap: 5px;
+  }
+  .fur-grid button {
+    padding: 1px;
+  }
+  .garments button {
+    font-size: 11px;
+  }
+  .crest {
+    font-size: 10px;
+  }
+}
+@container (max-width:540px) {
+  .outfitter {
+    grid-template-columns: 1fr;
+  }
+  .turntable {
+    margin: 0;
+  }
+  .turntable .cat-icon {
+    max-height: 135px;
+  }
+}
+.game-app .profile-key,
+.field-moves button,
+.xp-flash {
+  color: #fff5cd;
+  border-radius: 10px;
+  border: 1px solid #d8b283;
+  background: linear-gradient(#302641f7, #141029f7);
+  box-shadow:
+    inset 0 1px #fff2,
+    0 2px 0 #100c23,
+    0 5px 9px #17082733;
+  font: 700 13px/1.15 system-ui;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.profile-key {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  text-align: left;
+  z-index: 4;
+  top: 10px;
+  left: 12px;
+  gap: 5px;
+  padding: 6px 10px 6px 5px;
+}
+.profile-key .cat-icon {
+  width: 51px;
+}
+.profile-key > span {
+  display: grid;
+  gap: 3px;
+}
+.profile-key strong {
+  color: #ffda8c;
+}
+.profile-key small {
+  font: 600 10px monospace;
+}
+.track {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: #0e0b1c;
+  overflow: hidden;
+}
+.track i {
+  background: #fb7482;
+  display: block;
+  height: 100%;
+  transition: width 0.23s;
+}
+.track.xp i {
+  background: #5df2cb;
+}
+.stage:has(.profile-key) .quest-board {
+  top: 84px;
+}
+.stage:has(.profile-key) .hud .chip:first-child {
+  display: none;
+}
+.stage:has(.profile-key) .hud {
+  left: auto;
+  align-items: center;
+}
+.stage:has(.field-moves) .hunt-launch {
+  bottom: 105px;
+}
+.field-moves {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 9px;
+  align-items: flex-end;
+  z-index: 4;
+  touch-action: none;
+}
+.field-moves button {
+  width: 69px;
+  height: 70px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  font-size: 12px;
+  touch-action: none;
+  color: #a3f4ed;
+  border-color: currentColor;
+  border-radius: 17px;
+}
+.field-moves button:nth-child(2) {
+  color: #d9bdff;
+}
+.field-moves button:last-child {
+  width: 81px;
+  height: 81px;
+  color: #ffe096;
+  background: linear-gradient(#754832, #281a32);
+}
+.field-moves b {
+  color: #fff4de;
+}
+.field-moves button[aria-disabled='true'] {
+  filter: saturate(0.22) brightness(0.77);
+}
+.field-moves button:active,
+.profile-key:active {
+  transform: translateY(2px);
+}
+.xp-flash {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 16%;
+  transform: translateX(-50%);
+  padding: 7px 15px;
+  pointer-events: none;
+}
+.phone .profile-key {
+  top: var(--top);
+  left: var(--left);
+  padding: 3px 6px 3px 2px;
+  gap: 1px;
+  font-size: 11px;
+}
+.phone .profile-key .cat-icon {
+  width: 37px;
+}
+.phone .profile-key small {
+  font-size: 9px;
+}
+.phone .track {
+  height: 3px;
+}
+.phone .profile-key > span {
+  gap: 2px;
+}
+.phone .stage:has(.profile-key) .phone-travel {
+  left: calc(var(--left) + 151px);
+}
+.phone .stage:has(.profile-key) .quest-board {
+  top: calc(var(--top) + 51px);
+}
+.phone .stage:has(.profile-key) .quest-board.is-hidden {
+  left: var(--left);
+}
+.phone .field-moves {
+  right: var(--right);
+  bottom: var(--bottom);
+  gap: 6px;
+}
+.phone .field-moves button {
+  width: 56px;
+  height: 56px;
+  font-size: 10px;
+  border-radius: 13px;
+}
+.phone .field-moves button:last-child {
+  width: 62px;
+  height: 62px;
+}
+.phone .field-moves button[aria-disabled='false'] small {
+  display: none;
+}
+.phone .stage:has(.field-moves) .hunt-launch {
+  display: none;
+}
+.phone .xp-flash {
+  top: 18%;
+  font-size: 11px;
+  padding: 5px 8px;
+}
+@container (max-width:620px) {
+  .phone .stage:has(.profile-key) .hud {
+    display: none;
+  }
+  .phone .phone-travel .campus-travel {
+    width: 140px;
+    font-size: 11px;
+  }
+}
+.tree-layer,
+.grain-layer {
+  transition: opacity 0.24s;
+}
+.grain-art {
+  filter: saturate(0.82) brightness(0.86);
+}
+.critter {
+  cursor: crosshair;
+}
+.tree-art,
+.grain-art,
+.flap,
+.mob-bob {
+  transform-origin: center bottom;
+  transform-box: fill-box;
+}
+.grain-art {
+  animation: wind 3.1s ease-in-out infinite alternate;
+}
+.tree-art {
+  animation: breeze 5s ease-in-out infinite alternate;
+}
+.mob-bob {
+  animation: hop 1.15s ease-in-out infinite;
+}
+.mob-bob.kind2 {
+  animation: soar 1.25s ease-in-out infinite alternate;
+}
+.flap {
+  animation: wings 0.24s ease-in-out infinite alternate;
+  transform-origin: left center;
+}
+@keyframes hop {
+  0%,
+  70%,
+  100% {
+    transform: none;
+  }
+  76% {
+    transform: scale(1.07, 0.84);
+  }
+  87% {
+    transform: translateY(-3px) scale(0.93, 1.1);
+  }
+}
+@keyframes soar {
+  to {
+    transform: translateY(-4px);
+  }
+}
+@keyframes wings {
+  to {
+    transform: rotate(44deg);
+  }
+}
+@keyframes wind {
+  from {
+    transform: skewX(-3deg);
+  }
+  to {
+    transform: skewX(6deg);
+  }
+}
+@keyframes breeze {
+  from {
+    transform: skewX(-1deg);
+  }
+  to {
+    transform: skewX(1deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grain-art,
+  .tree-art,
+  .mob-bob,
+  .flap {
+    animation: none;
+  }
+}

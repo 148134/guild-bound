@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import type { ArenaEffect } from '../game/arena'
 import { Detonation } from './Ultimate'
+import type { Outfit } from '../game/skins'
 import { SkinShape } from './SkinShape'
 import { BOSS_ID, MIMING_ID, isBoss, KITS } from '../game/arena'
 import type { Vec } from '../game/types'
@@ -279,7 +280,7 @@ const choose = (ids: readonly FxName[], id: number) => ids[Math.abs(id) % ids.le
 const floor = (v: Vec) => ({ x: v.x, y: v.y + 12 })
 const face = (v: Vec) => ({ x: v.x, y: v.y - 19 })
 
-function BlinkTrail({effect: e}: {effect: ArenaEffect}) {
+function BlinkTrail({effect: e,outfit}: {effect: ArenaEffect;outfit?:Outfit}) {
   const {origin: a, destination: b, skin = 0} = e
   const dx = b.x-a.x, dy = b.y-a.y
   const length = Math.hypot(dx, dy)
@@ -295,7 +296,7 @@ function BlinkTrail({effect: e}: {effect: ArenaEffect}) {
     </g>
     {[0,.3,.6].map((t,i) => length*(1-t)>14 && (
       <g key={t} transform={`translate(${a.x+t*dx} ${a.y+t*dy})`} opacity={.28+i*.12}>
-        <SkinShape skin={skin} dir={e.dir}/>
+        <SkinShape outfit={outfit} skin={skin} dir={e.dir}/>
       </g>
     ))}
     <g transform={`translate(${b.x} ${b.y-9}) rotate(${angle})`}>
@@ -307,7 +308,7 @@ function BlinkTrail({effect: e}: {effect: ArenaEffect}) {
 }
 
 /** Cosmetic layers only; attack, damage, stun, and KO come from the existing server event. */
-export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
+export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?:Outfit }) {
   const reduced = useReducedMotion()
   if (e.outcome === 'charge') return null // Fighter.cast owns the interruptible windup.
   const kit = e.skin == null ? undefined : KITS[e.skin]
@@ -408,7 +409,7 @@ export function FightEffect({ effect: e }: { effect: ArenaEffect }) {
     add('achievement',{x:origin.x,y:origin.y-76},100,360,false,950)
   }
   return <g pointerEvents="none" aria-hidden="true">
-    {e.outcome === 'dash' && !reduced && <BlinkTrail effect={e}/>}
+    {e.outcome === 'dash' && !reduced && <BlinkTrail effect={e} outfit={outfit}/>}
     {e.attacker === BOSS_ID && !e.target && e.move === 'slap' && (
       <g transform={`translate(${e.origin.x} ${e.origin.y-18})`} className="ruler-arc">
         <path fill="#ff7744" d="M-91 -38C-129 29 -48 72 51 44L101 12C43 46 -114 45 -91 -38Z" />

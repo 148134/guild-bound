@@ -1,38 +1,80 @@
-import { SKINS, DEFAULT_TAG } from '../game/skins'
-import type { NameTag } from '../game/skins'
+import { DEFAULT_TAG } from '../game/skins'
+import type { NameTag, Outfit } from '../game/skins'
 import { PLAYER_RADIUS } from '../game/constants'
 import type { Vec } from '../game/types'
 
-/** On-screen height of a cat sprite in world px (the collision circle stays PLAYER_RADIUS). */
 export const SPRITE_H = 46
+export const facingRow = (dir: Vec) => Math.round((Math.atan2(Math.abs(dir.x), dir.y) * 4) / Math.PI)
+export const frameBox = (row: number, col: number) => `${56 * col} ${56 * row} 56 56`
 
-/** Draws a player's cat at the current origin: feet rest on the bottom of the collision circle. */
-export function SkinShape({ skin, dir = { x: 0, y: 1 } }: { skin: number; dir?: Vec }) {
-  const s = SKINS[skin] ?? SKINS[0]
-  const h = SPRITE_H
-  const w = h * s.aspect
-  const flip = dir.x < -0.3 // cats face front; mirror them when walking left
+/** Each outfit has five camera angles. Left views mirror the corresponding right angles. */
+export function SkinShape({
+  skin,
+  outfit = 0,
+  dir = { x: 0, y: 1 },
+  frame = 0,
+}: {
+  skin: number
+  outfit?: Outfit
+  dir?: Vec
+  frame?: number
+}) {
   return (
-    <image
-      href={s.src}
-      x={-w / 2}
-      y={PLAYER_RADIUS - h}
-      width={w}
-      height={h}
-      preserveAspectRatio="xMidYMax meet"
-      transform={flip ? 'scale(-1 1)' : undefined}
-      style={{ pointerEvents: 'none' }}
-    />
+    <svg
+      className="cat-cell"
+      data-base={outfit * 5}
+      x={-24}
+      y={PLAYER_RADIUS - 46}
+      width={48}
+      height={48}
+      viewBox={frameBox(outfit * 5 + facingRow(dir), frame)}
+      overflow="hidden"
+      pointerEvents="none"
+      transform={dir.x < 0 ? 'scale(-1 1)' : undefined}
+    >
+      <image
+        href={`${import.meta.env.BASE_URL}rpg/cat${skin}.webp`}
+        width={504}
+        height={840}
+        style={{ imageRendering: 'pixelated' }}
+      />
+    </svg>
+  )
+}
+
+export function CatIcon({
+  skin,
+  outfit,
+  dir,
+  frame,
+}: {
+  skin: number
+  outfit?: Outfit
+  dir?: Vec
+  frame?: number
+}) {
+  return (
+    <svg className="cat-icon" viewBox="-24 -32 48 48" aria-hidden="true">
+      <SkinShape skin={skin} outfit={outfit} dir={dir} frame={frame} />
+    </svg>
   )
 }
 
 /** Name above a character. Shared-skin players get a colored underlined name. */
-export function NameLabel({ name, tag = DEFAULT_TAG, bold = false }: { name: string; tag?: NameTag; bold?: boolean }) {
+export function NameLabel({
+  name,
+  tag = DEFAULT_TAG,
+  bold = false,
+}: {
+  name: string
+  tag?: NameTag
+  bold?: boolean
+}) {
   return (
     <text
       y={PLAYER_RADIUS - SPRITE_H - 5}
       textAnchor="middle"
-      fontSize={10}
+      fontSize={8}
       fontWeight={bold || tag.underline ? 700 : 400}
       fill={tag.color}
       textDecoration={tag.underline ? 'underline' : undefined}

@@ -1,86 +1,137 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { KITS } from '../game/arena'
-import { SKINS, clampSkin } from '../game/skins'
+import { SKINS, clampSkin, OUTFITS, outfitId } from '../game/skins'
+import type { Outfit } from '../game/skins'
+import { CatIcon } from './SkinShape'
 
-const NAME_KEY = 'guildbound:name'
-const SKIN_KEY = 'guildbound:skin'
 const MAX = 16
-
-export interface Profile {
-  name: string
-  skin: number
-}
-
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, MAX)
-
 const read = (key: string) => {
   try {
-    return localStorage.getItem(key)
+    return localStorage.getItem('guildbound:' + key)
   } catch {
     return null
   }
 }
 
-/** A saved name AND skin skips the screen; players from before skins existed get the picker once. */
-export function loadProfile(): Profile | null {
-  const name = clean(read(NAME_KEY) ?? '')
-  const rawSkin = read(SKIN_KEY)
-  if (!name || rawSkin === null) return null
-  return { name, skin: clampSkin(Number(rawSkin)) }
+export interface Profile {
+  name: string
+  skin: number
+  outfit: Outfit
+  // Keep the original quest save when changing the equipped avatar.
+  saveSkin: number
 }
 
-export function NameGate({ onSubmit }: { onSubmit: (p: Profile) => void }) {
-  const [value, setValue] = useState(() => clean(read(NAME_KEY) ?? ''))
-  const [skin, setSkin] = useState(() => clampSkin(Number(read(SKIN_KEY) ?? 0)))
+export function loadProfile(): Profile | null {
+  const name = clean(read('name') ?? '')
+  const raw = read('skin')
+  if (!name || raw === null) return null
+  return {
+    name,
+    skin: clampSkin(Number(raw)),
+    outfit: outfitId(Number(read('outfit'))),
+    saveSkin: clampSkin(Number(read('saveSkin') ?? raw)),
+  }
+}
 
+export function NameGate({
+  profile,
+  onSubmit,
+  onCancel,
+}: {
+  profile?: Profile
+  onSubmit: (p: Profile) => void
+  onCancel?: () => void
+}) {
+  const [value, setValue] = useState(profile?.name ?? '')
+  const [skin, setSkin] = useState(profile?.skin ?? 0)
+  const [outfit, setOutfit] = useState<Outfit>(profile?.outfit ?? 1)
+  const [turn, setTurn] = useState(0)
+  const [frame, setFrame] = useState(0)
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = window.setInterval(() => setFrame((n) => (n % 8) + 1), 105)
+    return () => window.clearInterval(timer)
+  }, [])
   const submit = (e: FormEvent) => {
     e.preventDefault()
     const name = clean(value)
     if (!name) return
+    const next = { name, skin, outfit, saveSkin: profile?.saveSkin ?? skin }
     try {
-      localStorage.setItem(NAME_KEY, name)
-      localStorage.setItem(SKIN_KEY, String(skin))
+      for (const [key, v] of Object.entries(next)) localStorage.setItem('guildbound:' + key, String(v))
     } catch {
-      /* private mode: just don't remember it */
+      /* Continue with this session's choices. */
     }
-    onSubmit({ name, skin })
+    onSubmit(next)
   }
-
+  const angle = (turn * Math.PI) / 4
+  const kit = KITS[skin]
   return (
-    <div className="app name-gate">
-      <form className="name-card" onSubmit={submit}>
-        <h1>UMTC Campus Sim</h1>
-        <label htmlFor="player-name">What’s your name?</label>
-        <input
-          id="player-name"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-          maxLength={MAX}
-          placeholder="Your character's name"
-          autoFocus
-          autoComplete="off"
-        />
-        <span className="skin-label">{SKINS[skin].label} · {KITS[skin].role} · {KITS[skin].ultimate.name}</span>
-        <div className="skin-grid" role="radiogroup" aria-label="Skin">
-          {SKINS.map((s, i) => (
-            <button
-              key={s.label}
-              type="button"
-              role="radio"
-              aria-checked={skin === i}
-              aria-label={s.label + ' · ' + KITS[i].role}
-              title={s.label + ' · ' + KITS[i].role}
-              className={`skin-slot${skin === i ? ' is-selected' : ''}`}
-              onClick={() => setSkin(i)}
-            >
-              <img src={s.src} alt="" draggable={false} />
+    <div className={profile ? 'wardrobe shade' : 'app name-gate wardrobe'}>
+      <form className="outfitter" onSubmit={submit} role="dialog" aria-modal="true" aria-labelledby="outfit-title">
+        <section className="look">
+          <div className="crest">✦ &nbsp; GUILD BOUND &nbsp; ✦</div>
+          <div className="turntable">
+            <button type="button" aria-label="Turn left" onClick={() => setTurn((t) => t - 1)}>
+              ‹
             </button>
-          ))}
-        </div>
-        <button type="submit" disabled={!clean(value)}>
-          Let’s go!
-        </button>
+            <CatIcon skin={skin} outfit={outfit} dir={{ x: Math.sin(angle), y: Math.cos(angle) }} frame={frame} />
+            <button type="button" aria-label="Turn right" onClick={() => setTurn((t) => t + 1)}>
+              ›
+            </button>
+          </div>
+          <strong>
+            {SKINS[skin].label} <span style={{ color: kit.color }}>· {kit.role}</span>
+          </strong>
+          <small>{kit.ultimate.name}</small>
+        </section>
+        <section className="choices">
+          <h1 id="outfit-title">{profile ? 'Cat wardrobe' : 'Create your cat'}</h1>
+          {!profile && (
+            <input
+              aria-label="Player name"
+              autoComplete="off"
+              placeholder="Your name"
+              value={value}
+              maxLength={MAX}
+              onChange={(e) => setValue(e.target.value)}
+              required
+            />
+          )}
+          <div className="fur-grid" role="group" aria-label="Cat and class">
+            {SKINS.map((s, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-pressed={skin === i}
+                aria-label={s.label + ' · ' + KITS[i].role}
+                title={s.label + ' · ' + KITS[i].role}
+                onClick={() => setSkin(i)}
+              >
+                <CatIcon skin={i} outfit={outfit} />
+              </button>
+            ))}
+          </div>
+          <div className="garments" role="group" aria-label="Outfit">
+            {OUTFITS.map((label, i) => (
+              <button key={i} type="button" aria-pressed={outfit === i} onClick={() => setOutfit(outfitId(i))}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="save-look">
+            {onCancel && (
+              <button autoFocus type="button" onClick={onCancel}>
+                Cancel
+              </button>
+            )}
+            <button type="submit" disabled={!clean(value)}>
+              {profile ? 'Save outfit' : 'Enter campus'} &nbsp; →
+            </button>
+          </div>
+        </section>
       </form>
     </div>
   )

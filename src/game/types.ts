@@ -17,16 +17,6 @@ export type DoorDef = {
   to: { roomId: string; spawn: Vec }
 }
 
-export interface NpcDef {
-  id: string
-  name: string
-  pos: Vec
-  radius: number
-  dialogueId: string
-  color: string
-  skin?: number
-}
-
 export type PropKind = 'scenery' | 'tree' | 'signboard' | 'chest'
 
 export interface PropDef {
@@ -35,7 +25,6 @@ export interface PropDef {
   rect: Rect
   solid: boolean
   color?: string
-  interactionId?: string
 }
 
 export interface RoomDef {
@@ -48,7 +37,6 @@ export interface RoomDef {
   spawn: Vec
   props: PropDef[]
   doors: DoorDef[]
-  npcs: NpcDef[]
 }
 
 export interface PlayerState {
@@ -58,26 +46,8 @@ export interface PlayerState {
 }
 
 export interface Nearby {
-  kind: 'door' | 'npc' | 'prop' | 'quest'
+  kind: 'door' | 'quest'
   id: string
   label: string
 }
 
-export interface DialogueChoice {
-  label: string
-  /** Id of the next node, or null to end the conversation. */
-  next: string | null
-}
-
-export interface DialogueNode {
-  speaker: string
-  text: string
-  choices: DialogueChoice[]
-}
-
-export type DialogueTree = Record<string, DialogueNode>
-
-export interface ActiveDialogue {
-  dialogueId: string
-  nodeId: string
-}

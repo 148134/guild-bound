@@ -1,14 +1,24 @@
 # UMTC Campus Sim
 
-An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Visayan Campus. The unofficial after-dark setting pairs meme cats with haunted pixel-art maps. Gusts carry leaves, embers and graded exam sheets through the campus.
+An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Visayan Campus. Explore sunlit university grounds with pixel cats, then take on the after-dark boss arenas. Gusts carry leaves, embers and graded exam sheets through the campus.
 
 ## Explore
 
 - Campus Commons (starting area), Landmark Plaza, Canteen and Campus Court.
-- Walk with WASD/arrows, click/tap the floor, or use the mobile joystick. Use E or the interaction prompt to travel, meet NPCs and complete objectives. The location selector also supports quick travel outside combat and the solo chase.
+- Walk with WASD/arrows, click/tap the floor, or use the mobile joystick. Use E or the interaction prompt to travel and complete objectives. The location selector also supports quick travel outside combat and the solo chase.
 - Meme cat skins, multiplayer emotes, proximity WebRTC voice chat and voice effects remain available.
 - The previous neighborhood and classroom interface/API have been removed. Existing cat profiles and local quest stats remain; missions and shared events are now campus-themed.
 - The camera follows the player as before. All four maps are original generated campus-inspired artwork, not exact architectural representations.
+
+## Wardrobe and outdoor combat
+
+Choose a cat and outfit at first launch. Open **Wardrobe** on the level badge during exploration to rotate the preview or change your look. The cat determines your class. The scarf, knight armor and magic gown are cosmetic. Changes sync over the room connection. The client uses eight directions with pre-rendered orthographic sprites, a follow camera and layered, windblown scenery.
+
+In Campus Commons and Landmark Plaza, use **U** for a basic attack, **I** for a ranged attack and **Space** to dash. On touchscreens, tap a monster or use the action buttons. Step outside red rings to dodge counters. Dewdrops, Puffcaps and Duskwings award 30, 45 and 65 XP. Monsters reappear after 11.5 seconds. The server tracks shared HP and assists. A disconnected player can fight solo until multiplayer connects, when the shared population takes over.
+
+Each level restores your outdoor HP and raises its maximum by 10. Outdoor knockouts return you to spawn. XP stays with the player name in this browser across outfit and class changes. Arena HP and the one-life raid rule are separate.
+
+Both builds use `backend/app/field.json` for patrols and balance. The sprite sheets are included. To rebake them from source, run `node scripts/render-cats.mjs` and `node scripts/render-grove.mjs` with ImageMagick's `convert` installed.
 
 ## Bardagulan at Campus Court
 

@@ -23,26 +23,11 @@ export const rooms: Record<string, RoomDef> = {
     cameraLift: 24,
     bounds: { x: 16, y: 178, w: 768, h: 268 },
     spawn: { x: 400, y: 300 },
-    props: [
-      // Match the tree trunks and red benches in the background; keep the central path open.
-      obstacle('campus-left-tree', 17, 165, 38, 77),
-      obstacle('campus-left-bench', 65, 195, 77, 38),
-      obstacle('campus-left-inner-tree', 126, 162, 24, 48),
-      obstacle('campus-sign', 176, 148, 122, 51),
-      obstacle('campus-back-left-tree', 277, 155, 24, 36),
-      obstacle('campus-back-right-palm', 538, 151, 24, 41),
-      obstacle('campus-right-bench', 665, 196, 84, 40),
-      obstacle('campus-right-tree', 737, 160, 26, 53),
-      obstacle('campus-edge-right-tree', 777, 169, 23, 82),
-    ],
+    props: [],
     doors: [
       exit('umtc-to-landmark', 'UMTC Landmark', 354, 127, 92, 48, UMTC_LANDMARK_ROOM_ID, 400, 305),
       exit('umtc-to-canteen', 'Canteen', 20, 278, 100, 40, UMTC_CANTEEN_ROOM_ID, 360, 290),
       exit('umtc-to-court', 'Campus Court', 343, 414, 114, 30, UMTC_COURT_ROOM_ID, 400, 270),
-    ],
-    npcs: [
-      { id: 'umtc-guide', name: 'Campus Guide', pos: { x: 285, y: 245 }, radius: 16, dialogueId: 'umtc-guide', color: '#9b3349', skin: 2 },
-      { id: 'umtc-rep', name: 'Class Rep', pos: { x: 555, y: 318 }, radius: 16, dialogueId: 'umtc-rep', color: '#e1b74d', skin: 6 },
     ],
   },
   [UMTC_LANDMARK_ROOM_ID]: {
@@ -52,23 +37,13 @@ export const rooms: Record<string, RoomDef> = {
     bounds: { x: 18, y: 150, w: 764, h: 297 },
     spawn: { x: 400, y: 305 },
     props: [
-      // The small UMTC monument is at the back; leave the huge foreground open.
-      obstacle('landmark-sign-and-planter', 252, 150, 279, 72),
-      obstacle('landmark-left-entrance-bed', 0, 176, 65, 31),
-      obstacle('landmark-left-tree', 84, 155, 18, 37),
-      obstacle('landmark-left-center-tree', 147, 148, 19, 29),
-      obstacle('landmark-back-left-tree', 210, 137, 19, 22),
-      obstacle('landmark-center-tree', 284, 139, 19, 24),
-      obstacle('landmark-right-palm-bed', 542, 139, 50, 33),
-      obstacle('landmark-right-tree', 638, 141, 21, 27),
-      obstacle('landmark-right-edge-bed', 737, 166, 63, 45),
+      obstacle('plaza-planter', 303, 118, 194, 35),
     ],
     doors: [
       exit('landmark-to-canteen', 'Canteen', 695, 317, 86, 40, UMTC_CANTEEN_ROOM_ID, 360, 290),
       exit('landmark-to-court', 'Campus Court', 151, 171, 100, 38, UMTC_COURT_ROOM_ID, 400, 270),
       exit('landmark-to-campus', 'UMTC Campus', 78, 397, 108, 31, UMTC_ROOM_ID, 400, 300),
     ],
-    npcs: [],
   },
   [UMTC_CANTEEN_ROOM_ID]: {
     id: UMTC_CANTEEN_ROOM_ID,
@@ -90,9 +65,6 @@ export const rooms: Record<string, RoomDef> = {
       exit('canteen-to-commons', 'Campus Commons', 411, 119, 53, 56, UMTC_ROOM_ID, 400, 300),
       exit('canteen-to-landmark', 'Landmark Plaza', 440, 411, 130, 33, UMTC_LANDMARK_ROOM_ID, 400, 305),
     ],
-    npcs: [
-      { id: 'canteen-ate', name: 'Ate Mimi', pos: { x: 215, y: 266 }, radius: 16, dialogueId: 'canteen-ate', color: '#ff7182', skin: 4 },
-    ],
   },
   [UMTC_COURT_ROOM_ID]: {
     id: UMTC_COURT_ROOM_ID,
@@ -109,9 +81,6 @@ export const rooms: Record<string, RoomDef> = {
     doors: [
       exit('court-to-commons', 'Campus Commons', 353, 135, 94, 67, UMTC_ROOM_ID, 400, 300),
       exit('court-to-landmark', 'Landmark Plaza', 71, 410, 116, 33, UMTC_LANDMARK_ROOM_ID, 400, 305),
-    ],
-    npcs: [
-      { id: 'court-captain', name: 'Kuya Pogi', pos: { x: 690, y: 240 }, radius: 16, dialogueId: 'court-captain', color: '#47c9b5', skin: 1 },
     ],
   },
 }
