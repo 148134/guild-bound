@@ -128,6 +128,7 @@ class Player:
     ultimate_until: float = 0.0
     last_arena_action: float = -10.0
     dash_id: int | None = None
+    raid_key: str = ""
     sig_window: float = 0.0
     sig_count: int = 0
 
@@ -222,7 +223,7 @@ async def boss_loop(arena: Arena):
         for effect in events:
             if effect["ko"]:
                 target = players.get(effect["target"])
-                if target is not None and target.fighter is not None:
+                if target and target.fighter and target.fighter.mode == "pvp":
                     asyncio.create_task(respawn_fighter(arena, effect["target"], target, target.fighter))
             await manager.broadcast(room_id, {"type": "arena_effect", "effect": effect})
         await broadcast_arena(arena)
@@ -268,6 +269,11 @@ async def multiplayer(websocket: WebSocket, room_id: str):
         await websocket.close(code=1008)
         return
     guest_id, player = joined
+    # A guest's connection ID changes on reload and room travel. The browser
+    # supplies a stable anonymous key, which never goes into public snapshots.
+    profile = websocket.query_params.get("raidKey", "")
+    player.raid_key = ("id:" + profile if len(profile) == 32 and profile.isalnum()
+                       else "name:" + player.name.casefold())
     arena = arenas.get(room_id)
 
     strikes = 0
@@ -327,11 +333,18 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                         mode = packet.get("mode", "pvp")
                         if mode not in ("pvp", "raid") or (join is True and arena.food_fight and mode != "raid"):
                             continue
-                        if join is True and player.fighter is None and (mode != "raid" or arena.boss is None or arena.boss.stage != "cleared") and arena.in_bounds(player.state) and now - player.last_arena_toggle >= 3:
+                        if join is True:
                             skin = packet.get("skin", player.skin)
                             if type(skin) is not int or not 0 <= skin < SKIN_COUNT:
                                 continue
-                            player.fighter = new_fighter(mode, skin)
+                            if mode == "raid":
+                                if not arena.join_raid(manager.rooms[room_id], player, skin):
+                                    await websocket.send_json({"type": "arena_state", "arena": arena.snapshot(manager.rooms[room_id])})
+                                    continue
+                            elif player.fighter is None and arena.in_bounds(player.state) and now - player.last_arena_toggle >= 3:
+                                player.fighter = new_fighter(mode, skin)
+                            else:
+                                continue
                             player.fighter.cooldowns["ultimate"] = player.ultimate_until
                             player.last_arena_toggle = now
                             arena.changed()
@@ -361,7 +374,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                                 player.ultimate_until = player.fighter.cooldowns["ultimate"]
                             if effect["ko"]:
                                 target = players.get(effect["target"])
-                                if target is not None and target.fighter is not None:
+                                if target and target.fighter and target.fighter.mode == "pvp":
                                     asyncio.create_task(respawn_fighter(arena, effect["target"], target, target.fighter))
                             await manager.broadcast(room_id, {"type": "arena_effect", "effect": effect})
                             await broadcast_arena(arena)
@@ -426,7 +439,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
             # Discard coordinates already in flight when the server moved the cat.
             if player.dash_id is not None and packet.get("dashId") != player.dash_id:
                 continue
-            if player.fighter is not None and (player.fighter.hp <= 0 or player.fighter.stun_until > now or player.fighter.cast):
+            if player.fighter is not None and (player.fighter.hp <= 0 or player.fighter.raid_result or player.fighter.stun_until > now or player.fighter.cast):
                 continue  # locked while down, stunned or charging
             if player.fighter and arena and arena.food_fight and not arena.in_bounds(state):
                 continue

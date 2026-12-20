@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 from app.arena import Arena, Fighter
 from app.boss import BOSS_ID, MAX_POWER
-from app.canteen import CANTEEN_ROOM, CANTEEN_SPAWNS, MIMING_ID, Miming, push_away, walkable
+from app.canteen import CANTEEN_ROOM, MIMING_ID, Miming, push_away, walkable
 
 
 def player(x, y):
@@ -83,16 +83,14 @@ class CanteenTest(unittest.TestCase):
         state.update(x=160, y=277, dir={"x": 0, "y": -1})
         self.assertEqual(self.a.act(self.p, "a", "dodge")["destination"]["y"], 237)
 
-    def test_tables_npc_and_respawn(self):
+    def test_tables_npc_and_no_raid_respawn(self):
         self.assertFalse(walkable(65,305))
         self.assertFalse(walkable(215,266))
         self.assertFalse(walkable(316,170))
         self.assertTrue(walkable(435,180))
         pos = push_away({"x":220,"y":330},{"x":170,"y":330},78)
         self.assertEqual(pos["x"],137)
-        for i,spawn in enumerate(CANTEEN_SPAWNS):
-            f = self.p["a"].fighter
-            f.hp, f.losses = 0, i+1
-            state = self.a.respawn(self.p["a"],f)
-            self.assertEqual((state["x"],state["y"]),spawn)
-            self.assertTrue(self.a.in_bounds(state))
+        f = self.p["a"].fighter
+        f.hp = 0
+        self.assertIsNone(self.a.respawn(self.p["a"], f))
+        self.assertEqual(f.hp, 0)

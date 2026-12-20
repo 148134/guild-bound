@@ -37,6 +37,11 @@ class Fighter:
     cast: dict | None = None
     ward_until: float = 0.0
     raid_hit_until: float = 0.0
+    raid_result: str | None = None
+
+    @property
+    def in_raid(self):
+        return self.mode == "raid" and self.raid_result is None
 
 
 def new_fighter(mode: str = "pvp", skin: int = 0) -> Fighter:
@@ -55,6 +60,7 @@ def fighter_wire(f: Fighter, now: float) -> dict:
         "cast": {"origin": f.cast["origin"], "destination": f.cast["destination"],
                  "remainingMs": _remaining(f.cast["deadline"], now)} if f.cast else None,
         "mode": f.mode,
+        "raidResult": f.raid_result,
         "wins": f.wins,
         "losses": f.losses,
         "blockMs": _remaining(f.block_until, now),
@@ -83,9 +89,9 @@ class Arena:
         self.food_fight = room_id == canteen.CANTEEN_ROOM
         self.boss_type = canteen.Miming if self.food_fight else Boss
         self.boss_id = self.boss_type.boss_id
-        self.spawns = canteen.CANTEEN_SPAWNS if self.food_fight else SPAWNS
         self.revision = 0
         self.boss: Boss | None = None
+        self.raid_entries: set[str] = set()
 
     def in_bounds(self, state):
         if self.food_fight:
@@ -96,19 +102,46 @@ class Arena:
         self.revision += 1
 
     def sync_boss(self, players: dict):
-        active = any(p.fighter is not None and p.fighter.mode == "raid" for p in players.values())
-        if active and self.boss is None:
-            self.boss = self.boss_type()
+        raiders = [p.fighter for p in players.values() if p.fighter and p.fighter.in_raid]
+        won = self.boss is not None and self.boss.stage == "cleared"
+        if not won and any(f.hp > 0 for f in raiders):
+            if self.boss is None:
+                self.boss = self.boss_type()
+                self.changed()
+            return
+
+        # Keep the result for each viewer until they leave or explicitly play again.
+        # Nobody on the previous results screen belongs to the next encounter.
+        if raiders or self.raid_entries:
+            for f in raiders:
+                f.raid_result = "won" if won else "lost"
+                f.cast = None
+            self.raid_entries.clear()
             self.changed()
-        elif not active and self.boss is not None:
+        if self.boss and not (won and any(p.fighter and p.fighter.raid_result == "won" for p in players.values())):
             self.boss = None
             self.changed()
+
+    def join_raid(self, players, player, skin):
+        self.sync_boss(players)
+        if (player.raid_key in self.raid_entries or not self.in_bounds(player.state)
+                or (player.fighter and not player.fighter.raid_result)):
+            return False
+        if self.boss and self.boss.stage == "cleared":
+            self.boss = None
+        self.raid_entries.add(player.raid_key)
+        player.fighter = new_fighter("raid", skin)
+        self.sync_boss(players)
+        self.changed()
+        return True
 
     def snapshot(self, players: dict) -> dict:
         self.sync_boss(players)
         now = time.monotonic()
         return {
             "revision": self.revision, "kits": True,
+            "raidLocked": [gid for gid, p in players.items()
+                           if getattr(p, "raid_key", None) in self.raid_entries],
             "boss": self.boss.wire(now) if self.boss else None,
             "fighters": {gid: fighter_wire(p.fighter, now) for gid, p in players.items() if p.fighter is not None},
         }
@@ -134,7 +167,7 @@ class Arena:
         player = players[gid]
         for key, other in players.items():
             if key == gid or (player.fighter.mode == "raid" and other.fighter
-                              and other.fighter.mode == "raid" and other.fighter.hp
+                              and other.fighter.in_raid and other.fighter.hp
                               and self.in_bounds(other.state) and distance(player.state, other.state) <= radius):
                 yield key
 
@@ -158,7 +191,7 @@ class Arena:
                 self.boss.defeat()
                 e["ko"] = True
                 for p in players.values():
-                    if p.fighter and p.fighter.mode == "raid":
+                    if p.fighter and p.fighter.in_raid:
                         p.fighter.cast = None
             return e
         player = players[target]
@@ -176,7 +209,7 @@ class Arena:
         e["damage"] = min(f.hp, damage)
         f.hp -= e["damage"]
         if not f.hp:
-            f.down_until = now + RESPAWN_SECONDS
+            f.down_until = now + RESPAWN_SECONDS if f.mode == "pvp" else 0
             f.stun_until = f.block_until = f.dodge_until = 0
             f.cast = None
             f.losses += 1
@@ -218,7 +251,7 @@ class Arena:
             return None
         f = player.fighter
         now = time.monotonic()
-        if (not f or not f.hp or f.stun_until > now or f.cooldowns.get(move, 0) > now
+        if (not f or not f.hp or f.raid_result or f.stun_until > now or f.cooldowns.get(move, 0) > now
                 or (f.cast and move != "dodge")
                 or (f.mode == "raid" and (not self.boss or self.boss.stage == "cleared"))):
             return None
@@ -300,13 +333,14 @@ class Arena:
             events.append(self.effect(self.boss_id, move, pos, pos, radius=boss.blast_radius))
 
         boss.tick(players, now, hit, cast)
+        self.sync_boss(players)
         self.changed()
         return events
 
     def respawn(self, player, fighter: Fighter) -> dict | None:
-        if player.fighter is not fighter or fighter.hp != 0:
+        if player.fighter is not fighter or fighter.mode != "pvp" or fighter.hp != 0:
             return None
-        x, y = self.spawns[(fighter.losses - 1) % len(self.spawns)]
+        x, y = SPAWNS[(fighter.losses - 1) % len(SPAWNS)]
         fighter.hp = MAX_HP
         fighter.down_until = fighter.stun_until = fighter.block_until = fighter.dodge_until = 0
         fighter.shield_until = time.monotonic() + 1.8

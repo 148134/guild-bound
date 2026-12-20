@@ -101,6 +101,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   const neighborhood = useNeighborhood(name + ':' + skin, roomId, posRef, neighborhoodEvent, eventClaim, claimNeighborhood)
   const voice = useVoice({ myId, others, posRef, sendSignal, signalRef })
   const fighter = isArena(roomId) && myId ? arena?.fighters[myId] : undefined
+  const outOfPlay = fighter?.hp === 0 || !!fighter?.raidResult
   const [, setArenaClock] = useState(0)
   const hasFighters = !!arena && Object.keys(arena.fighters).length > 0
   useEffect(() => {
@@ -203,14 +204,14 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
     try { audioRef.current ??= new AudioContext(); void audioRef.current.resume().catch(() => {}) } catch { /* silent if unavailable */ }
   }
   const enterArena = (mode: ArenaMode, avatar: number) => {
-    if (phase !== 'free' || transitioning || dialogueRef.current || fighter) return
+    if (phase !== 'free' || transitioning || dialogueRef.current || (fighter && !fighter.raidResult)) return
     resumeFightAudio()
     neighborhood.stopShot(); clearInput()
     joinArena(true, mode, avatar)
   }
   const exitArena = () => { clearInput(); joinArena(false) }
   const combatAction = (move: ArenaMove) => {
-    if (!fighter || phase !== 'free' || dialogueRef.current || transitionRef.current) return
+    if (!fighter || outOfPlay || phase !== 'free' || dialogueRef.current || transitionRef.current) return
     resumeFightAudio()
     if (move === 'dodge') {
       // Sample on press, even during a cast or before the next walking frame.
@@ -228,7 +229,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
     actArena(move)
   }
   const combatKeysRef = useRef({ active: false, action: combatAction })
-  combatKeysRef.current = { active: !!fighter && phase === 'free', action: combatAction }
+  combatKeysRef.current = { active: !!fighter && !outOfPlay && phase === 'free', action: combatAction }
 
   const resetRun = (start: boolean) => {
     neighborhood.stopShot()
@@ -306,7 +307,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   }
 
   const interact = () => {
-    if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) return
+    if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) return
     if (phase === 'free' && !fighter) {
       const marker = neighborhood.nearby()
       if (marker) {
@@ -346,7 +347,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   closeRef.current = closeDialogue
 
   const moveTo = (p: Vec) => {
-    if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) return
+    if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) return
     targetRef.current = clampToBounds(p, rooms[roomIdRef.current])
   }
 
@@ -405,7 +406,7 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
   }, [])
 
   useGameLoop((dt) => {
-    if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || fighter?.hp === 0 || (fighter?.stunUntil ?? 0) > performance.now()) { neighborhood.tick(dt, false, false); return }
+    if (modal || dialogueRef.current || transitionRef.current || fighter?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) { neighborhood.tick(dt, false, false); return }
     const current = rooms[roomIdRef.current]
     let { x: ix, y: iy } = movementInput(keysRef.current, joyRef.current)
     const keyboard = ix !== 0 || iy !== 0
@@ -566,8 +567,8 @@ function Game({ name, skin, initialRoom }: { name: string; skin: number; initial
         {!modal && !dialogue && !transitioning && (
           <EmoteMenu onEmote={sendEmote} cooling={emotes.cooling} sound={emotes.sound} toggleSound={emotes.toggleSound} />
         )}
-        {!modal && !dialogue && !transitioning && fighter?.hp !== 0 && <Joystick joyRef={joyRef} />}
-        {!modal && !dialogue && !transitioning && fighter?.hp !== 0 && <InteractPrompt nearby={nearby} onInteract={interact} />}
+        {!modal && !dialogue && !transitioning && !outOfPlay && <Joystick joyRef={joyRef} />}
+        {!modal && !dialogue && !transitioning && !outOfPlay && <InteractPrompt nearby={nearby} onInteract={interact} />}
 
         <AnimatePresence>
           {dialogue && activeNode && (

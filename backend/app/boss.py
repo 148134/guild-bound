@@ -68,7 +68,7 @@ class Boss:
         if self.stage == "cleared":
             return
         alive = [(gid, p) for gid,p in players.items() if p.fighter is not None
-                 and p.fighter.mode == "raid" and p.fighter.hp > 0 and p.state is not None]
+                 and p.fighter.in_raid and p.fighter.hp > 0 and p.state is not None]
         if self.stage == "idle" and alive:
             _, target = min(alive, key=lambda t: math.hypot(t[1].state["x"]-self.x, t[1].state["y"]-self.y))
             dx, dy = target.state["x"]-self.x, target.state["y"]-self.y

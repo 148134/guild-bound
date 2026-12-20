@@ -906,3 +906,45 @@ body {
   40% { opacity:1; }
   to { transform:translateY(-13px); opacity:0; }
 }
+
+/* Keep the fight visible while a defeated teammate watches the survivors. */
+.raid-spectator, .raid-finish {
+  position: absolute;
+  inset: 0;
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  padding: 8px;
+}
+.raid-finish { background: radial-gradient(ellipse, #14092759, #090619dc); }
+.raid-spectator { align-items: end; padding-bottom: var(--bottom, 16px); pointer-events: none; }
+.raid-verdict {
+  --result-color: #ff927c;
+  pointer-events: auto;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: linear-gradient(120deg, #301c34f7, #100f24f7);
+  color: #ffedda;
+  border: 2px solid var(--result-color);
+  box-shadow: 0 4px 0 #0b0719, 0 10px 30px #08051680;
+}
+.raid-verdict.victory { --result-color: #7ef7ce; background: linear-gradient(120deg, #14353a, #17102a); }
+.raid-verdict img { width: 52px; height: 52px; border-radius: 9px; border: 1px solid var(--result-color); }
+.raid-verdict strong { display: block; color: var(--result-color); font-size: 1.25rem; text-transform: uppercase; font-weight: 1000; }
+.raid-verdict small { color: #ffd295; font-weight: 800; }
+.raid-verdict span, .raid-verdict small { display: block; font-size: .8rem; }
+.raid-verdict-actions { display: flex; gap: 8px; }
+.raid-verdict-actions .btn { font-size: .83rem; min-height: 38px; padding: 6px 14px; }
+.raid-finish .raid-verdict { flex-direction: column; text-align: center; padding: 18px 32px; }
+.raid-finish .raid-verdict strong { font-size: 2rem; }
+@media (max-height: 520px), (max-width: 720px), (pointer: coarse) {
+  .raid-verdict, .raid-finish .raid-verdict { gap: 8px; padding: 7px 10px; }
+  .raid-verdict img { width: 38px; height: 38px; }
+  .raid-finish .raid-verdict img { display: none; }
+  .raid-verdict strong { font-size: 1rem; }
+  .raid-finish .raid-verdict strong { font-size: 1.45rem; }
+  .raid-verdict span, .raid-verdict small { font-size: .72rem; }
+}

@@ -37,11 +37,12 @@ export type Fighter = {
   dashes: number
   cast?: Cast
   mode: ArenaMode
+  raidResult?: 'won' | 'lost'
   hp: number; wins: number; losses: number
   blockUntil: number; dodgeUntil: number; stunUntil: number; downUntil: number; shieldUntil: number
   cooldowns: Partial<Record<ArenaMove, number>>
 }
-export type ArenaState = { kits: boolean; revision: number; fighters: Record<string, Fighter>; boss: BossState | null }
+export type ArenaState = { kits: boolean; revision: number; fighters: Record<string, Fighter>; boss: BossState | null; raidLocked?: string[] }
 export type ArenaEffect = {
   id: number; attacker: string; target: string | null; move: ArenaMove | 'blast'; damage: number
   origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash' | 'charge' | 'release' | 'heal'; ko: boolean
@@ -51,7 +52,7 @@ const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math
 const vec = (v: unknown): v is Vec => !!v && typeof v === 'object' && Number.isFinite((v as Vec).x) && Number.isFinite((v as Vec).y)
 export function decodeArena(value: unknown): ArenaState | null {
   if (!value || typeof value !== 'object') return null
-  const state = value as { kits?: unknown; revision?: unknown; fighters?: unknown; boss?: unknown }
+  const state = value as { kits?: unknown; revision?: unknown; fighters?: unknown; boss?: unknown; raidLocked?: unknown }
   if (typeof state.revision !== 'number' || !Number.isSafeInteger(state.revision) || !state.fighters || typeof state.fighters !== 'object') return null
   const fighters: Record<string, Fighter> = Object.create(null)
   const now = performance.now()
@@ -64,6 +65,7 @@ export function decodeArena(value: unknown): ArenaState | null {
     const cast = f.cast as Cast | undefined
     fighters[id] = {
       skin: state.kits === true ? clampSkin(f.skin) : undefined,
+      raidResult: f.raidResult === 'won' || f.raidResult === 'lost' ? f.raidResult : undefined,
       dashes: Math.min(2, count(f.dashes)),
       cast: cast && vec(cast.origin) && vec(cast.destination)
         ? { origin: cast.origin, destination: cast.destination, remainingMs: count(cast.remainingMs) } : undefined,
@@ -73,7 +75,8 @@ export function decodeArena(value: unknown): ArenaState | null {
       shieldUntil: now + count(f.shieldMs), cooldowns,
     }
   }
-  return { kits: state.kits === true, revision: state.revision, fighters, boss: decodeBoss(state.boss) }
+  const raidLocked = Array.isArray(state.raidLocked) ? state.raidLocked.filter(id => typeof id === 'string') : []
+  return { kits: state.kits === true, revision: state.revision, fighters, boss: decodeBoss(state.boss), raidLocked }
 }
 export function decodeArenaEffect(value: unknown): ArenaEffect | null {
   if (!value || typeof value !== 'object') return null

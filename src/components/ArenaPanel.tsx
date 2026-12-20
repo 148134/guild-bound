@@ -24,7 +24,8 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, o
   const ultimate = kit.ultimate
   const all = Object.values(arena?.fighters ?? {})
   const pvpCount = all.filter(f => f.mode === 'pvp').length
-  const raidCount = all.filter(f => f.mode === 'raid').length
+  const raidCount = all.filter(f => f.mode === 'raid' && !f.raidResult && f.hp > 0).length
+  const locked = !!myId && arena?.raidLocked?.includes(myId)
   const boss = arena?.boss
   const canteen = !!onChase
   const name = canteen ? 'Miming Hitler' : 'Prof. El Jay'
@@ -44,21 +45,46 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, o
         </select>
         <span style={{color:kit.color}}>{ultimate.icon} {ultimate.name} · {ARENA_MOVES.find(m => m.id === 'ultimate')?.key}</span>
       </label>}
-      <button type="button" className="btn arena-join boss-join" disabled={!ready || boss?.stage === 'cleared'} onClick={() => onJoin('raid', avatar)}>
+      <button type="button" className="btn arena-join boss-join" disabled={!ready || locked} onClick={() => onJoin('raid', avatar)}>
         <img src={portrait} alt="" />
-        {boss?.stage === 'cleared' ? 'Raid cleared' : name + ' · Boss raid'}
+        {locked ? 'Wait for next raid' : name + ' · Boss raid'}
       </button>
       {onChase ? <button type="button" className="btn arena-join" onClick={onChase}>Campus Chase · Play</button>
         : <button type="button" className="btn arena-join" disabled={!ready} onClick={() => onJoin('pvp', avatar)}>
         🥊 {status === 'connecting' ? 'Connecting…' : !arena ? 'Arena offline' : 'Join Bardagulan'}
         </button>}
-      {arena && <small>{raidCount} raiding · {canteen ? 'Co-op' : pvpCount + ' PvP'} · opt-in</small>}
+      {arena && <small>{raidCount} raiding · {canteen ? 'Co-op' : pvpCount + ' PvP'} · 1 life per raid</small>}
     </section>
   )
   const raiding = fighter.mode === 'raid'
   const count = raiding ? raidCount : pvpCount
   const cleared = raiding && boss?.stage === 'cleared'
   const down = fighter.hp <= 0
+  if (raiding && (fighter.raidResult || down)) {
+    const won = fighter.raidResult === 'won'
+    const watching = !fighter.raidResult
+    const alive = raidCount === 1 ? '1 teammate alive' : raidCount + ' teammates alive'
+    return (
+      <section className={watching ? 'raid-spectator' : 'raid-finish'} aria-label="Raid status">
+        <div className={won ? 'raid-verdict victory' : 'raid-verdict'}>
+          <img src={portrait} alt="" />
+          <div role="status">
+            <small>{name}{watching && boss ? ' · ' + boss.hp + '/' + boss.maxHp + ' HP' : ''}</small>
+            <strong>{won ? 'Victory!' : 'Game Over'}</strong>
+            <span>{watching ? alive + ' · Rejoin next raid' : won
+              ? 'Your team beat ' + name + '!' : 'No survivors. The raid has ended.'}</span>
+          </div>
+          <div className="raid-verdict-actions">
+            {!watching && <button type="button" className="btn" disabled={!ready || locked}
+              onClick={() => onJoin('raid', fighter.skin ?? avatar)}>
+              {locked ? 'Wait for next raid' : raidCount ? 'Join new raid' : won ? 'Raid again' : 'Try again'}
+            </button>}
+            <button type="button" className="btn btn-ghost" onClick={onLeave}>Leave</button>
+          </div>
+        </div>
+      </section>
+    )
+  }
   const stunned = fighter.stunUntil > now
   const latest = [...effects].reverse().find(e => e.attacker === myId || e.target === myId)
   const message = cleared ? (canteen ? '🐟 Snacks saved! Leave to explore.' : '🎉 Class dismissed! Leave to explore.') : down
@@ -94,7 +120,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, effects, skin, o
       <div className="arena-health" role="progressbar" aria-valuenow={fighter.hp} aria-valuemin={0} aria-valuemax={100} aria-label="Health">
         <span style={{ width: fighter.hp + '%' }} /><b>{fighter.hp}/100 HP</b>
       </div>
-      <small>{raiding ? `${count} raiding · ${fighter.losses} respawns` : `${fighter.wins} KO · ${fighter.losses} lost · ${count} fighting`}</small>
+      <small>{raiding ? `${count} alive · 1 life` : `${fighter.wins} KO · ${fighter.losses} lost · ${count} fighting`}</small>
       <small className="arena-message" role="status">{message}</small>
     </section>
     <div className="arena-actions" aria-label="Combat controls">

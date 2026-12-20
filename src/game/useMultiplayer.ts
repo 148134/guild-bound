@@ -37,6 +37,20 @@ const POSITION_PUBLISH_MS = 200
 const r1 = (n: number) => Math.round(n * 10) / 10
 const r2 = (n: number) => Math.round(n * 100) / 100
 
+// Keep one raid life across room changes, page refreshes and socket reconnects.
+function raidKey() {
+  try {
+    const key = 'guildbound:raidKey'
+    const saved = localStorage.getItem(key)
+    if (saved && /^[a-f0-9]{32}$/.test(saved)) return saved
+    const id = Array.from(crypto.getRandomValues(new Uint8Array(16)), n => n.toString(16).padStart(2,'0')).join('')
+    localStorage.setItem(key, id)
+    return id
+  } catch {
+    return '' // The server falls back to the guest name without browser storage.
+  }
+}
+
 /**
  * One WebSocket per game room. Reconnects when `roomId` changes (door transitions)
  * and with backoff if the connection drops.
@@ -128,7 +142,8 @@ export function useMultiplayer(
 
     const connect = () => {
       if (cancelled) return
-      const socket = new WebSocket(`${WS_BASE}/ws/${encodeURIComponent(roomId)}?name=${encodeURIComponent(name)}&skin=${skin}`)
+      const key = isArena(roomId) ? '&raidKey=' + raidKey() : ''
+      const socket = new WebSocket(`${WS_BASE}/ws/${encodeURIComponent(roomId)}?name=${encodeURIComponent(name)}&skin=${skin}${key}`)
       ws = socket
       wsRef.current = socket
       let myId: string | null = null
@@ -346,7 +361,7 @@ export function useMultiplayer(
   const actArena = useCallback((move: ArenaMove, dir?: Vec) => {
     const w = wsRef.current
     const fighter = myId ? arena?.fighters[myId] : undefined
-    if (!isArena(roomId) || scope !== roomId || !w || w.readyState !== WebSocket.OPEN || !fighter || fighter.hp <= 0) return false
+    if (!isArena(roomId) || scope !== roomId || !w || w.readyState !== WebSocket.OPEN || !fighter || fighter.hp <= 0 || fighter.raidResult) return false
     const now = performance.now()
     if ((fighter.cast && move !== 'dodge') || fighter.stunUntil > now || (fighter.cooldowns[move] ?? 0) > now) return false
     w.send(JSON.stringify({ type: 'arena_action', move, dir }))

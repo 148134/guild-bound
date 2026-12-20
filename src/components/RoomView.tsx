@@ -309,7 +309,10 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
   const onPopupDone = useCallback((id: number) => setPopups((list) => list.filter((p) => p.id !== id)), [])
 
   const selfFighter = myId ? arena?.fighters[myId] : undefined
-  const raiding = selfFighter?.mode === 'raid'
+  const raiding = selfFighter?.mode === 'raid' && !selfFighter.raidResult
+  const watching = raiding && selfFighter.hp === 0
+    ? Object.entries(arena?.fighters ?? {}).find(([, f]) => f.mode === 'raid' && !f.raidResult && f.hp > 0)?.[0]
+    : undefined
   const reduced = useReducedMotion()
   const localCast = reduced ? undefined : selfFighter?.cast
   const castClock = useRef<CastClock | null>(null)
@@ -502,7 +505,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
 
       const k = 1 - Math.exp(-CAMERA_STIFFNESS * dt)
       const c = camRef.current
-      const target = posRef.current
+      const target = (watching && lookup(watching)) || posRef.current
       c.x += (target.x - c.x) * k
       c.y += (target.y - cameraLift - c.y) * k
 
@@ -534,7 +537,7 @@ export function RoomView({ activeEmotes, questMarkers = [], arena = null, arenaE
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [room.id, room.cameraBounds, viewW, viewH, cameraLift, posRef, lookup, reduced])
+  }, [room.id, room.cameraBounds, viewW, viewH, cameraLift, posRef, lookup, reduced, watching])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current

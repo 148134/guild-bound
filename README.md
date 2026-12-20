@@ -12,7 +12,7 @@ An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Vi
 
 ## Bardagulan at Campus Court
 
-Pick a combat avatar at the court before joining either opt-in mode. Leaving restores your exploration skin. Use **U / I / O** for the three avatar skills, **J** to block, **Space** to dash and **L** for your ultimate. Hold U to repeat the basic attack. The caster gets a short character close-up, then the camera pulls back 350 ms before release. Other players keep their view of the warning area. Enable reduced motion on your device to skip the close-up. Touch controls use the same six skills. Use two dashes before both recharge together in 2.5 seconds. Holding the joystick doesn't block a second finger.
+Pick a combat avatar at the court before joining either opt-in mode. Leaving restores your exploration skin. Use **U / I / O** for the three avatar skills, **J** to block, **Space** to dash and **L** for your ultimate. Hold U to repeat the basic attack. The caster gets a short character close-up, then the camera pulls back 350 ms before release. Other players keep their view of the warning area. Enable reduced motion on your device to skip the close-up. Touch controls use the same six skills. Blink twice before both dashes recharge together in 0.5 seconds. Holding the joystick doesn't block a second finger.
 
 | Avatar | Class | U / I / O | Ultimate |
 | --- | --- | --- | --- |
@@ -27,7 +27,7 @@ Pick a combat avatar at the court before joining either opt-in mode. Leaving res
 
 Beams and meteors lock onto the nearest enemy in reach, or aim along your last movement direction. Step out of the marked area before impact. Charging roots you. A dash cancels your charge and the ultimate stays on cooldown. Tanks block more damage. Healers target the lowest-HP nearby raid member or themselves. In free-for-all PvP, support skills only help the caster. Tuning lives in `backend/app/kits.json` and is shared by both builds.
 
-The server owns HP, cooldowns, targeting and knockout outcomes. Movement uses client-reported positions. After a KO, cats respawn with brief protection. PvP is exclusive to Campus Court. The Canteen offers a separate opt-in co-op raid.
+The server owns HP, cooldowns, targeting and knockout outcomes. Movement uses client-reported positions. After a PvP KO, cats respawn with brief protection. PvP is exclusive to Campus Court. The Canteen offers a separate opt-in co-op raid.
 
 Combat uses 37 animated effects rendered from [Patch's MIT-licensed PixelFX](https://github.com/patch-gg/pixelfx) at commit `5294518ce7c72e48b6100a744596e0acf57f2826`. The transparent atlas is baked from original effects, with outcome-driven visual variants for claw swipes, impacts, cartoon POW, dust and sparks, meme shockwaves, shields and dodges, stuns, KO fireworks and victory confetti. Effects are visual only; no extra damage or scoring. Reduced-motion users receive static frames and no combat camera shake. License and attribution are included in [public/fx/NOTICE.txt](public/fx/NOTICE.txt).
 
@@ -39,6 +39,12 @@ Complete campus missions (Campus Rush, Deadline Dash, Canteen Rush, Campus Hoops
 
 Deploy the updated frontend and backend together. The backend now only accepts `umtc-campus`, `umtc-landmark`, `umtc-canteen`, and `umtc-court`. Old clients must refresh. Proximity voice still uses the existing per-location WebSocket signaling and WebRTC implementation.
 
+### One life per boss raid
+
+At zero HP, you get Game Over and the camera follows a surviving teammate. You can watch or leave to explore. Defeated players cannot heal, attack or rejoin the current fight. Once the team wins or the last survivor falls or leaves, everyone can opt into a fresh round. The two bosses have separate rosters.
+
+Each browser gets one entry per encounter. The game stores an anonymous ID locally so changing avatars, refreshing or leaving and coming back cannot give a player another life. Guests who share a browser profile share a raid entry.
+
 ### Campus Court · Prof. El Jay boss raid
 
 Choose **Boss raid** on the Campus Court to join the shared Pop Quiz
@@ -48,7 +54,7 @@ dodge spreading quiz orbs, and attack during the recovery window for bonus
 damage. After each sweep and orb cycle, El Jay stops for three seconds.
 Watch the countdown and escape the red ring before the knockback blast.
 Blocking reduces both the damage and the push distance. Prof. El Jay has two phases and clears at zero power. Players can
-leave at any time; the raid resets when all participants leave.
+leave at any time. Leaving uses your entry for this round.
 The user-supplied portrait inspired an eight-frame character sheet. Walk frames advance with travel distance, and the swing and warning poses follow the shared server clock.
 
 ### Canteen · Miming Hitler boss raid
