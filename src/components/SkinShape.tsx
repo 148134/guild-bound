@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { DEFAULT_TAG } from '../game/skins'
 import type { NameTag, Outfit } from '../game/skins'
 import { PLAYER_RADIUS } from '../game/constants'
@@ -6,8 +7,29 @@ import type { Vec } from '../game/types'
 export const SPRITE_H = 46
 export const facingRow = (dir: Vec) => Math.round((Math.atan2(Math.abs(dir.x), dir.y) * 4) / Math.PI)
 export const frameBox = (row: number, col: number) => `${56 * col} ${56 * row} 56 56`
+const root = import.meta.env.BASE_URL + 'rpg/'
 
-/** Each outfit has five camera angles. Left views mirror the corresponding right angles. */
+// Source width, left cheek, top, width and chin height in the original cutouts.
+const faces = [
+  [119, 14, 0, 98, 99],
+  [119, 12, 0, 99, 94],
+  [108, 5, 0, 101, 105],
+  [120, 4, 0, 112, 91],
+  [132, 17, 0, 98, 93],
+  [104, 2, 0, 100, 94],
+  [111, 3, 0, 103, 97],
+  [110, 11, 0, 97, 94],
+]
+const rearHeights = [80, 81, 85, 77, 79, 80, 84, 80]
+
+// The collar moves up on each footfall. Use the same phase in preview, world and afterimages.
+export function neck(row: number, frame: number) {
+  const step = ((frame - 1) * Math.PI) / 4
+  const lift = frame ? Math.abs(Math.cos(step)) * 1.8 : 0
+  const lean = frame ? Math.sin(step) * 2.5 : 0
+  return `translate(${[0, 1.8, 2.5, 1.6, 0][row]} ${-2.6 - lift * 1.14}) rotate(${lean} 28 32)`
+}
+
 export function SkinShape({
   skin,
   outfit = 0,
@@ -19,25 +41,95 @@ export function SkinShape({
   dir?: Vec
   frame?: number
 }) {
+  const row = facingRow(dir)
+  const clip = useId()
+  const [w, left, top, width, height] = faces[skin]
+  const back = rearHeights[skin]
   return (
     <svg
-      className="cat-cell"
-      data-base={outfit * 5}
       x={-24}
-      y={PLAYER_RADIUS - 46}
+      y={PLAYER_RADIUS - 49}
       width={48}
-      height={48}
-      viewBox={frameBox(outfit * 5 + facingRow(dir), frame)}
+      height={51}
+      viewBox="0 -7 56 63"
       overflow="hidden"
       pointerEvents="none"
       transform={dir.x < 0 ? 'scale(-1 1)' : undefined}
     >
-      <image
-        href={`${import.meta.env.BASE_URL}rpg/cat${skin}.webp`}
-        width={504}
-        height={840}
-        style={{ imageRendering: 'pixelated' }}
-      />
+      <svg
+        transform="translate(0 -7.8) scale(1 1.15)"
+        className="cat-cell"
+        data-base={outfit * 5}
+        width={56}
+        height={56}
+        overflow="hidden"
+        viewBox={frameBox(outfit * 5 + row, frame)}
+      >
+        <image
+          href={root + 'cat' + skin + '.webp'}
+          width={504}
+          height={840}
+          style={{ imageRendering: 'pixelated' }}
+        />
+      </svg>
+      <defs>
+        <clipPath id={clip}>
+          <path d="M12 4H44V16C44 31 35 34.5 28 34.5S12 31 12 16Z" />
+        </clipPath>
+      </defs>
+      <g className="cat-head" data-facing={row} transform={neck(row, frame)}>
+        <g clipPath={`url(#${clip})`} className="cat-fur">
+          <svg
+            className="face-front"
+            x={14}
+            y={6}
+            width={28}
+            height={29}
+            preserveAspectRatio="none"
+            overflow="hidden"
+            viewBox={`${left} ${top} ${width} ${height}`}
+          >
+            <image href={root + 'faces/front' + skin + '.png'} width={w} height={224} />
+          </svg>
+          <svg
+            className="face-back"
+            x={14}
+            y={7}
+            width={28}
+            height={28}
+            preserveAspectRatio="none"
+            overflow="hidden"
+            viewBox={`31 0 92 ${back}`}
+          >
+            <image href={root + 'faces/back' + skin + '.png'} width={154} height={224} />
+          </svg>
+          <svg
+            className="face-side"
+            x={13}
+            y={5}
+            width={31}
+            height={30}
+            preserveAspectRatio="none"
+            overflow="hidden"
+            viewBox={`${(skin % 4) * 200} ${Math.floor(skin / 4) * 200} 200 200`}
+          >
+            <image href={root + 'faces/profile.webp'} width={800} height={400} />
+          </svg>
+        </g>
+        {outfit === 2 && (
+          <svg
+            className="mage-hat"
+            y={skin === 3 ? -7 : -4}
+            width={56}
+            height={46}
+            preserveAspectRatio="none"
+            overflow="hidden"
+            viewBox={frameBox(row, 0)}
+          >
+            <image href={root + 'hat.webp'} width={56} height={280} style={{ imageRendering: 'pixelated' }} />
+          </svg>
+        )}
+      </g>
     </svg>
   )
 }
@@ -54,7 +146,7 @@ export function CatIcon({
   frame?: number
 }) {
   return (
-    <svg className="cat-icon" viewBox="-24 -32 48 48" aria-hidden="true">
+    <svg className="cat-icon" viewBox="-24 -37 48 53" aria-hidden="true">
       <SkinShape skin={skin} outfit={outfit} dir={dir} frame={frame} />
     </svg>
   )

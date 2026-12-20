@@ -12,7 +12,7 @@ import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import type { CastClock } from '../game/camera'
 import { advanceShake, cameraSize, combatImpulse, REVEAL_MS, ultimatePortrait } from '../game/camera'
-import { facingRow, frameBox, NameLabel, SPRITE_H, SkinShape } from './SkinShape'
+import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import { BossLayer, BossWarning, QuizOrbs, JAY_FRAMES, MIMING_FRAMES } from './BossLayer'
@@ -93,6 +93,7 @@ type CombatPose = { push?: Vec; started: number; dir: number; hit: boolean }
 
 interface Node {
   root: SVGGElement
+  head: SVGGElement | null
   cell: SVGSVGElement | null
   sprite: SVGGElement | null
 }
@@ -121,7 +122,14 @@ function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p:
   const frame = a.amp > .25 && !portrait ? 1 + Math.floor(a.phase*4/Math.PI)%8 : 0
   if (n.cell) {
     const box = frameBox(Number(n.cell.dataset.base)+row, frame)
-    if (n.cell.getAttribute('viewBox') !== box) n.cell.setAttribute('viewBox', box)
+    if (n.cell.getAttribute('viewBox') !== box) {
+      n.cell.setAttribute('viewBox', box)
+      if (n.head) {
+        n.head.dataset.facing = String(row)
+        n.head.setAttribute('transform', neck(row, frame))
+        n.head.querySelector('.mage-hat')?.setAttribute('viewBox', frameBox(row, 0))
+      }
+    }
   }
 
   const lift = Math.abs(Math.sin(a.phase)) // 0 = foot down, 1 = top of the hop
@@ -433,7 +441,7 @@ export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], aren
         anims.current.delete(id)
         return
       }
-      nodes.current.set(id, { root: el, cell: el.querySelector<SVGSVGElement>('.cat-cell'), sprite: el.querySelector<SVGGElement>('.sprite') })
+      nodes.current.set(id, { root: el, head: el.querySelector<SVGGElement>('.cat-head'), cell: el.querySelector<SVGSVGElement>('.cat-cell'), sprite: el.querySelector<SVGGElement>('.sprite') })
       const e = lookup(id)
       if (e) pose(nodes.current, anims.current, id, e, e.dir, 0, performance.now()) // place before first paint
     },

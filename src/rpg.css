@@ -491,3 +491,60 @@
     animation: none;
   }
 }
+
+/* Keep fur smooth even when the clothing and environment use nearest-neighbor sampling. */
+.cat-fur image {
+  image-rendering: auto;
+}
+.cat-head .face-front,
+.cat-head .face-side,
+.cat-head .face-back {
+  display: none;
+}
+.cat-head:is([data-facing='0'], [data-facing='1']) .face-front,
+.cat-head[data-facing='2'] .face-side,
+.cat-head:is([data-facing='3'], [data-facing='4']) .face-back {
+  display: block;
+}
+.cat-head[data-facing='1'] .face-front {
+  transform: translate(4px, 0) scale(0.91, 1);
+}
+.cat-head[data-facing='3'] .face-back {
+  transform: translate(3px, 0) scale(0.91, 1);
+}
+
+.game-mixer {
+  display: grid;
+  gap: 3px;
+  padding: 4px 0 9px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--edge);
+}
+.game-mixer label {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font: 700 12px system-ui;
+}
+.game-mixer input {
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  accent-color: var(--accent);
+  touch-action: none;
+}
+.game-mixer span {
+  text-align: right;
+  font-size: 11px;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.phone .game-mixer {
+  margin-bottom: 6px;
+  gap: 0;
+}
+.phone .emote-panel .emote-grid img {
+  max-height: 35px;
+}

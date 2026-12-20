@@ -18,7 +18,17 @@ In Campus Commons and Landmark Plaza, use **U** for a basic attack, **I** for a 
 
 Each level restores your outdoor HP and raises its maximum by 10. Outdoor knockouts return you to spawn. XP stays with the player name in this browser across outfit and class changes. Arena HP and the one-life raid rule are separate.
 
+The original meme photos provide the front and rear views. Matching side profiles turn with each cat. The head and pixel gear follow the same eight-frame walk cycle.
+
 Both builds use `backend/app/field.json` for patrols and balance. The sprite sheets are included. To rebake them from source, run `node scripts/render-cats.mjs` and `node scripts/render-grove.mjs` with ImageMagick's `convert` installed.
+
+## Music and sound
+
+Tap, click or press a key to start audio. **Daylight** plays while exploring and farming. Joining a boss raid brings in **Last Bell** until the fight ends or you leave. Music dips while you hear nearby players.
+
+Open **😹 Emotes** to adjust **Music** and **Skill FX** separately. Set a slider to zero to mute it. The browser remembers both levels. The emote sound toggle and proximity voice chat work independently.
+
+The two original tracks are included in `public/music`. Run `node scripts/score.mjs` with FFmpeg installed to render them again. Web Audio generates combat sounds as skills fire.
 
 ## Bardagulan at Campus Court
 

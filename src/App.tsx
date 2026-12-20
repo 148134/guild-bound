@@ -17,6 +17,8 @@ import { QuestBoard } from './components/QuestBoard'
 import { ArenaPanel } from './components/ArenaPanel'
 import { ARENA_KEYS, KITS, CANTEEN, isArena, isBoss } from './game/arena'
 import type { ArenaEffect, ArenaMode, ArenaMove } from './game/arena'
+import { useSoundtrack } from './game/sound'
+import type { Soundtrack } from './game/sound'
 import { emoteAsset } from './game/emotes'
 import { useNeighborhood } from './game/useNeighborhood'
 import { PhoneMenu, usePhoneLayout } from './components/PhoneMenu'
@@ -58,12 +60,13 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
   a === b || (!!a && !!b && a.kind === b.kind && a.id === b.id)
 
 export default function App() {
+  const audio = useSoundtrack()
   const [profile, setProfile] = useState<Profile | null>(loadProfile)
   if (!profile) return <NameGate onSubmit={setProfile} />
-  return <Game initialRoom={START_ROOM_ID} profile={profile} save={setProfile} />
+  return <Game audio={audio} initialRoom={START_ROOM_ID} profile={profile} save={setProfile} />
 }
 
-function Game({ profile, save, initialRoom }: { profile: Profile; save: (p: Profile)=>void; initialRoom: string }) {
+function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile: Profile; save: (p: Profile)=>void; initialRoom: string }) {
   const {name,skin,outfit,saveSkin}=profile
   const phone = usePhoneLayout()
   const { state: game } = useGameState()
@@ -118,28 +121,13 @@ function Game({ profile, save, initialRoom }: { profile: Profile; save: (p: Prof
   const [phase, setPhase] = useState<'free' | 'intro' | 'running' | 'caught' | 'dawn'>('free')
   const field = useField(room, name, skin, phase==='free' && !fighter, posRef, dirRef, targetRef, fieldRef, attackField)
   const [seconds, setSeconds] = useState(NIGHT)
-  const audioRef = useRef<AudioContext | null>(null)
+  const inRaid = fighter?.mode === 'raid' && !fighter.raidResult && arena?.boss?.stage !== 'cleared'
+  const hearingVoice = voice.hearing > 0
+  useEffect(() => audio.setScene(inRaid, hearingVoice), [audio, inRaid, hearingVoice])
   const fightAudioRef = useRef<HTMLAudioElement | null>(null)
-  useEffect(() => () => { void audioRef.current?.close(); fightAudioRef.current?.pause() }, [])
   useEffect(() => { if (!emotes.sound) fightAudioRef.current?.pause() }, [emotes.sound])
   useEffect(() => () => { fightAudioRef.current?.pause() }, [roomId])
 
-  const bell = (pitch: number) => {
-    const audio = audioRef.current
-    if (!audio || audio.state !== 'running') return
-    const now = audio.currentTime
-    for (const ratio of [1, 2.71, 4.13]) {
-      const note = audio.createOscillator()
-      const gain = audio.createGain()
-      note.frequency.value = pitch * ratio
-      gain.gain.setValueAtTime(0, now)
-      gain.gain.linearRampToValueAtTime(0.075 / ratio, now + 0.01)
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.4)
-      note.connect(gain).connect(audio.destination)
-      note.start(now)
-      note.stop(now + 1.5)
-    }
-  }
   const [danger, setDanger] = useState(false)
   const modal = phase !== 'free' && phase !== 'running'
   const lastEmoteSeq = useRef(0)
@@ -163,7 +151,10 @@ function Game({ profile, save, initialRoom }: { profile: Profile; save: (p: Prof
         keysRef.current.clear()
         joyRef.current = { x: 0, y: 0 }
       }
-      if (!emotes.sound || Math.hypot(posRef.current.x - e.origin.x, posRef.current.y - e.origin.y) > 225) continue
+      const self = myId ?? 'me'
+      const distance = Math.hypot(posRef.current.x - e.origin.x, posRef.current.y - e.origin.y)
+      audio.play(e, e.attacker === self || e.target === self, distance)
+      if (!emotes.sound || distance > 225) continue
       if ((e.move === 'ultimate' || e.move === 'blast') && e.target && !e.ko) continue
       if ((e.move === 'meme' && e.skin == null) || e.ko) {
         fightAudioRef.current?.pause()
@@ -171,26 +162,9 @@ function Game({ profile, save, initialRoom }: { profile: Profile; save: (p: Prof
         clip.volume = .55
         fightAudioRef.current = clip
         void clip.play().catch(() => {})
-      } else {
-        const audio = audioRef.current
-        if (!audio || audio.state !== 'running') continue
-        const at = audio.currentTime
-        const note = audio.createOscillator()
-        const gain = audio.createGain()
-        const charge = e.outcome === 'charge'
-        const burst = e.outcome === 'release' || e.move === 'blast'
-        const duration = charge ? .9 : burst ? .5 : .16
-        note.type = e.move === 'slap' || burst ? 'triangle' : 'sine'
-        note.frequency.setValueAtTime(charge ? 110 : burst ? 255 : e.move === 'slipper' ? 650 : e.move === 'block' ? 480 : 210, at)
-        note.frequency.exponentialRampToValueAtTime(charge ? 850 : burst ? 36 : e.move === 'dodge' ? 160 : 75, at + duration)
-        gain.gain.setValueAtTime(charge ? .01 : burst ? .13 : .055, at)
-        if (charge) gain.gain.linearRampToValueAtTime(.042, at + .8)
-        gain.gain.exponentialRampToValueAtTime(.001, at + duration)
-        note.connect(gain).connect(audio.destination)
-        note.start(at); note.stop(at + duration + .02)
       }
     }
-  }, [field.active, field.effects, arenaEffects, myId, neighborhood.bump, emotes.sound])
+  }, [audio, field.active, field.effects, arenaEffects, myId, neighborhood.bump, emotes.sound])
 
   const clearInput = () => {
     keysRef.current.clear()
@@ -200,20 +174,14 @@ function Game({ profile, save, initialRoom }: { profile: Profile; save: (p: Prof
     setNearby(null)
   }
 
-  const resumeFightAudio = () => {
-    if (!emotes.sound || !window.AudioContext) return
-    try { audioRef.current ??= new AudioContext(); void audioRef.current.resume().catch(() => {}) } catch { /* silent if unavailable */ }
-  }
   const enterArena = (mode: ArenaMode, avatar: number) => {
     if (phase !== 'free' || transitioning || wardrobeRef.current || (fighter && !fighter.raidResult)) return
-    resumeFightAudio()
     neighborhood.stopShot(); clearInput()
     joinArena(true, mode, avatar)
   }
   const exitArena = () => { clearInput(); joinArena(false) }
   const combatAction = (move: ArenaMove) => {
     if ((!fighter && !field.active) || outOfPlay || phase !== 'free' || wardrobeRef.current || transitionRef.current) return
-    resumeFightAudio()
     if (move === 'dodge') {
       // Sample on press, even during a cast or before the next walking frame.
       let { x, y } = movementInput(keysRef.current, joyRef.current)
@@ -246,12 +214,7 @@ function Game({ profile, save, initialRoom }: { profile: Profile; save: (p: Prof
     posRef.current = { ...hall.spawn }
     dirRef.current = { x: 0, y: 1 }
     huntRef.current = start ? beginHunt(hall) : null
-    if (start && window.AudioContext) {
-      try {
-        audioRef.current ??= new AudioContext()
-        void audioRef.current.resume().then(() => bell(330)).catch(() => {})
-      } catch { /* Play silently when audio is unavailable. */ }
-    }
+    if (start) audio.bell(330)
     setSeconds(NIGHT)
     setDanger(false)
     setPhase(start ? 'running' : 'free')
@@ -434,11 +397,11 @@ function Game({ profile, save, initialRoom }: { profile: Profile; save: (p: Prof
       if (remaining !== seconds) setSeconds(remaining)
       if ((gap < 115) !== danger) {
         setDanger(gap < 115)
-        if (gap < 115) bell(220)
+        if (gap < 115) audio.bell(220)
       }
       if (hunt.result) {
         clearInput()
-        bell(hunt.result === 'caught' ? 87 : 523)
+        audio.bell(hunt.result === 'caught' ? 87 : 523)
         neighborhood.bump(hunt.result === 'caught' ? 'caught' : 'huntWins', hunt.result === 'dawn' ? 120 : 0)
         setPhase(hunt.result)
         return
@@ -529,7 +492,6 @@ function Game({ profile, save, initialRoom }: { profile: Profile; save: (p: Prof
           mobs={field.mobs}
           onTapMob={i=>{
             if(wardrobeRef.current || transitionRef.current) return
-            resumeFightAudio()
             const m=field.mobs.find(v=>v.i===i)
             if(!m) return
             const dist=Math.hypot(m.x-posRef.current.x,m.y-posRef.current.y)
@@ -558,7 +520,7 @@ function Game({ profile, save, initialRoom }: { profile: Profile; save: (p: Prof
           <QuestBoard game={neighborhood} room={roomId} hidden={objectivesHidden} onToggleVisibility={toggleObjectives} onShoot={interact} onHunt={startHunt} onOpen={clearInput} />
         )}
         {!modal && !wardrobe && !transitioning && (
-          <EmoteMenu onEmote={sendEmote} cooling={emotes.cooling} sound={emotes.sound} toggleSound={emotes.toggleSound} />
+          <EmoteMenu audio={audio} onEmote={sendEmote} cooling={emotes.cooling} sound={emotes.sound} toggleSound={emotes.toggleSound} />
         )}
         {!modal && !wardrobe && !transitioning && !outOfPlay && <Joystick joyRef={joyRef} />}
         {!modal && !wardrobe && !transitioning && !outOfPlay && <InteractPrompt nearby={nearby} onInteract={interact} />}
