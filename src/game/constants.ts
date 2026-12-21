@@ -3,7 +3,7 @@ export const WORLD_H = WORLD_W * 941 / 1672
 
 export const PLAYER_RADIUS = 14
 /** Pixels per second in world units. */
-export const PLAYER_SPEED = 115
+export const PLAYER_SPEED = 110
 
 /** Max gap (in world px) between the player's edge and a door edge to interact. */
 export const INTERACT_GAP = 24
