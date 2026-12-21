@@ -1,4 +1,7 @@
 import { motion } from 'framer-motion'
+import { Guardian } from './Guardian'
+import { weaponSide, windupMs } from '../game/guardianMotion'
+import { rigs } from '../game/guardianRigs'
 import type { BossState, RaidMob } from '../game/arena'
 import { Critter } from './Meadow'
 
@@ -23,30 +26,18 @@ export function RaidPack({ mobs }: { mobs: RaidMob[] }) {
 }
 
 export function BossLayer({ boss, hitId }: { boss: BossState; hitId?: number }) {
-  if (!boss.hp) return null
   const tired = boss.stage === 'exhausted',
     warning = boss.stage === 'warning'
+  const lead = weaponSide(rigs[boss.art])
   const size = 72 + (boss.art % 3) * 10
   return (
     <motion.g initial={false} animate={{ x: boss.x, y: boss.y }} transition={travel} pointerEvents="none">
-      <ellipse rx={size * 0.39} ry={10} fill="#110825" opacity=".55" />
-      <g transform={`scale(${boss.facing ?? 1} 1)`}>
-        <g className={tired ? 'guardian tired' : warning ? 'guardian charging' : 'guardian'}>
-          <image
-            key={hitId}
-            className={hitId ? 'guardian-hit' : ''}
-            href={import.meta.env.BASE_URL + 'bosses/raid-' + boss.art + '.webp'}
-            x={-size / 2}
-            y={-size + 4}
-            width={size}
-            height={size}
-            preserveAspectRatio="xMidYMax meet"
-          />
-        </g>
+      <g transform={`scale(${(boss.facing ?? 1) * lead} 1)`}>
+        <Guardian key={boss.art} boss={boss} size={size} hitId={hitId} />
       </g>
       {(warning || tired) && (
         <text
-          y={-size * 0.62}
+          y={-size - 6}
           textAnchor="middle"
           stroke="#201332"
           strokeWidth={3}
@@ -55,7 +46,7 @@ export function BossLayer({ boss, hitId }: { boss: BossState; hitId?: number }) 
           fontSize={8}
           fill="#fff3b2"
         >
-          {tired ? 'Zzz · BLAST' : warning ? '! ' + boss.attack.toUpperCase() : boss.name}
+          {tired ? 'Zzz · BLAST' : '! ' + boss.attack.toUpperCase()}
         </text>
       )}
     </motion.g>
@@ -68,8 +59,7 @@ export function BossWarning({ boss }: { boss: BossState }) {
   if (!tired && boss.stage !== 'warning') return null
   const center = boss
   const radius = tired || boss.attack !== 'orbs' ? boss.radius : 39
-  const progress =
-    1 - Math.min(1, boss.warningMs / (tired ? 3000 : (boss.phase === 1 ? 1050 : 780) - 90 * (boss.art % 3)))
+  const progress = 1 - Math.min(1, boss.warningMs / windupMs(boss))
   return (
     <g transform={`translate(${center.x} ${center.y})`} pointerEvents="none">
       <circle r={radius} fill="#ff2958" fillOpacity={0.12 + progress * 0.16} stroke="#ff5673" strokeWidth={3} />

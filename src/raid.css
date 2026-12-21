@@ -223,34 +223,13 @@
   pointer-events: none !important;
 }
 .guardian {
-  animation: float-guard 0.86s steps(6) infinite alternate;
-  filter: drop-shadow(0 1px 2px #120e29);
+  filter: drop-shadow(0 1px 1px #120e29);
 }
-.guardian.charging {
-  animation: prime-guard 0.27s steps(4) infinite alternate;
-  filter: drop-shadow(0 0 5px #ff8b38);
+.guardian.warning {
+  filter: drop-shadow(0 0 4px #ff9a32) brightness(1.22);
 }
-.guardian.tired {
-  transform: scale(1.06, 0.7) rotate(6deg);
-  animation: none;
-}
-.guardian-hit {
-  animation: guard-hit 0.14s ease-out;
-}
-@keyframes float-guard {
-  to {
-    transform: translateY(-4px) rotate(2deg);
-  }
-}
-@keyframes prime-guard {
-  to {
-    transform: scale(1.09) rotate(-6deg);
-  }
-}
-@keyframes guard-hit {
-  from {
-    filter: brightness(2.8);
-  }
+.guardian.exhausted {
+  filter: saturate(0.55) brightness(0.85);
 }
 .held-item {
   transform-origin: 43px 37px;
@@ -582,9 +561,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .guardian,
-  .guardian.charging,
-  .guardian-hit,
   .held-item {
     animation: none;
   }

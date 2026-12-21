@@ -559,11 +559,11 @@ export function World({
                 {raiding && arena && <RaidPack mobs={arena.mobs} />}
                 {boss && (
                   <>
+                    <BossWarning boss={boss} />
                     <BossLayer
                       boss={boss}
                       hitId={[...effects].reverse().find((e) => e.target === boss.id && e.damage > 0)?.id}
                     />
-                    <BossWarning boss={boss} />
                     <GuardianOrbs boss={boss} />
                   </>
                 )}

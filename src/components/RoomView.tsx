@@ -689,6 +689,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
           </g>
         </g>
       ))}
+      {boss && <BossWarning boss={boss} />}
       {raiding && arena && <RaidPack mobs={arena.mobs} />}
       {drawOrder.map((k) => byKey.get(k))}
       {/* The east exit sits in the foreground flower bed, above its foliage. */}
@@ -708,7 +709,6 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}
         {arenaEffects.map(e => <FightEffect key={e.id} effect={e} outfit={e.attacker===(myId??ME)?outfit:others.find(o=>o.id===e.attacker)?.outfit}/>)}
-        {boss && <BossWarning boss={boss} />}
         {boss && <GuardianOrbs boss={boss} />}
       </svg>
     </>
