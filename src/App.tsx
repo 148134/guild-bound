@@ -6,7 +6,7 @@ import { PLAYER_SPEED } from './game/constants'
 import { useField } from './game/field'
 import { FieldBar, FieldMoves } from './components/Meadow'
 import { clampToBounds, findInteractable, stepMove } from './game/physics'
-import { rooms, START_ROOM_ID } from './game/rooms'
+import { rooms, START_ROOM_ID, commonsWithMarket, MARKET_ID } from './game/rooms'
 import type { DoorDef, Nearby, Vec } from './game/types'
 import { useGameLoop } from './game/useGameLoop'
 import { useMultiplayer } from './game/useMultiplayer'
@@ -117,10 +117,11 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
   }, [roomId, hasFighters])
   const arenaNow = performance.now()
 
-  const room = rooms[roomId]
   const huntRef = useRef<Hunt | null>(null)
   const keeper = useRef<SVGGElement>(null)
   const [phase, setPhase] = useState<'free' | 'intro' | 'running' | 'caught' | 'dawn'>('free')
+  const roomFor = (id: string) => phase === 'free' && !fighter && id === START_ROOM_ID ? commonsWithMarket : rooms[id]
+  const room = roomFor(roomId)
   const field = useField(room, name, skin, phase==='free' && !fighter, posRef, dirRef, targetRef, fieldRef, attackField)
   const [seconds, setSeconds] = useState(NIGHT)
   const inRaid = fighter?.mode === 'raid' && !fighter.raidResult && arena?.boss?.stage !== 'cleared'
@@ -259,7 +260,10 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
     )
   }
 
-  const enterDoor = (door: DoorDef) => travelTo(door.to)
+  const enterDoor = (door: DoorDef) => {
+    if (door.to.roomId === MARKET_ID) back()
+    else travelTo(door.to)
+  }
 
   const selectLocation = (destination: string) => {
     if (phase !== 'free' || fighter || wardrobeRef.current || transitionRef.current || !rooms[destination]) return
@@ -276,7 +280,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
         return
       }
     }
-    const current = rooms[roomIdRef.current]
+    const current = roomFor(roomIdRef.current)
     const target = findInteractable(posRef.current, current)
     if (!target) return
 
@@ -350,7 +354,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
   useGameLoop((dt) => {
     if (!wardrobeRef.current && !transitionRef.current) field.tick()
     if (modal || wardrobeRef.current || transitionRef.current || fighter?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) { neighborhood.tick(dt, false, false); return }
-    const current = rooms[roomIdRef.current]
+    const current = roomFor(roomIdRef.current)
     let { x: ix, y: iy } = movementInput(keysRef.current, joyRef.current)
     const keyboard = ix !== 0 || iy !== 0
     let maxStep = Infinity
@@ -428,8 +432,8 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
   const travel = (
     <select className="btn btn-small campus-travel" aria-label="Travel to campus location"
       disabled={phase !== 'free' || transitioning || !!fighter || !!wardrobe}
-      value={roomId} onChange={e => { if (e.target.value === "guild-market") back(); else selectLocation(e.target.value); e.currentTarget.blur() }}>
-      <option value="guild-market">Guild Market</option>
+      value={roomId} onChange={e => { if (e.target.value === MARKET_ID) back(); else selectLocation(e.target.value); e.currentTarget.blur() }}>
+      <option value={MARKET_ID}>Guild Market</option>
       {Object.values(rooms).map(place => <option key={place.id} value={place.id}>{place.name.replace('UMTC · ', '')}</option>)}
     </select>
   )

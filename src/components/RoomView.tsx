@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, use
 import type { MutableRefObject, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
+import { MARKET_ID } from '../game/rooms'
 import type { RemotePlayer } from '../game/useMultiplayer'
 import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
@@ -675,7 +676,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
       </g>)}
       {casts.map(({key,cast,skin}) => <AimMark key={key} cast={cast} skin={skin} />)}
 
-      {room.doors.filter(d => !selfFighter || (nearby?.kind === 'door' && nearby.id === d.id)).map((d) => (
+      {room.doors.filter(d => d.to.roomId !== MARKET_ID && (!selfFighter || (nearby?.kind === 'door' && nearby.id === d.id))).map((d) => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
       ))}
 
@@ -690,6 +691,10 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
         </g>
       ))}
       {drawOrder.map((k) => byKey.get(k))}
+      {/* The east exit sits in the foreground flower bed, above its foliage. */}
+      {room.doors.filter(d => d.to.roomId === MARKET_ID).map(d => (
+        <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
+      ))}
       {keeper && (
         <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">
           <ellipse cy={11} rx={20} ry={6} fill="#280513" opacity={0.7} />

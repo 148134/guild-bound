@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Account } from './Account'
 import { Atelier } from './Atelier'
 import { World } from './World'
-import type { Place } from './World'
+import type { Place } from './playfield'
 import { Catalog, Cashier, useShop } from './Commerce'
 import { saved, save, shop, shopSite } from './api'
 import type { Look, Customer } from './api'
@@ -135,12 +135,12 @@ export function Market({ audio, campus }: Props) {
                 <>
                   <h2>Garden gate</h2>
                   <p>
-                    Tap the white door, or use the arrow keys, WASD or joystick to reach the steps. Press E to
-                    enter.
+                    Tap anywhere to roam, including the white space. Use the arrow keys, WASD or joystick to move.
+                    Tap the door or walk to its steps to enter.
                   </p>
                   <p>
-                    Sign in with your LDSeven account or register with your email. Dress your cat and explore the
-                    clothing stall, tailor and cashier.
+                    Sign in with your LDSeven account or register with your email. Dress your cat and visit the
+                    stalls. Take the glowing portal or the south path to Campus Commons.
                   </p>
                   <button className="gb-main" onClick={() => show(null)}>
                     Back to the garden
@@ -160,6 +160,7 @@ function Town({ audio, customer, logout, campus }: Props & { customer: Customer;
   const key = 'cat:' + id
   const [look, style] = useState<Look | null>(() => saved(key, null))
   const [playing, play] = useState(false)
+  const [returning, setReturning] = useState(false)
   const [panel, show] = useState<Place | 'profile' | 'cat' | 'added' | null>(look ? null : 'cat')
   const [locked, lock] = useState(false)
   const [message, say] = useState('')
@@ -183,6 +184,7 @@ function Town({ audio, customer, logout, campus }: Props & { customer: Customer;
     show(null)
   }
   function back() {
+    setReturning(true)
     play(false)
     audio.setScene(false, false)
     void store.sync()
@@ -210,7 +212,11 @@ function Town({ audio, customer, logout, campus }: Props & { customer: Customer;
         look={look ?? first}
         audio={audio}
         blocked={!!panel}
-        open={(s) => show(s === 'help' ? 'profile' : s)}
+        returning={returning}
+        open={(s) => {
+          if (look && (s === 'portal' || s === 'south')) play(true)
+          else show(s === 'help' ? 'profile' : s)
+        }}
         cart={store.cartState}
         count={store.count}
         waypoint={destination}
@@ -251,8 +257,8 @@ function Town({ audio, customer, logout, campus }: Props & { customer: Customer;
                 Explore campus & boss raids →
               </button>
               <p>
-                Tap a stall to walk there. Tap a monster to chase it for market XP. Use the travel menu on campus
-                to return here.
+                Tap a stall to walk there or catch a monster for market XP. The blue portal and south path lead to
+                Campus Commons. Use the Guild Market exit or the travel menu to come back.
               </p>
               <a href={shopSite} target="_blank" rel="noreferrer">
                 Visit LDSeven Tailoring ↗

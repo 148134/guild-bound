@@ -6,9 +6,10 @@ An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Vi
 
 ## Garden and LDSeven market
 
-Visitors start in the shared garden. Tap the white door to walk to it or use WASD, the arrow keys or the joystick. Sign in with a verified LDSeven customer account or register with an email address and the six-digit email code. Password recovery also goes through LDSeven.
+Visitors can roam the entire garden, including the white space on either side of the island. Tap anywhere to move or use WASD, the arrow keys or the joystick. Tap the door from anywhere to walk to it. Sign in with a verified LDSeven customer account or register with an email address and the six-digit email code. Password recovery also goes through LDSeven.
 
-- Choose a public cat nickname, gender, fur, outfit, hair and accessory. The cat menu opens the editor and **Explore campus & boss raids**. Use the campus travel selector to return to **Guild Market**.
+- Choose a public cat nickname, gender, fur, outfit, hair and accessory. The cat menu opens the editor and **Explore campus & boss raids**.
+- Walk into the blue portal east of the stalls or follow the south path between the lamps to enter **Campus Commons**. Tap the signs or use the **Campus Commons** shortcut for automatic walking. To return, walk to the east side of the Commons and press E or tap **Enter Guild Market**. The campus travel selector also works outside combat and the chase.
 - Tap a stall sign or the next-step button to walk there. Shop for ready-made clothing or visit Customize to choose a fabric and describe the fit. At Pay & orders, review the estimate and accept the shop terms to place a **real pickup order**. Delivery remains available through [LDSeven](https://bbs-primo-it14.onrender.com/).
 - Wait for staff confirmation, then follow the GCash instructions at the cashier. An uploaded receipt still requires staff review. The cart carries draft items and unpaid active orders until the balance reaches zero. Use Refresh or wait for the next check while the market is open.
 - The browser saves your look, market XP and draft cart per customer on this device. LDSeven holds account, order and payment records. Market creatures give local XP, separate from campus combat. Other players see your public nickname, appearance, movement and cart state. The garden shows everyone as Visitor.
@@ -103,3 +104,4 @@ sleeping. The Canteen and Court run independent encounters. Visitors can
 still complete objectives and play Campus Chase without joining.
 
 Run the server tests with `PYTHONPATH=backend python -m unittest discover -s backend/tests -v`.
+Run the movement and multiplayer coordinate tests with `node --test scripts/playfield.test.mjs` on Node 24.

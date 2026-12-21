@@ -84,3 +84,13 @@ export const rooms: Record<string, RoomDef> = {
     ],
   },
 }
+
+// The return path is only available in free roam. The chase keeps its campus-only routes.
+export const MARKET_ID = 'guild-market'
+export const commonsWithMarket: RoomDef = {
+  ...rooms[UMTC_ROOM_ID],
+  doors: [
+    ...rooms[UMTC_ROOM_ID].doors,
+    exit('commons-to-market', 'Guild Market', 672, 217, 96, 52, MARKET_ID, 1380, 472),
+  ],
+}

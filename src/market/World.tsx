@@ -11,24 +11,34 @@ import type { Look } from './api'
 import { saved, save } from './api'
 import { usePresence } from './Presence'
 import type { Actor } from './Presence'
+import {
+  distance,
+  gardenFloor,
+  island,
+  marketFloor,
+  marketStops,
+  moveOnFloor,
+  onFloor,
+  places,
+  plaza,
+  projection,
+  route,
+  stalls,
+} from './playfield'
+import type { Floor, Place } from './playfield'
 
-const places = {
-  gate: { x: 380, y: 332, title: 'Enter the market' },
-  shop: { x: 145, y: 320, title: 'Shop' },
-  tailor: { x: 500, y: 320, title: 'Customize' },
-  cashier: { x: 851, y: 320, title: 'Pay & orders' },
-}
-export type Place = keyof typeof places
 type Target = { x: number; y: number; place?: Place; monster?: number }
-const stalls = ['shop', 'tailor', 'cashier'] as const
 const spawns = [
-  [0, 245, 430],
-  [1, 635, 465],
-  [2, 785, 408],
+  [0, 628, 525],
+  [1, 960, 624],
+  [2, 1160, 470],
+  [0, 254, 490],
+  [1, 384, 730],
+  [2, 752, 750],
+  [1, 1300, 716],
+  [0, 1426, 542],
 ]
-const limit = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 const keys = ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright']
-const drift = (x: number, y: number) => Math.hypot(x, y)
 
 function Trolley({ full, flip, walking }: { full: boolean; flip: boolean; walking: boolean }) {
   return (
@@ -105,6 +115,7 @@ export function World({
   account,
   audio,
   loading,
+  returning,
 }: {
   look: Look | null
   blocked: boolean
@@ -116,14 +127,31 @@ export function World({
   account: number
   audio: Soundtrack
   loading?: boolean
+  returning?: boolean
 }) {
-  const garden = !look,
-    w = garden ? 760 : 1000,
-    h = garden ? 620 : 562.5
-  const position = useRef(0)
+  const garden = !look
+  const { w, h } = garden ? island : plaza
+  const [viewport, resize] = useState<Floor>({
+    left: 0,
+    right: island.w,
+    top: 0,
+    edge: island.h,
+    bottom: island.h,
+    lane: () => 0,
+  })
+  const floor = garden ? viewport : marketFloor(cart)
+  const wire = projection(garden, floor)
+  const title = useRef<HTMLDivElement>(null)
   const scene = useRef<HTMLDivElement>(null)
   const sky = useRef<HTMLDivElement>(null)
-  const [pose, setPose] = useState({ x: garden ? 380 : 500, y: garden ? 493 : 430, dx: 0, dy: 1, step: 0 })
+  const [pose, setPose] = useState({
+    x: garden ? 380 : returning ? places.portal.x : 800,
+    y: garden ? 493 : returning ? 472 : 536,
+    dx: 0,
+    dy: 1,
+    step: 0,
+  })
+  const position = useRef(pose)
   const [time, setTime] = useState(0)
   const [lastKO, ko] = useState<number[]>([])
   const [toast, say] = useState('')
@@ -145,15 +173,22 @@ export function World({
     accessory: look?.accessory ?? 0,
     cart,
   }
-  const { online, others } = usePresence(garden, self, account)
-  const ids: readonly Place[] = garden ? ['gate'] : stalls
-  const near = ids.find((id) => drift(places[id].x - pose.x, places[id].y - pose.y) < (garden ? 52 : 77))
+  const { online, others } = usePresence(garden, { ...self, ...wire.send(pose) }, account)
+  const ids: readonly Place[] = garden ? ['gate'] : marketStops
+  const near = ids.find((id) => distance(places[id], pose) < (garden ? 56 : 86))
+  const campus = pose.y > 670 && distance(places.south, pose) < distance(places.portal, pose) ? 'south' : 'portal'
+  const target = goal.current?.place
+  function arrive(place: Place) {
+    goal.current = null
+    audio.bell(place === 'portal' || place === 'south' ? 880 : 660)
+    open(place)
+  }
   function walk(place: Place) {
     if (blocked) return
-    if (near === place) {
-      goal.current = null
-      open(place)
-    } else goal.current = { ...places[place], place }
+    joy.current = { x: 0, y: 0 }
+    pressed.current.clear()
+    if (near === place) arrive(place)
+    else goal.current = { ...places[place], place }
   }
   useEffect(() => {
     if (!toast) return
@@ -196,18 +231,53 @@ export function World({
   function center() {
     const el = sky.current,
       map = scene.current
-    if (el && map) el.scrollLeft = position.current * map.offsetWidth - el.clientWidth / 2
+    if (garden || !el || !map) return
+    // Give the portal a little more space on wide screens. On phones, keep the
+    // cat centered horizontally and the stalls in view above its head.
+    const scale = map.offsetWidth / w
+    const width = el.clientWidth / scale
+    const height = el.clientHeight / scale
+    const offset = Math.min(132, Math.max(0, (width - 800) / 2))
+    el.scrollLeft = (position.current.x + offset) * scale - el.clientWidth / 2
+    const headroom = Math.max(height * 0.69, Math.min(height * 0.78, 420))
+    el.scrollTop = (position.current.y - headroom) * scale
   }
   useLayoutEffect(() => {
-    position.current = pose.x / w
+    position.current = pose
     center()
-  }, [pose.x, w])
+  }, [pose])
   useLayoutEffect(() => {
-    const obs = new ResizeObserver(center)
-    obs.observe(sky.current!)
-    obs.observe(scene.current!)
+    const el = sky.current!,
+      map = scene.current!
+    function measure() {
+      if (!garden) {
+        center()
+        return
+      }
+      const rect = map.getBoundingClientRect()
+      if (rect.width > 0 && title.current)
+        resize(
+          gardenFloor(
+            rect,
+            el.getBoundingClientRect(),
+            title.current.getBoundingClientRect(),
+            el.parentElement!.getBoundingClientRect().bottom,
+          ),
+        )
+    }
+    measure()
+    const obs = new ResizeObserver(measure)
+    obs.observe(el)
+    obs.observe(map)
+    if (title.current) obs.observe(title.current)
     return () => obs.disconnect()
-  }, [])
+  }, [garden])
+  useLayoutEffect(() => {
+    setPose((p) => {
+      const next = onFloor(p, floor)
+      return next.x === p.x && next.y === p.y ? p : { ...p, ...next }
+    })
+  }, [viewport, cart])
   useGameLoop((dt) => {
     if (!garden && !blocked && performance.now() - time > 65) setTime(performance.now())
     if (blocked) return
@@ -216,17 +286,15 @@ export function World({
     let dy = hit('s', 'arrowdown') - hit('w', 'arrowup') + joy.current.y
     if (dx || dy) goal.current = null
     const t = goal.current
-    let move = dt * 215
+    let move = dt * (garden ? 325 : 285)
     if (t) {
-      dx = t.x - pose.x
-      dy = t.y - pose.y
-      const distance = drift(dx, dy)
-      if (distance < (t.place ? 32 : t.monster != null ? 44 : 2)) {
+      const end = onFloor(t, floor)
+      const next = route(pose, end, floor)
+      dx = next.x - pose.x
+      dy = next.y - pose.y
+      if (distance(pose, end) < (t.place ? 26 : t.monster != null ? 44 : 2)) {
         goal.current = null
-        if (t.place) {
-          audio.bell(660)
-          open(t.place)
-        }
+        if (t.place) arrive(t.place)
         if (t.monster != null && (!lastKO[t.monster] || time - lastKO[t.monster] > 8500)) {
           const updated = lastKO.slice()
           updated[t.monster] = time
@@ -238,35 +306,74 @@ export function World({
         }
         return
       }
-      move = Math.min(move, distance)
+      move = Math.min(move, Math.hypot(dx, dy))
     }
-    const len = drift(dx, dy)
+    const len = Math.hypot(dx, dy)
     if (!len) {
       if (pose.step) setPose({ ...pose, step: 0 })
       return
     }
     dx /= len
     dy /= len
-    const y = limit(pose.y + dy * move, garden ? 324 : 302, garden ? 550 : 506)
-    const side = garden ? Math.min(284, 112 + (550 - y) * 1.42) : cart ? 400 : 440
-    const x = limit(pose.x + dx * move, w / 2 - side, w / 2 + side)
-    const dist = drift(x - pose.x, y - pose.y)
-    if (garden && !t && dy < 0 && Math.abs(x - places.gate.x) < 45 && y <= 340) {
-      audio.bell(660)
-      open('gate')
+    const { x, y } = moveOnFloor(pose, dx * move, dy * move, floor)
+    const dist = Math.hypot(x - pose.x, y - pose.y)
+    if (!t && dist) {
+      if (garden && distance({ x, y }, places.gate) <= 32 && distance(pose, places.gate) > 32) arrive('gate')
+      if (!garden && dy < 0 && y < 356 && Math.abs(x - places.portal.x) < 65) arrive('portal')
+      if (!garden && dy > 0 && y >= 950) arrive('south')
     }
-    if (!dist) goal.current = null
+    if (!dist) {
+      goal.current = null
+      if (pose.step) setPose({ ...pose, step: 0 })
+      return
+    }
     clock.current += dist
-    setPose({ x, y, dx, dy, step: dist ? 1 + (Math.floor(clock.current / 9) % 8) : 0 })
+    setPose({ x, y, dx, dy, step: 1 + (Math.floor(clock.current / 9) % 8) })
   })
   function track(i: number) {
     const p = patrol(spawns[i], i, time)
     goal.current = { x: p.x, y: p.y, monster: i }
   }
+  function point(e: React.PointerEvent<HTMLDivElement>) {
+    if (blocked || e.button !== 0 || (e.target as Element).closest('button,.critter,.joystick') || !scene.current)
+      return
+    const r = scene.current.getBoundingClientRect()
+    const x = ((e.clientX - r.left) * w) / r.width,
+      y = ((e.clientY - r.top) * h) / r.height
+    if (!garden && y < 330) {
+      const stop = [...stalls, 'portal' as const].find((s) => Math.abs(x - places[s].x) < 115)
+      if (stop) {
+        walk(stop)
+        return
+      }
+    }
+    if (!garden && y > 830 && Math.abs(x - places.south.x) < 118) {
+      walk('south')
+      return
+    }
+    goal.current = onFloor({ x, y }, floor)
+  }
   return (
-    <div className={'gb-world ' + (garden ? 'garden' : 'bazaar')}>
+    <div
+      className={'gb-world ' + (garden ? 'garden' : 'bazaar')}
+      onPointerDown={(e) => {
+        if (garden || sky.current?.contains(e.target as Node)) point(e)
+      }}
+    >
       <header className="gb-top">
         <GuildLogo />
+        {!garden && (
+          <nav className="gb-routes" aria-label="Walk to a destination">
+            {stalls.map((s) => (
+              <button key={s} onClick={() => walk(s)}>
+                {places[s].title}
+              </button>
+            ))}
+            <button className="gb-campus" onClick={() => walk(campus)}>
+              Campus Commons
+            </button>
+          </nav>
+        )}
         <div className="gb-actions">
           <span className="gb-online" title={online ? 'In this world' : 'Waiting for the multiplayer server'}>
             {online ? others.length + 1 + ' here' : 'Connecting…'}
@@ -304,31 +411,8 @@ export function World({
           )}
         </div>
       </header>
-      {!garden && (
-        <nav className="gb-routes" aria-label="Walk to a stall">
-          {stalls.map((s) => (
-            <button key={s} onClick={() => walk(s)}>
-              {places[s].title}
-            </button>
-          ))}
-        </nav>
-      )}
       <main ref={sky} className="gb-sky">
-        <div
-          ref={scene}
-          className="gb-scene"
-          onPointerDown={(e) => {
-            if (blocked || e.button !== 0 || (e.target as Element).closest('button,.critter')) return
-            const r = e.currentTarget.getBoundingClientRect()
-            const x = ((e.clientX - r.left) * w) / r.width,
-              y = ((e.clientY - r.top) * h) / r.height
-            if (!garden && y < 280) {
-              walk(stalls[limit(Math.floor(x / 333.33), 0, 2)])
-              return
-            }
-            goal.current = { x, y }
-          }}
-        >
+        <div ref={scene} className="gb-scene">
           {garden ? (
             <>
               <div className="gb-light" />
@@ -353,28 +437,38 @@ export function World({
             </>
           ) : (
             <>
-              {stalls.map((s, i) => (
+              {marketStops.map((s, i) => (
                 <button
                   key={s}
-                  className={'gb-sign' + (waypoint === s ? ' next' : '')}
-                  style={{ left: places[s].x / 10 + '%' }}
+                  data-place={s}
+                  className={
+                    'gb-sign' +
+                    (s === 'portal' || s === 'south' ? ' gb-exit' : '') +
+                    ((target ?? waypoint) === s ? ' next' : '')
+                  }
+                  style={{ left: (places[s].x * 100) / w + '%' }}
                   onClick={() => walk(s)}
                 >
-                  <b>{i + 1}</b>
+                  {i < stalls.length ? (
+                    <b>{i + 1}</b>
+                  ) : (
+                    <span aria-hidden="true">{s === 'portal' ? '✦' : '↓'}</span>
+                  )}
                   {places[s].title}
                 </button>
               ))}
-              <svg className="gb-critters" viewBox="0 0 1000 562.5">
+              <div className="gb-portal-light" aria-hidden="true" />
+              <svg className="gb-critters" viewBox={`0 0 ${w} ${h}`}>
                 {spawns.map((p, i) =>
                   lastKO[i] && time - lastKO[i] < 8500 ? null : (
                     <Critter
                       key={i}
                       mob={{
                         ...patrol(p, i, time),
-                        kind: i,
+                        kind: p[0],
                         i,
-                        hp: rules.species[i].hp,
-                        spec: rules.species[i],
+                        hp: rules.species[p[0]].hp,
+                        spec: rules.species[p[0]],
                         warn: 0,
                       }}
                       onTap={track}
@@ -385,25 +479,25 @@ export function World({
             </>
           )}
           {others.map((p) => (
-            <Walker key={p.id} w={w} h={h} player={p} step={p.step} />
+            <Walker key={p.id} w={w} h={h} player={{ ...p, ...wire.receive(p) }} step={p.step} />
           ))}
           <Walker w={w} h={h} self player={self} step={pose.step} />
-          {toast && (
-            <strong role="status" className="gb-reward">
-              {toast}
-            </strong>
-          )}
         </div>
       </main>
+      {toast && (
+        <strong role="status" className="gb-reward">
+          {toast}
+        </strong>
+      )}
       <footer className="gb-guide">
         {garden ? (
-          <div className="gb-welcome">
+          <div className="gb-welcome" ref={title}>
             <small className="gb-overline">Guild Bound &nbsp; ✦ &nbsp; LDSeven Tailoring</small>
             <h1>
               {loading ? 'Checking your session…' : near ? 'Press E or tap to enter' : 'Walk to the magical door'}
             </h1>
             <p>
-              Tap the door or move with <kbd>WASD</kbd> / <kbd>↑ ↓ ← →</kbd>
+              Tap anywhere to walk or use <kbd>WASD</kbd> / <kbd>↑ ↓ ← →</kbd>
             </p>
             <button className="gb-main" onClick={() => walk('gate')}>
               {near ? 'Enter' : 'Walk to door'} <span>→</span>
