@@ -11,7 +11,7 @@ const ROTATED_QUERY = '(orientation: portrait) and (max-width: 700px) and (point
  * which the game loop reads alongside the keyboard. Works while the game is CSS-rotated for
  * portrait-locked phones: pointer deltas are converted back into the game's own axes.
  */
-export function Joystick({ joyRef }: { joyRef: MutableRefObject<Vec> }) {
+export function Joystick({ joyRef, rotate = true }: { joyRef: MutableRefObject<Vec>; rotate?: boolean }) {
   const baseRef = useRef<HTMLDivElement>(null)
   const [knob, setKnob] = useState<Vec>({ x: 0, y: 0 })
   const origin = useRef<Vec | null>(null)
@@ -24,7 +24,7 @@ export function Joystick({ joyRef }: { joyRef: MutableRefObject<Vec> }) {
     const sx = e.clientX - o.x
     const sy = e.clientY - o.y
     // Game rotated 90deg clockwise: its x axis points down the screen, its y axis points left.
-    const rotated = window.matchMedia(ROTATED_QUERY).matches
+    const rotated = rotate && window.matchMedia(ROTATED_QUERY).matches
     let lx = rotated ? sy : sx
     let ly = rotated ? -sx : sy
     const len = Math.hypot(lx, ly)

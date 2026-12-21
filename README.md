@@ -4,6 +4,15 @@
 
 An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Visayan Campus. Explore sunlit university grounds with pixel cats, then take on the after-dark boss arenas. Gusts carry leaves, embers and graded exam sheets through the campus.
 
+## Garden and LDSeven market
+
+Visitors start in the shared garden. Tap the white door to walk to it or use WASD, the arrow keys or the joystick. Sign in with a verified LDSeven customer account or register with an email address and the six-digit email code. Password recovery also goes through LDSeven.
+
+- Choose a public cat nickname, gender, fur, outfit, hair and accessory. The cat menu opens the editor and **Explore campus & boss raids**. Use the campus travel selector to return to **Guild Market**.
+- Tap a stall sign or the next-step button to walk there. Shop for ready-made clothing or visit Customize to choose a fabric and describe the fit. At Pay & orders, review the estimate and accept the shop terms to place a **real pickup order**. Delivery remains available through [LDSeven](https://bbs-primo-it14.onrender.com/).
+- Wait for staff confirmation, then follow the GCash instructions at the cashier. An uploaded receipt still requires staff review. The cart carries draft items and unpaid active orders until the balance reaches zero. Use Refresh or wait for the next check while the market is open.
+- The browser saves your look, market XP and draft cart per customer on this device. LDSeven holds account, order and payment records. Market creatures give local XP, separate from campus combat. Other players see your public nickname, appearance, movement and cart state. The garden shows everyone as Visitor.
+
 ## Explore
 
 - Campus Commons (starting area), Landmark Plaza, Canteen and Campus Court.
@@ -14,7 +23,7 @@ An unofficial, fictional multiplayer meme-cat simulation inspired by UM Tagum Vi
 
 ## Wardrobe and outdoor combat
 
-Choose a cat and outfit at first launch. Open **Wardrobe** on the level badge during exploration to rotate the preview or change your look. The cat determines your class. The scarf, knight armor and magic gown are cosmetic. Changes sync over the room connection. The client uses eight directions with pre-rendered orthographic sprites, a follow camera and layered, windblown scenery.
+Choose a cat and outfit after signing in. Open **Wardrobe** on the level badge during exploration to rotate the preview or change your look. The cat determines your class. The scarf, knight armor and magic gown are cosmetic. Changes sync over the room connection. The client uses eight directions with pre-rendered orthographic sprites, a follow camera and layered, windblown scenery.
 
 In Campus Commons and Landmark Plaza, use **U** for a basic attack, **I** for a ranged attack and **Space** to dash. On touchscreens, tap a monster or use the action buttons. Step outside red rings to dodge counters. Dewdrops, Puffcaps and Duskwings award 30, 45 and 65 XP. Monsters reappear after 11.5 seconds. The server tracks shared HP and assists. A disconnected player can fight solo until multiplayer connects, when the shared population takes over.
 
@@ -59,7 +68,11 @@ Complete campus missions (Campus Rush, Deadline Dash, Canteen Rush, Campus Hoops
 
 ## Deployment
 
-Deploy the updated frontend and backend together. The backend now only accepts `umtc-campus`, `umtc-landmark`, `umtc-canteen`, and `umtc-court`. Old clients must refresh. Proximity voice still uses the existing per-location WebSocket signaling and WebRTC implementation.
+Deploy the frontend and FastAPI server together. Set `VITE_WS_URL` to the server WebSocket origin without a trailing slash and include your frontend origin in `ALLOWED_ORIGINS`. Vercel rewrites `/api/market/*` to the multiplayer server. Update `vercel.json` when changing deployments. Keep one backend worker and instance for in-memory presence, short-lived entry tickets and raids. The campus rooms retain their existing voice signaling.
+
+Guild Bound uses the existing LDSeven service for customer authentication and transactions. The backend defaults to the live service at `https://ldseventailoring.onrender.com`. The game holds the shop token in a session-only HttpOnly cookie scoped to the market API. The market socket uses a single-use ticket. No additional user database or Google credentials are required.
+
+For development, use a separate LDSeven test instance, set `LDSEVEN_API` to its root URL without `/api` and configure a test mail inbox there. Never place test orders against the live shop. Install `backend/requirements.txt` and run `PYTHONPATH=backend uvicorn app.main:app --port 8000`. In a second terminal run `npm ci` and `npm run dev`. Vite proxies market requests to port 8000. The offline unit tests mock the shop service.
 
 ### One life per boss raid
 
@@ -89,4 +102,4 @@ at half health. The eight-frame sheet covers walking, crouching, jumping and
 sleeping. The Canteen and Court run independent encounters. Visitors can
 still complete objectives and play Campus Chase without joining.
 
-Run the server raid tests with `PYTHONPATH=backend python -m unittest discover -s backend/tests -v`.
+Run the server tests with `PYTHONPATH=backend python -m unittest discover -s backend/tests -v`.

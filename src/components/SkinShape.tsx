@@ -32,11 +32,15 @@ export function neck(row: number, frame: number) {
 
 export function SkinShape({
   skin,
+  hair = 0,
+  accessory = 0,
   outfit = 0,
   dir = { x: 0, y: 1 },
   frame = 0,
 }: {
   skin: number
+  hair?: number
+  accessory?: number
   outfit?: Outfit
   dir?: Vec
   frame?: number
@@ -116,6 +120,21 @@ export function SkinShape({
             <image href={root + 'faces/profile.webp'} width={800} height={400} />
           </svg>
         </g>
+        {hair > 0 && (
+          <g stroke="#351d36" strokeWidth=".8" fill={['', '#b64c24', '#34304f', '#ac83de'][hair]}>
+            <path
+              d={
+                [
+                  '',
+                  'M17 18v-5h4v-3h9V8h5v3h4v3h-5v3h-5v-3h-5v2h-4v2Z',
+                  'M14 18v-5h3V9h5V7h6v2h3V7h5v3h4v3h2v5h-4v-3h-5v2h-4v-3h-3v2h-6v-2h-2v4Z',
+                  'M13 24V13h3V9h6V7h13v3h5v3h2v12h-3v-5h-2v-5h-6v-2h-3v3h-8v4h-3v4Z',
+                ][hair]
+              }
+            />
+            <path d="M20 12h4v-1h4 M32 11h3" stroke="#fff8ce" strokeOpacity=".65" fill="none" />
+          </g>
+        )}
         {outfit === 2 && (
           <svg
             className="mage-hat"
@@ -129,6 +148,23 @@ export function SkinShape({
             <image href={root + 'hat.webp'} width={56} height={280} style={{ imageRendering: 'pixelated' }} />
           </svg>
         )}
+        {accessory === 1 && (
+          <g className="cat-specs" stroke="#35132b" strokeWidth="1.3" fill="#a6ecff30">
+            <circle cx="22" cy="21" r="4.7" />
+            <circle cx="34" cy="21" r="4.7" />
+            <path d="M27 20h2 M14 20h3 M39 20h3" />
+            <path d="M19 20l2-2 M31 20l2-2" stroke="#fff" />
+          </g>
+        )}
+        {accessory === 2 && (
+          <g stroke="#701c45" strokeWidth=".9" fill="#ff688b" transform="translate(12 10)">
+            <path d="M0 0h3l3 2 4-2h2v8H9L6 6 3 8H0Z" />
+            <path d="M4 2h4v4H4Z" fill="#ffddb4" />
+          </g>
+        )}
+        {accessory === 3 && (
+          <path fill="#ffdb48" stroke="#86411e" strokeWidth=".9" d="M18 7l2 5 5 1-4 3 1 5-4-3-5 3 1-5-4-3 6-1Z" />
+        )}
       </g>
     </svg>
   )
@@ -136,18 +172,22 @@ export function SkinShape({
 
 export function CatIcon({
   skin,
+  hair,
+  accessory,
   outfit,
   dir,
   frame,
 }: {
   skin: number
+  hair?: number
+  accessory?: number
   outfit?: Outfit
   dir?: Vec
   frame?: number
 }) {
   return (
     <svg className="cat-icon" viewBox="-24 -37 48 53" aria-hidden="true">
-      <SkinShape skin={skin} outfit={outfit} dir={dir} frame={frame} />
+      <SkinShape skin={skin} outfit={outfit} dir={dir} frame={frame} hair={hair} accessory={accessory} />
     </svg>
   )
 }

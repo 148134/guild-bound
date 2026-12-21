@@ -28,7 +28,8 @@ import { Joystick } from './components/Joystick'
 import { useVoice } from './game/useVoice'
 import { VoiceControls } from './components/VoiceControls'
 import { useGameState } from './game/useGameState'
-import { NameGate, loadProfile } from './components/NameGate'
+import { Market } from './market/Market'
+import { NameGate } from './components/NameGate'
 import type { Profile } from './components/NameGate'
 
 const FADE_MS = 140
@@ -62,12 +63,12 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
 
 export default function App() {
   const audio = useSoundtrack()
-  const [profile, setProfile] = useState<Profile | null>(loadProfile)
-  if (!profile) return <NameGate onSubmit={setProfile} />
-  return <Game audio={audio} initialRoom={START_ROOM_ID} profile={profile} save={setProfile} />
+  return <Market audio={audio} campus={(profile, save, back) => (
+    <Game audio={audio} initialRoom={START_ROOM_ID} profile={profile} save={save} back={back} />
+  )} />
 }
 
-function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile: Profile; save: (p: Profile)=>void; initialRoom: string }) {
+function Game({ profile, save, audio, initialRoom, back }: { back: () => void; audio:Soundtrack; profile: Profile; save: (p: Profile)=>void; initialRoom: string }) {
   const {name,skin,outfit,saveSkin}=profile
   const phone = usePhoneLayout()
   const { state: game } = useGameState()
@@ -427,7 +428,8 @@ function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile
   const travel = (
     <select className="btn btn-small campus-travel" aria-label="Travel to campus location"
       disabled={phase !== 'free' || transitioning || !!fighter || !!wardrobe}
-      value={roomId} onChange={e => { selectLocation(e.target.value); e.currentTarget.blur() }}>
+      value={roomId} onChange={e => { if (e.target.value === "guild-market") back(); else selectLocation(e.target.value); e.currentTarget.blur() }}>
+      <option value="guild-market">Guild Market</option>
       {Object.values(rooms).map(place => <option key={place.id} value={place.id}>{place.name.replace('UMTC · ', '')}</option>)}
     </select>
   )
@@ -491,6 +493,7 @@ function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile
           questMarkers={phase === 'free' && !fighter ? neighborhood.markers : []}
           arena={arena}
           outfit={outfit}
+          hair={profile.hair} accessory={profile.accessory}
           mobs={field.mobs}
           onTapMob={i=>{
             if(wardrobeRef.current || transitionRef.current) return

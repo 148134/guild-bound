@@ -28,6 +28,8 @@ import { DEFAULT_TAG, nameTags } from '../game/skins'
 import type { DoorDef, Nearby, PropDef, RoomDef, Vec } from '../game/types'
 
 interface Props {
+  hair?: number
+  accessory?: number
   mobs: Monster[]
   onTapMob: (i:number)=>void
   activeEmotes: EmoteMap
@@ -220,6 +222,8 @@ const MDoor = memo(Door)
 
 
 interface MoverProps {
+  hair?: number
+  accessory?: number
   emote?: ActiveEmote
   fighter?: Fighter
   arenaNow?: number
@@ -241,7 +245,7 @@ interface MoverProps {
  * A walking character (you or another player). Its position, flip and walk cycle are applied to the
  * DOM by RoomView's frame loop, so this only re-renders when skin / name / name colour change.
  */
-const Mover = memo(function Mover({ id, skin, outfit, name, color, underline, bold, register, popups, onPopupDone, emote, fighter, shotAspect, arenaNow = 0 }: MoverProps) {
+const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, name, color, underline, bold, register, popups, onPopupDone, emote, fighter, shotAspect, arenaNow = 0 }: MoverProps) {
   // Stable ref callback: re-rendering (e.g. a new popup) must not detach/re-attach the node and reset its walk cycle.
   const setRef = useCallback((el: SVGGElement | null) => register(id, el), [register, id])
   return (
@@ -254,7 +258,7 @@ const Mover = memo(function Mover({ id, skin, outfit, name, color, underline, bo
       <g className="sprite">
         <g transform={fighter?.hp === 0 ? 'rotate(82 0 7)' : undefined} opacity={fighter?.hp === 0 ? 0.65 : 1}>
           <g transform={fighter?.cast ? 'translate(0 2) scale(1.06 .88)' : undefined}>
-            <SkinShape outfit={outfit} skin={fighter?.skin ?? skin} />
+            <SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} />
           </g>
         </g>
       </g>
@@ -297,7 +301,7 @@ const Mover = memo(function Mover({ id, skin, outfit, name, color, underline, bo
   )
 })
 
-export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], arena = null, arenaEffects = [], arenaNow = 0, keeper, room, posRef, dirRef, remotesRef, name, outfit, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
+export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questMarkers = [], arena = null, arenaEffects = [], arenaNow = 0, keeper, room, posRef, dirRef, remotesRef, name, outfit, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const sceneryRef = useRef<HTMLCanvasElement>(null)
   const mapScale = useRef(1)
@@ -627,7 +631,7 @@ export function RoomView({ mobs, onTapMob, activeEmotes, questMarkers = [], aren
   for (const {key,...p} of foliage) byKey.set(key,<Plant key={key} {...p}/>)
   for (const m of mobs) byKey.set('mob'+m.i,<Critter key={'mob'+m.i} mob={m} onTap={onTapMob}/>)
   const myTag = tags.get(myId ?? '~me') ?? DEFAULT_TAG
-  byKey.set(ME, <Mover shotAspect={localCast ? viewW/viewH : undefined} fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} outfit={outfit} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
+  byKey.set(ME, <Mover hair={hair} accessory={accessory} shotAspect={localCast ? viewW/viewH : undefined} fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} outfit={outfit} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
   for (const o of others) {
     const t = tags.get(o.id) ?? DEFAULT_TAG
     const fighter = arena?.fighters[o.id]

@@ -17,6 +17,8 @@ const read = (key: string) => {
 }
 
 export interface Profile {
+  hair?: number
+  accessory?: number
   name: string
   skin: number
   outfit: Outfit
@@ -78,7 +80,7 @@ export function NameGate({
             <button type="button" aria-label="Turn left" onClick={() => setTurn((t) => t - 1)}>
               ‹
             </button>
-            <CatIcon skin={skin} outfit={outfit} dir={{ x: Math.sin(angle), y: Math.cos(angle) }} frame={frame} />
+            <CatIcon skin={skin} outfit={outfit} hair={profile?.hair} accessory={profile?.accessory} dir={{ x: Math.sin(angle), y: Math.cos(angle) }} frame={frame} />
             <button type="button" aria-label="Turn right" onClick={() => setTurn((t) => t + 1)}>
               ›
             </button>

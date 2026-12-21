@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/api/market/:path*", "destination": "https://ard-multiplayer.onrender.com/api/market/:path*" }
+  ]
+}
