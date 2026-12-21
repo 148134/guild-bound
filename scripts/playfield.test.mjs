@@ -34,23 +34,21 @@ test('visitors can cross both sides of the void and return to the gate around th
   assert.equal(onFloor({ x: 380, y: garden.bottom }, garden).y, garden.edge)
 })
 
-test('every stall connects to both Campus Commons exits with and without a cart', () => {
-  for (const cart of [0, 1, 2]) {
-    const floor = marketFloor(cart)
-    for (const stall of [places.shop, places.tailor, places.cashier]) {
-      for (const exit of [places.south, places.portal]) {
-        canWalk(stall, exit, floor)
-        canWalk(exit, stall, floor)
-      }
+test('every guild station connects to both Campus Commons exits', () => {
+  const floor = marketFloor()
+  for (const stall of [places.wardrobe, places.classes, places.raids]) {
+    for (const exit of [places.south, places.portal]) {
+      canWalk(stall, exit, floor)
+      canWalk(exit, stall, floor)
     }
-    assert.equal(moveOnFloor({ x: 420, y: floor.edge }, 0, 12, floor).y, floor.edge)
   }
+  assert.equal(moveOnFloor({ x: 420, y: floor.edge }, 0, 12, floor).y, floor.edge)
 })
 
 test('presence preserves all four corners over the shared arena coordinates', () => {
   for (const home of [true, false]) {
-    const floor = home ? garden : marketFloor(0)
-    const wire = projection(home, floor)
+    const floor = home ? garden : marketFloor()
+    const wire = projection(home)
     for (const x of [floor.left, floor.right]) {
       for (const y of [floor.top, floor.bottom]) {
         const p = onFloor({ x, y }, floor)

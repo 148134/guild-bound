@@ -3,7 +3,6 @@ import { decodeArena, decodeArenaEffect } from '../game/arena'
 import type { ArenaEffect, ArenaMove, ArenaState, ArenaMode } from '../game/arena'
 import type { Vec } from '../game/types'
 import { useEffect, useRef, useState } from 'react'
-import { shop } from './api'
 import type { Outfit } from '../game/skins'
 export type Actor = {
   x: number
@@ -15,11 +14,10 @@ export type Actor = {
   outfit: Outfit
   hair: number
   accessory: number
-  cart: number
 }
 export type Peer = Actor & { id: string; step: number }
 const wsBase = import.meta.env.VITE_WS_URL ?? (import.meta.env.DEV ? 'ws://localhost:8000' : '')
-export function usePresence(garden: boolean, player: Actor, account: number, relocate: (p: Vec) => void) {
+export function usePresence(garden: boolean, player: Actor, relocate: (p: Vec) => void) {
   const [arena, setArena] = useState<ArenaState | null>(null)
   const [effects, setEffects] = useState<ArenaEffect[]>([])
   const [myId, identify] = useState<string | null>(null)
@@ -27,7 +25,7 @@ export function usePresence(garden: boolean, player: Actor, account: number, rel
   const apply = useRef(relocate)
   apply.current = relocate
   const sendCombat = (packet: object) => {
-    if (socket.current?.readyState === 1) socket.current.send(JSON.stringify(packet))
+    if (!garden && socket.current?.readyState === 1) socket.current.send(JSON.stringify(packet))
   }
   const join = (mode?: ArenaMode) => sendCombat({ type: 'arena_join', join: !!mode, mode, skin: player.skin })
   const move = (move: ArenaMove, dir?: Vec, aimAt?: Vec) => sendCombat({ type: 'arena_action', move, dir, aimAt })
@@ -60,14 +58,7 @@ export function usePresence(garden: boolean, player: Actor, account: number, rel
       retry = window.setTimeout(connect, backoff)
       backoff = Math.min(15000, backoff * 2)
     }
-    const connect = async () => {
-      let ticket: string | undefined
-      try {
-        if (!garden) ticket = (await shop<{ ticket: string }>('pass', {}, undefined, account)).ticket
-      } catch {
-        reconnect()
-        return
-      }
+    const connect = () => {
       if (stopped) return
       const s = new WebSocket(wsBase + '/plaza/' + (garden ? 'garden' : 'market'))
       ws = socket.current = s
@@ -78,8 +69,7 @@ export function usePresence(garden: boolean, player: Actor, account: number, rel
         if (s.readyState !== 1) return
         const packet = JSON.stringify(current.current)
         if (last === packet && Date.now() - time < 10000) return
-        s.send(!last ? JSON.stringify({ ...current.current, ticket, raidKey: raidKey() }) : packet)
-        ticket = undefined
+        s.send(!garden && !last ? JSON.stringify({ ...current.current, raidKey: raidKey() }) : packet)
         time = Date.now()
         last = packet
       }
@@ -91,10 +81,11 @@ export function usePresence(garden: boolean, player: Actor, account: number, rel
       s.onmessage = (e) => {
         if (stopped) return
         const m = JSON.parse(e.data)
-        if (m.arena) {
+        if (!garden && m.arena) {
           const next = decodeArena(m.arena)
           if (next) setArena((old) => (!old || next.revision >= old.revision ? next : old))
         }
+        if (garden && m.type) return
         if (m.type === 'arena_respawn') apply.current(m)
         if (m.type === 'arena_effect') {
           const fx = decodeArenaEffect(m.effect)
@@ -127,6 +118,6 @@ export function usePresence(garden: boolean, player: Actor, account: number, rel
       clearInterval(timer)
       clearTimeout(retry)
     }
-  }, [garden, account])
+  }, [garden])
   return { others, online, arena, effects, myId, join, move }
 }

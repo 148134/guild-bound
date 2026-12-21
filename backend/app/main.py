@@ -59,9 +59,7 @@ app.include_router(market_router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET"],
 )
 
 
@@ -311,7 +309,7 @@ async def root():
 
 @app.get("/health")
 async def health():
-    return {"status": "healthy", "waves": FINAL_WAVE}
+    return {"status": "healthy", "waves": FINAL_WAVE, "combatZones": len(ROSTERS)}
 
 
 @app.websocket("/ws/{room_id}")

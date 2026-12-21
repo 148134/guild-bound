@@ -74,7 +74,7 @@ class WavesTest(unittest.TestCase):
 
     @patch('time.monotonic', return_value=100)
     def test_heaven_strike_and_duel_isolation(self, clock):
-        arena = Arena('garden')
+        arena = Arena('market')
         players = {key:guest(key,'pvp') for key in 'abcd'}
         players['v'] = guest('visitor')
         players['a'].fighter.skin = 5

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { CatIcon } from '../components/SkinShape'
 import { SKINS, loadout, roleOutfit } from '../game/skins'
 import { KITS } from '../game/arena'
-import type { Look } from './api'
+import type { Look } from './guest'
 export const genders = ['Unspecified', 'Female', 'Male', 'Nonbinary']
 export const haircuts = ['Natural', 'Copper fringe', 'Midnight curls', 'Lilac bob']
 export const jewels = ['None', 'Round specs', 'Rose bow', 'Star pin']
@@ -16,7 +16,8 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
       className="gb-maker"
       onSubmit={(e) => {
         e.preventDefault()
-        if (cat.name.trim()) done({ ...cat, outfit:roleOutfit(cat.skin), name: cat.name.trim(), saveSkin: cat.saveSkin ?? cat.skin })
+        if (cat.name.trim())
+          done({ ...cat, outfit: roleOutfit(cat.skin), name: cat.name.trim(), saveSkin: cat.saveSkin ?? cat.skin })
       }}
     >
       <div className="gb-model">
@@ -64,9 +65,9 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
               title={s.label}
               aria-label={s.label}
               aria-pressed={cat.skin === i}
-              onClick={() => edit({ ...cat, skin: i })}
+              onClick={() => edit({ ...cat, skin: i, outfit: roleOutfit(i) })}
             >
-              <CatIcon skin={i} outfit={cat.outfit} />
+              <CatIcon skin={i} outfit={roleOutfit(i)} />
             </button>
           ))}
         </div>
@@ -94,7 +95,7 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
           </label>
         </div>
         <button className="gb-main" disabled={!cat.name.trim()}>
-          Save & enter market
+          Save cat
         </button>
       </div>
     </form>

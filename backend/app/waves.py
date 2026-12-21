@@ -13,7 +13,6 @@ ROSTERS = {
     'ice': (6, ('Frostfang', 'Glacier Sentinel', 'Queen of Winter')),
     'umtc-campus': (0, ('Bell Keeper', 'Dean of Shadows', 'Midnight Drake')),
     'market': (3, ('Forge Golem', 'Brass Baron', 'Gilded Phoenix')),
-    'garden': (6, ('Moon Hound', 'Gate Sentinel', 'Empress of Dawn')),
 }
 # left, top, right, bottom of the main walking surface
 FLOORS = {'market': (71, 174, 750, 404), 'garden': (20, 55, 780, 475),

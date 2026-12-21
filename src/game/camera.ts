@@ -5,7 +5,7 @@ import { WORLD_W, WORLD_H } from './constants'
 // One world scale for a ~43-unit sprite in every lobby, including the two plazas.
 export function cameraSize(width: number, height: number) {
   const aspect = width > 0 && height > 0 ? width / height : WORLD_W / WORLD_H
-  const viewW = Math.min(WORLD_W, Math.max(424, 192 * aspect))
+  const viewW = Math.min(WORLD_W, Math.max(470, 212 * aspect))
   return { viewW, viewH: Math.min(WORLD_H, viewW / aspect) }
 }
 

@@ -2,7 +2,7 @@ import data from '../../backend/app/kits.json'
 import { clampSkin } from './skins'
 import type { Vec } from './types'
 
-export const isArena = (room: string) => ['umtc-campus','underground','ice','volcano','garden','market'].includes(room)
+export const isArena = (room: string) => ['umtc-campus','underground','ice','volcano','market'].includes(room)
 export const BOSS_ID = 'guardian'
 export const isBoss = (id: string | null) => id === BOSS_ID
 export type RaidMob = Vec & { id:string; kind:number; hp:number; maxHp:number; damage:number; warning:boolean; stunned:boolean }

@@ -20,8 +20,8 @@ export function terrainLens(canvas: HTMLCanvasElement, src: string) {
       canvas.height = h
       // Downsample only once per room. Bilinear upsampling also works on mobile
       // browsers without CanvasRenderingContext2D.filter.
-      soft.width = 144
-      soft.height = 81
+      soft.width = 128
+      soft.height = 72
       if (downsample) {
         downsample.imageSmoothingQuality = 'high'
         downsample.drawImage(map, 0, 0, soft.width, soft.height)
@@ -33,7 +33,7 @@ export function terrainLens(canvas: HTMLCanvasElement, src: string) {
     ctx.drawImage(map, 0, 0)
     if (!downsample) return
     const focus = ctx.createLinearGradient(0, y - band / 2, 0, y + band / 2)
-    for (const [offset, color] of [[0, '#0000'], [.1, '#0001'], [.24, '#000a'], [.35, '#000f']] as const) {
+    for (const [offset, color] of [[0, '#0000'], [.1, '#0001'], [.26, '#0009'], [.36, '#000f']] as const) {
       focus.addColorStop(offset, color)
       focus.addColorStop(1 - offset, color)
     }

@@ -2,14 +2,14 @@ import type { Vec } from '../game/types'
 
 export const places = {
   gate: { x: 1000, y: 647, title: 'Enter the market' },
-  shop: { x: 520, y: 366, title: 'Shop' },
-  tailor: { x: 780, y: 366, title: 'Customize' },
-  cashier: { x: 1040, y: 366, title: 'Pay & orders' },
+  wardrobe: { x: 520, y: 366, title: 'Wardrobe' },
+  classes: { x: 780, y: 366, title: 'Class guide' },
+  raids: { x: 1040, y: 366, title: 'Raid board' },
   portal: { x: 1380, y: 355, title: 'Campus Commons' },
   south: { x: 800, y: 955, title: 'Campus Commons' },
 }
 export type Place = keyof typeof places
-export const stalls = ['shop', 'tailor', 'cashier'] as const
+export const stalls = ['wardrobe', 'classes', 'raids'] as const
 const exits = ['portal', 'south'] as const
 export const marketStops = [...stalls, ...exits]
 export const plaza = { w: 1600, h: 1000 }
@@ -26,19 +26,19 @@ export type Floor = {
   lane: (x: number) => number
 }
 
-// Fixed arena coordinates let players on different screens share hazards in the void.
+// Fixed arena coordinates let players on different screens roam together beyond the island.
 export function gardenFloor(): Floor {
   return { left: 50, right: 1950, top: 138, edge: 1187, bottom: 1187, lane: () => 0 }
 }
 
-export function marketFloor(cart: number): Floor {
+export function marketFloor(): Floor {
   return {
-    left: cart ? 204 : 143,
-    right: cart ? 1420 : 1500,
+    left: 143,
+    right: 1500,
     top: 348,
     edge: 807,
     bottom: 974,
-    lane: (x) => (Math.abs(x - places.south.x) < (cart ? 32 : 94) ? 1 : 0),
+    lane: (x) => (Math.abs(x - places.south.x) < 94 ? 1 : 0),
   }
 }
 

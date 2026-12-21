@@ -1,5 +1,5 @@
-/* The two shop cameras use the same 800-unit projection as the realm renderer. */
-.guild-shop .gb-world {
+/* The garden and market cameras use the same 800-unit projection as the realm renderer. */
+.guild-game .gb-world {
   --top: max(10px, env(safe-area-inset-top));
   --bottom: max(14px, env(safe-area-inset-bottom));
   --left: max(14px, env(safe-area-inset-left));
@@ -31,6 +31,39 @@
 }
 .gb-world .gb-scene {
   image-rendering: pixelated;
+}
+/* Tilt shift only the scenery. The negative layer stays inside the isolated map,
+   behind every walker, monster, door and sign. */
+.bazaar .gb-scene {
+  --focus: var(--subject);
+  --depth: var(--band);
+}
+.garden .gb-isle {
+  --focus: calc(53.55% + var(--subject) / var(--isle-scale));
+  --depth: calc(var(--band) / var(--isle-scale));
+}
+@supports (mask-image: linear-gradient(black, transparent)) or
+  (-webkit-mask-image: linear-gradient(black, transparent)) {
+  .bazaar .gb-scene::before,
+  .garden .gb-isle::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: inherit;
+    image-rendering: auto;
+    filter: blur(var(--softness)) saturate(1.14);
+    --lens: linear-gradient(
+      to bottom,
+      black calc(var(--focus) - var(--depth)),
+      transparent calc(var(--focus) - var(--depth) * 0.32),
+      transparent calc(var(--focus) + var(--depth) * 0.32),
+      black calc(var(--focus) + var(--depth))
+    );
+    -webkit-mask-image: var(--lens);
+    mask-image: var(--lens);
+  }
 }
 .gb-world .gb-walker {
   width: 6.7%;
@@ -80,40 +113,67 @@
     1px 1px white,
     -1px -1px white;
 }
-.gb-welcome .gb-overline,
-.gb-welcome p {
-  display: none;
-}
 .gb-welcome .gb-main {
   display: inline-flex;
   align-items: center;
   gap: 10px;
 }
-.gb-world .gb-guide .gb-progress {
-  position: fixed;
-  transform: translateX(-50%);
-  left: 50%;
-  bottom: calc(100% + 6px);
-  background: #1f1731eb;
-  color: #ffdf95;
-  padding: 4px 9px;
-  white-space: nowrap;
-  flex-direction: row;
+.market-location {
+  display: flex;
   align-items: center;
+  gap: 10px;
+  font: 700 clamp(11px, 1.1cqw, 15px)/1.2 monospace;
+  color: #fff5d6;
+  white-space: nowrap;
+}
+.market-location:has(strong) {
+  padding: 7px 11px;
+  background: #221b36ee;
+  box-shadow:
+    0 0 0 2px #231631,
+    inset 0 0 0 1px #dfa864;
+}
+.market-location span {
+  color: #fed376;
+}
+.guild-roster {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.guild-roster > div {
+  display: flex;
   gap: 8px;
-  font: 700 12px monospace;
+  align-items: center;
+  padding: 6px;
+  background: #fffaf0;
+  border: 2px solid #ba8157;
+  font: 700 13px/1.35 monospace;
 }
-.gb-world .gb-progress button {
-  color: white;
+.guild-roster .cat-icon {
+  width: 40px;
+  height: 44px;
 }
-.gb-world .gb-guide .gb-task {
-  max-width: 100%;
-  border: 2px solid #ffe79b;
-  background: #2a2042ef;
-  color: white;
+.guild-roster small {
+  display: block;
+  color: #67445b;
 }
-.gb-world .gb-task small {
-  color: #ffd773;
+.guild-waves {
+  list-style: none;
+  padding: 0;
+}
+.guild-waves li {
+  background: #322440;
+  color: #ffd679;
+  display: flex;
+  justify-content: space-between;
+  padding: 8px;
+  margin-bottom: 4px;
+  font: 700 14px monospace;
+}
+.guild-waves strong {
+  color: #fff6da;
 }
 .gb-world .gb-sign:not([data-place='south']) {
   bottom: 69%;
@@ -203,7 +263,7 @@
 }
 
 /* Keep the playfield edge to edge. HUDs are positioned in camera space. */
-.guild-shop .game-app:not(.phone) {
+.guild-game .game-app:not(.phone) {
   max-width: none;
   width: 100%;
   height: 100dvh;
@@ -327,7 +387,7 @@
   background: #201830;
   color: #ffe0a3;
 }
-.guild-shop .gb-dialog,
+.guild-game .gb-dialog,
 .game-app :is(.dialog, .outfitter, .hunt-card, .raid-verdict, .phone-panel, .quest-panel, .emote-panel) {
   --gold: #ffce77;
   border-radius: 0;
@@ -338,7 +398,7 @@
     0 10px 0 3px #180e23a8;
   font-family: 'Courier New', monospace;
 }
-.guild-shop .gb-dialog {
+.guild-game .gb-dialog {
   --leaf: #174843;
   --inkwood: #30213c;
   --paper: #fff2cf;
@@ -357,7 +417,7 @@
   box-shadow: inset 0 0 0 2px #d1a272;
   padding: 24px;
 }
-.guild-shop .gb-dialog *,
+.guild-game .gb-dialog *,
 .game-app :is(.dialog, .outfitter, .hunt-card, .quest-panel, .emote-panel) * {
   border-radius: 0;
 }
@@ -378,20 +438,15 @@
   color: #392341;
   margin: 4px 0 8px;
 }
-.gb-dialog :is(input, select, textarea, .gb-order, .gb-products button, .gb-tabs, .gb-furs button) {
+.gb-dialog :is(input, select, .gb-furs button) {
   background: #fffaf0;
   border: 2px solid #795065;
   box-shadow: inset 0 3px #e9c999;
   font-family: monospace;
   color: #271d35;
 }
-.gb-dialog .gb-order {
-  border-left: 6px solid #385b5d;
-  padding: 13px;
-}
 .gb-dialog .gb-main,
-.gb-dialog .gb-outline,
-.gb-dialog .gb-tabs [aria-pressed='true'] {
+.gb-dialog .gb-outline {
   background: #234b4b;
   color: #fff4cb;
   border: 2px solid #231632;
@@ -420,7 +475,7 @@
   border-left: 4px solid #e59f46;
 }
 @media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
-  .guild-shop .gb-world {
+  .guild-game .gb-world {
     width: 100dvh;
     height: 100dvw;
     inset: 0 auto auto 100dvw;
@@ -431,7 +486,7 @@
     --bottom: max(11px, env(safe-area-inset-left));
     --left: max(11px, env(safe-area-inset-top));
   }
-  .guild-shop .gb-dialog {
+  .guild-game .gb-dialog {
     inset: 50% auto auto 50%;
     margin: 0;
     transform: translate(-50%, -50%) rotate(90deg);
@@ -439,7 +494,7 @@
     max-width: 94dvh;
     max-height: 90dvw;
   }
-  .guild-shop .gb-dialog.wide {
+  .guild-game .gb-dialog.wide {
     width: min(680px, 92dvh);
   }
 }
@@ -462,8 +517,7 @@
     width: 32px;
     height: 32px;
   }
-  .gb-world .gb-welcome :is(h1, p),
-  .gb-world .gb-task small {
+  .gb-world .gb-welcome h1 {
     display: none;
   }
   .gb-world .gb-welcome .gb-main {
@@ -474,21 +528,6 @@
   .gb-world .gb-guide {
     max-width: 40%;
     font-size: 11px;
-  }
-  .gb-world .gb-guide .gb-task {
-    font-size: 11px;
-    min-height: 32px;
-    padding: 5px;
-  }
-  .gb-world .gb-guide .gb-progress {
-    font-size: 11px;
-    bottom: calc(100% + 4px);
-  }
-  .gb-world .gb-guide .gb-near {
-    display: none;
-  }
-  .gb-world .gb-guide .gb-progress span {
-    display: inline;
   }
   :is(.gb-world, .game-app.phone .stage) .arena-actions {
     width: min(186px, 31cqw);
@@ -514,7 +553,7 @@
   .battle-head > div {
     padding: 4px 7px;
   }
-  .guild-shop .gb-dialog {
+  .guild-game .gb-dialog {
     font-size: 13px;
   }
   .gb-dialog .gb-paper {
@@ -552,7 +591,8 @@
 }
 .gb-world .gb-isle {
   transform-origin: 50% 53.55%;
-  transform: scale(0.75);
+  --isle-scale: 0.75;
+  transform: scale(var(--isle-scale));
 }
 .gb-world .gb-guide h1 {
   background: #fffae5ec;
@@ -583,7 +623,7 @@
 }
 @media (max-height: 550px), (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
   .gb-world .gb-isle {
-    transform: scale(0.68);
+    --isle-scale: 0.68;
   }
   .gb-dialog .gb-details {
     gap: 5px;

@@ -1,4 +1,4 @@
-.guild-shop {
+.guild-game {
   --leaf: #17553d;
   --inkwood: #213d35;
   --honey: #f5cd79;
@@ -7,13 +7,13 @@
   font-family: 'Trebuchet MS', system-ui, sans-serif;
   color-scheme: light;
 }
-.guild-shop .game-app {
+.guild-game .game-app {
   color-scheme: dark;
 }
-.guild-shop .cat-head:is([data-facing='3'], [data-facing='4']) .cat-specs {
+.guild-game .cat-head:is([data-facing='3'], [data-facing='4']) .cat-specs {
   display: none;
 }
-.guild-shop .cat-head[data-facing='2'] .cat-specs {
+.guild-game .cat-head[data-facing='2'] .cat-specs {
   transform: translate(19px, -1px) scale(0.64, 1);
 }
 .gb-world,
@@ -52,11 +52,7 @@
   outline-offset: 3px;
 }
 .gb-top,
-.gb-actions,
-.gb-spread,
-.gb-progress,
-.gb-itemtitle,
-.gb-row {
+.gb-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -115,8 +111,7 @@
 .gb-world .gb-main,
 .gb-dialog .gb-main,
 .gb-world .gb-outline,
-.gb-dialog .gb-outline,
-.gb-world .gb-near {
+.gb-dialog .gb-outline {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -130,8 +125,7 @@
   letter-spacing: 0.005em;
 }
 .gb-world .gb-outline,
-.gb-dialog .gb-outline,
-.gb-world .gb-near {
+.gb-dialog .gb-outline {
   background: #fff9e8;
   color: var(--leaf);
   box-shadow: 0 2px 0 #9a8757;
@@ -291,25 +285,6 @@
   background: #185339;
   border: 1px solid #fffbd8;
 }
-.gb-wagon {
-  width: 105%;
-  position: absolute;
-  bottom: 0;
-  left: 66%;
-  overflow: visible;
-}
-.gb-wagon.left {
-  left: -71%;
-  transform: scaleX(-1);
-}
-.gb-wagon.rolling {
-  animation: gb-rattle 0.21s steps(2) infinite alternate;
-}
-@keyframes gb-rattle {
-  to {
-    translate: 0 -2px;
-  }
-}
 .gb-guide {
   display: flex;
   align-items: center;
@@ -323,8 +298,7 @@
 .gb-welcome {
   text-align: center;
 }
-.gb-overline,
-.gb-task small {
+.gb-overline {
   font-size: 11px;
   font-weight: 850;
   color: #527c56;
@@ -339,21 +313,6 @@
     700 clamp(24px, 3.2vw, 43px)/1.12 Georgia,
     serif;
   letter-spacing: -0.04em;
-}
-.gb-welcome p {
-  margin: 12px 0 2px;
-  color: #576b62;
-  font-size: 14px;
-}
-.gb-welcome kbd {
-  color: #304b38;
-  font: 700 12px system-ui;
-  background: #f4f6f1;
-  border: 1px solid #dfe4da;
-  box-shadow: 0 2px 0 #dce4da;
-  padding: 3px 5px;
-  letter-spacing: 1px;
-  border-radius: 5px;
 }
 .gb-welcome .gb-main {
   margin-top: 20px;
@@ -573,38 +532,6 @@
     gap: 2px;
   }
 }
-.gb-guide .gb-task {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  color: white;
-  background: #1b563e;
-  min-height: 40px;
-  padding: 8px 16px;
-  border-radius: 12px;
-}
-.gb-task small {
-  font-size: 10px;
-  color: #ffdf92;
-}
-.gb-progress {
-  position: absolute;
-  left: 3vw;
-  font-size: 13px;
-}
-.gb-progress button {
-  color: #186245;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.gb-guide .gb-near {
-  position: absolute;
-  right: 3vw;
-  font-size: 13px;
-  padding: 5px 12px;
-  min-height: 33px;
-}
 .gb-critters {
   position: absolute;
   inset: 0;
@@ -678,10 +605,7 @@
 }
 .gb-dialog label,
 .gb-details,
-.gb-account,
-.gb-item,
-.gb-dialog fieldset,
-.gb-order {
+.gb-dialog fieldset {
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -724,50 +648,11 @@
   color: #51685c;
   font-size: 14px;
 }
-.gb-dialog .gb-link,
-.gb-dialog a {
-  color: #166243;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  font-size: 13px;
-  font-weight: 700;
-}
-.gb-dialog [role='alert'] {
-  color: #982a21;
-  background: #fff0e7;
-  padding: 10px;
-  border-radius: 8px;
-}
-.gb-account {
-  text-align: center;
-}
-.gb-account h2 {
-  margin-right: 0;
-}
-.gb-account .gb-seal {
-  width: 65px;
-  margin: auto;
-}
-.gb-tabs,
 .gb-pair,
 .gb-maker {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-}
-.gb-tabs {
-  padding: 4px;
-  gap: 6px;
-  background: #eaf0e5;
-  border-radius: 12px;
-}
-.gb-tabs button {
-  min-height: 38px;
-  border-radius: 9px;
-}
-.gb-tabs [aria-pressed='true'] {
-  background: white;
-  box-shadow: 0 2px 4px #203c281f;
 }
 .gb-maker {
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
@@ -830,113 +715,12 @@
   display: block;
   margin: auto;
 }
-.gb-products {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-.gb-products button {
-  overflow: hidden;
-  padding-bottom: 12px;
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  border-radius: 12px;
-  gap: 6px;
-  border: 1px solid var(--line);
-  background: white;
-}
-.gb-products button:hover {
-  border-color: var(--leaf);
-}
-.gb-products button :is(small, b, strong) {
-  margin: 0 11px;
-}
-.gb-products small,
-.gb-row small {
-  font-weight: 500;
-  color: #647668;
-}
-.gb-products b {
-  color: #9b5123;
-}
-.gb-product {
-  width: 100%;
-  height: 145px;
-  object-fit: contain;
-  background: #f7f4eb;
-  margin-bottom: 5px;
-}
-.gb-fallback {
-  display: grid;
-  place-items: center;
-  font-size: 38px;
-  color: #50745f;
-}
-.gb-itemtitle {
-  justify-content: flex-start;
-}
-.gb-itemtitle .gb-product {
-  width: 100px;
-  height: 92px;
-  border-radius: 10px;
-  flex: none;
-}
-.gb-item .gb-check {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.gb-check input {
-  width: 18px;
-  height: 18px;
-  min-height: 0;
-  accent-color: #126440;
-}
-.gb-row {
-  padding-bottom: 10px;
-  border-bottom: 1px solid var(--line);
-  font-size: 14px;
-}
-.gb-row > div {
-  flex: 1;
-}
-.gb-row small,
-.gb-order small {
-  display: block;
-}
-.gb-order,
-.gb-notice {
-  border: 1px solid var(--line);
-  padding: 13px;
-  background: #eff6ed;
-  border-radius: 12px;
-  font-size: 14px;
-}
-.gb-dialog summary {
-  font-size: 14px;
-  cursor: pointer;
-  font-weight: bold;
-  margin-bottom: 6px;
-}
-.gb-dialog details p {
-  white-space: pre-line;
-  max-height: 135px;
-  overflow: auto;
-  margin-bottom: 8px;
-}
-.gb-qr {
-  width: min(100%, 230px);
-  margin: auto;
-}
 @media (max-width: 760px), (max-height: 550px) {
   .gb-actions {
     gap: 7px;
   }
   .gb-online,
-  .gb-profile span,
-  .gb-welcome p,
-  .gb-progress span {
+  .gb-profile span {
     display: none;
   }
   .gb-top .guild-logo {
@@ -977,33 +761,6 @@
   .gb-furs .cat-icon {
     height: 38px;
   }
-  .gb-task small {
-    display: none;
-  }
-  .gb-guide .gb-task {
-    max-width: 54%;
-    font-size: 13px;
-    padding: 6px 12px;
-  }
-  .gb-guide .gb-near {
-    display: none;
-  }
-  .gb-world .joystick {
-    bottom: 66px;
-    left: 12px;
-  }
-  .gb-progress {
-    font-size: 12px;
-  }
-  .gb-guide .gb-progress span {
-    display: block;
-    font-size: 10px;
-  }
-  .gb-guide .gb-progress {
-    flex-direction: column;
-    gap: 3px;
-    align-items: flex-start;
-  }
   .gb-world .gb-sign {
     font-size: 13px;
     padding: 6px 9px;
@@ -1039,24 +796,11 @@
   .gb-model > div {
     justify-content: center;
   }
-  .gb-products {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .gb-product {
-    height: 108px;
-  }
   .gb-dialog h2 {
     font-size: 25px;
   }
-  .gb-spread {
-    flex-wrap: wrap;
-  }
 }
 @media (max-height: 550px) and (orientation: landscape) {
-  .gb-welcome .gb-overline,
-  .gb-welcome .gb-main {
-    display: none;
-  }
   .gb-welcome h1 {
     font-size: 20px;
     margin: 0;
@@ -1099,19 +843,12 @@
   .gb-world .joystick {
     bottom: 50px;
   }
-  .gb-guide .gb-task {
-    min-height: 32px;
-  }
-  .bazaar .gb-guide {
-    padding: 6px 10px;
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .gb-door span,
   .gb-portal-light,
   .gb-light,
   .gb-spark,
-  .gb-wagon.rolling,
   .gb-sign.next:before {
     animation: none;
   }
