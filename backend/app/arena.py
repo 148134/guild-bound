@@ -1,28 +1,28 @@
-"""Server-owned opt-in raids and Campus Court PvP.
+"""Server-owned opt-in raids and paired duels.
 Movement coordinates are the existing multiplayer positions; damage, cooldowns,
 status effects and knockout rewards are calculated here, not by the browser.
 """
 import math
 import time
 from dataclasses import dataclass, field
-from .boss import Boss
-from . import canteen
+from .boss import Boss, BOSS_ID
+from .field import clock
+from .waves import FLOORS, DEFAULT_FLOOR, FINAL_WAVE, spawn_pack
 from .kits import KITS, aim, distance, in_blast, point, push_away
 
-ARENA_ROOM = "umtc-court"
+ARENA_ROOM = "underground"
 RESPAWN_SECONDS = 3.0
 DASH_RECHARGE_SECONDS = 0.5
 DASH_DISTANCE = 84
 MAX_HP = 100
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
-# Left, right and bottom edges of the court bleachers and pillars in rooms.ts.
-COURT_SOLIDS = ((68, 342, 204), (453, 735, 204), (0, 27, 207), (775, 800, 207))
 
 
 @dataclass
 class Fighter:
     mode: str = "pvp"
+    rival: str | None = None
     hp: int = MAX_HP
     wins: int = 0
     losses: int = 0
@@ -59,7 +59,7 @@ def fighter_wire(f: Fighter, now: float) -> dict:
         "dashes": 0 if f.cooldowns.get("dodge", 0) > now else 1 if f.dash_spent else 2,
         "cast": {"origin": f.cast["origin"], "destination": f.cast["destination"],
                  "remainingMs": _remaining(f.cast["deadline"], now)} if f.cast else None,
-        "mode": f.mode,
+        "mode": f.mode, "rival": f.rival,
         "raidResult": f.raid_result,
         "wins": f.wins,
         "losses": f.losses,
@@ -72,63 +72,83 @@ def fighter_wire(f: Fighter, now: float) -> dict:
     }
 
 
-def in_court(state: dict | None) -> bool:
-    return bool(state and 32 <= state["x"] <= 768 and 217 <= state["y"] <= 433)
-
-
-def court_walkable(x, y):
-    if not (32 <= x <= 768 and 217 <= y <= 433) or math.hypot(x-690, y-240) < 30:
-        return False
-    return all(math.hypot(max(left-x, 0, x-right), y-bottom) >= 14
-               for left, right, bottom in COURT_SOLIDS)
-
-
 class Arena:
-    def __init__(self, room_id=ARENA_ROOM):
+    def __init__(self, room_id=ARENA_ROOM, meadow=None):
+        self.meadow = meadow
         self.room_id = room_id
-        self.food_fight = room_id == canteen.CANTEEN_ROOM
-        self.boss_type = canteen.Miming if self.food_fight else Boss
-        self.boss_id = self.boss_type.boss_id
+        self.boss_id = BOSS_ID
+        self.floor = FLOORS.get(room_id, DEFAULT_FLOOR)
+        self.wave = 0
+        self.pack = {}
+        self.next_wave = 0
+        self.last_tick = time.monotonic()
         self.revision = 0
         self.boss: Boss | None = None
         self.raid_entries: set[str] = set()
 
     def in_bounds(self, state):
-        if self.food_fight:
-            return bool(state and canteen.walkable(state["x"], state["y"]))
-        return in_court(state)
+        if not state:
+            return False
+        x, y = state["x"], state["y"]
+        left, top, right, bottom = self.floor
+        if self.room_id == "market" and abs(x - 400) <= 47:
+            bottom = 487
+        return left <= x <= right and top <= y <= bottom
+
+    def pair(self, players):
+        waiting = None
+        for gid, p in players.items():
+            f = p.fighter
+            if not f or f.mode != "pvp":
+                continue
+            rival = players.get(f.rival)
+            if rival and rival.fighter and rival.fighter.rival == gid:
+                continue
+            f.rival = None
+            if waiting:
+                f.rival = waiting
+                players[waiting].fighter.rival = gid
+                waiting = None
+            else:
+                waiting = gid
 
     def changed(self):
         self.revision += 1
 
     def sync_boss(self, players: dict):
-        raiders = [p.fighter for p in players.values() if p.fighter and p.fighter.in_raid]
-        won = self.boss is not None and self.boss.stage == "cleared"
-        if not won and any(f.hp > 0 for f in raiders):
-            if self.boss is None:
-                self.boss = self.boss_type()
+        raiders = [p for p in players.values() if p.fighter and p.fighter.in_raid]
+        alive = [p for p in raiders if p.fighter.hp]
+        won = self.wave == FINAL_WAVE and not self.pack and not (self.boss and self.boss.hp)
+        if alive and not won:
+            now = time.monotonic()
+            if self.pack or (self.boss and self.boss.hp):
+                return
+            if self.wave and not self.next_wave:
+                self.next_wave = now + 2.5
+                for p in alive:
+                    p.fighter.hp = min(MAX_HP, p.fighter.hp + 20)
+            elif now >= self.next_wave:
+                self.wave += 1
+                self.next_wave = 0
+                self.pack, self.boss = spawn_pack(self.room_id, self.wave, alive[0].state)
+                self.last_tick = now
                 self.changed()
             return
-
-        # Keep the result for each viewer until they leave or explicitly play again.
-        # Nobody on the previous results screen belongs to the next encounter.
-        if raiders or self.raid_entries:
-            for f in raiders:
-                f.raid_result = "won" if won else "lost"
-                f.cast = None
+        if self.wave or self.raid_entries:
+            for p in raiders:
+                p.fighter.raid_result = "won" if won else "lost"
+                p.fighter.cast = None
             self.raid_entries.clear()
-            self.changed()
-        if self.boss and not (won and any(p.fighter and p.fighter.raid_result == "won" for p in players.values())):
+            self.wave = self.next_wave = 0
             self.boss = None
+            self.pack.clear()
             self.changed()
 
     def join_raid(self, players, player, skin):
         self.sync_boss(players)
         if (player.raid_key in self.raid_entries or not self.in_bounds(player.state)
-                or (player.fighter and not player.fighter.raid_result)):
+                or (player.fighter and player.fighter.mode != "roam" and not player.fighter.raid_result)):
             return False
-        if self.boss and self.boss.stage == "cleared":
-            self.boss = None
         self.raid_entries.add(player.raid_key)
         player.fighter = new_fighter("raid", skin)
         self.sync_boss(players)
@@ -137,8 +157,11 @@ class Arena:
 
     def snapshot(self, players: dict) -> dict:
         self.sync_boss(players)
+        self.pair(players)
         now = time.monotonic()
         return {
+            "wave": self.wave, "nextMs": _remaining(self.next_wave, now),
+            "mobs": [m.wire(key, now) for key, m in self.pack.items()],
             "revision": self.revision, "kits": True,
             "raidLocked": [gid for gid, p in players.items()
                            if getattr(p, "raid_key", None) in self.raid_entries],
@@ -157,11 +180,15 @@ class Arena:
         if f.mode == "raid":
             if self.boss and self.boss.hp:
                 yield self.boss_id, {"x": self.boss.x, "y": self.boss.y}
-            return
-        for key, other in players.items():
-            target = other.fighter
-            if key != gid and target and target.mode == "pvp" and target.hp and self.in_bounds(other.state):
-                yield key, point(other.state)
+            for key, mob in self.pack.items():
+                yield key, point(vars(mob))
+        elif f.mode == "roam" and self.meadow:
+            yield from self.meadow.targets(clock())
+        elif f.mode == "pvp":
+            self.pair(players)
+            rival = players.get(f.rival)
+            if rival and rival.fighter.hp and self.in_bounds(rival.state):
+                yield f.rival, point(rival.state)
 
     def allies(self, players, gid, radius):
         player = players[gid]
@@ -180,9 +207,23 @@ class Arena:
                            "heal", target, heal=heal, skin=players[gid].fighter.skin)
 
     def strike(self, players, gid, target, move, skill, origin, dest, now):
-        attacker = players[gid].fighter if gid != self.boss_id else None
+        attacker = players[gid].fighter if gid in players else None
         e = self.effect(gid, move, origin, dest, "hit", target, skin=attacker.skin if attacker else None)
         damage = skill["power"]
+        if self.meadow and target.startswith("wild-"):
+            i = int(target[5:])
+            hit = self.meadow.hit(gid, players[gid], i, clock(), dest, move, damage)
+            e.update(field=hit, damage=hit["damage"], ko=not hit["hits"][i]["hp"])
+            return e
+        if target in self.pack:
+            mob = self.pack[target]
+            e["damage"] = min(mob.hp, damage)
+            mob.hp -= e["damage"]
+            mob.stun = max(mob.stun, now + skill.get("stun", 0))
+            if not mob.hp:
+                del self.pack[target]
+                e["ko"] = True
+            return e
         if target == self.boss_id:
             bonus = 6 if self.boss.stage in ("recover", "exhausted") else 0
             e["damage"] = min(self.boss.hp, damage + bonus)
@@ -190,9 +231,6 @@ class Arena:
             if self.boss.hp == 0:
                 self.boss.defeat()
                 e["ko"] = True
-                for p in players.values():
-                    if p.fighter and p.fighter.in_raid:
-                        p.fighter.cast = None
             return e
         player = players[target]
         f = player.fighter
@@ -217,8 +255,7 @@ class Arena:
                 attacker.wins += 1
             e["ko"] = True
         elif move == "blast":
-            push = canteen.push_away if self.food_fight else push_away
-            e["push"] = push(origin, player.state, 18 if blocked else 78)
+            e["push"] = push_away(origin, player.state, 18 if blocked else 78, self.in_bounds)
             player.state = {**player.state, **e["push"]}
             f.cast = None
             f.stun_until = now + .26
@@ -236,16 +273,15 @@ class Arena:
             dx, dy, length = 0, 1, 1
         dx, dy = dx / length, dy / length
         landing = point(state)
-        walkable = canteen.walkable if self.food_fight else court_walkable
         for step in range(1, DASH_DISTANCE + 1):
             x, y = state["x"] + step * dx, state["y"] + step * dy
-            if not walkable(x, y):
+            if not self.in_bounds({"x": x, "y": y}):
                 break
             landing = {"x": x, "y": y}
         state.update(landing, dir={"x": dx, "y": dy})
         return landing
 
-    def act(self, players: dict, gid: str, move, direction=None) -> dict | None:
+    def act(self, players: dict, gid: str, move, direction=None, aim_at=None) -> dict | None:
         player = players.get(gid)
         if not isinstance(move, str) or move not in MOVES or player is None or not self.in_bounds(player.state):
             return None
@@ -253,7 +289,7 @@ class Arena:
         now = time.monotonic()
         if (not f or not f.hp or f.raid_result or f.stun_until > now or f.cooldowns.get(move, 0) > now
                 or (f.cast and move != "dodge")
-                or (f.mode == "raid" and (not self.boss or self.boss.stage == "cleared"))):
+                or (f.mode == "raid" and not self.wave)):
             return None
         origin = point(player.state)
         kit = KITS[f.skin]
@@ -281,6 +317,13 @@ class Arena:
         candidates = [(distance(origin, pos), key, pos) for key, pos in self.enemies(players, gid)
                       if distance(origin, pos) <= skill["range"] + (26 if key == self.boss_id else 0)]
         _, target, pos = min(candidates, default=(0, None, None))
+        # Bazaar critters are client-side. A cosmetic aim point can never select a player.
+        if (f.mode == "roam" and self.room_id == "market" and aim_at
+                and distance(origin, aim_at) <= skill["range"] + 12):
+            pos = aim_at
+        # Keep an unaimed cast visible in the close camera for peaceful lobbies.
+        if f.mode == "roam" and not pos and move == "ultimate" and skill["range"] and skill["kind"] != "beam":
+            pos = aim(player.state, None, {"range": min(skill["range"], 64)})
         dest = aim(player.state, pos, skill)
         if move == "ultimate":
             f.cast = {"origin": origin, "destination": dest, "deadline": now + skill["wind"]}
@@ -304,7 +347,7 @@ class Arena:
             if skill.get("heal") or skill.get("shield"):
                 for key in self.allies(players, gid, skill["radius"]):
                     events.append(self.mend(players, gid, key, "ultimate", skill, now))
-            for key, dest in self.enemies(players, gid):
+            for key, dest in list(self.enemies(players, gid)):
                 if in_blast(cast, skill, dest, 18 if key == self.boss_id else 0):
                     events.append(self.strike(players, gid, key, "ultimate", skill, cast["origin"], dest, now))
         return events
@@ -312,16 +355,32 @@ class Arena:
     def tick_boss(self, players: dict) -> list[dict]:
         self.sync_boss(players)
         boss = self.boss
-        if boss is None or boss.stage == "cleared":
-            return []
         now = time.monotonic()
+        dt = min(.18, now - self.last_tick)
+        self.last_tick = now
         events = []
+        living = {gid: p for gid, p in players.items()
+                  if p.fighter and p.fighter.in_raid and p.fighter.hp}
+        for key, mob in self.pack.items():
+            if not living:
+                break
+            target = mob.advance(living, dt, now)
+            if target:
+                p = living[target]
+                events.append(self.strike(players, key, target, "slap", {"power": mob.power},
+                                          point(vars(mob)), point(p.state), now))
+                if not p.fighter.hp:
+                    del living[target]
+        if not boss or not boss.hp:
+            self.sync_boss(players)
+            self.changed()
+            return events
 
         def hit(gid, player, damage, move):
             f = player.fighter
             if not self.in_bounds(player.state) or (move == "slipper" and f.raid_hit_until > now):
                 return
-            e = self.strike(players, self.boss_id, gid, move, {"power": damage},
+            e = self.strike(players, self.boss_id, gid, move, {"power": damage + 4 * boss.rank},
                             {"x": boss.x, "y": boss.y}, point(player.state), now)
             if move == "slipper" and e["damage"]:
                 f.raid_hit_until = now + .30
@@ -329,7 +388,7 @@ class Arena:
 
         def cast(attack):
             pos = {"x": boss.x, "y": boss.y}
-            move = {"pounce": "slap", "sweep": "slap", "orbs": "meme", "blast": "blast"}[attack]
+            move = {"sweep": "slap", "orbs": "meme", "blast": "blast"}[attack]
             events.append(self.effect(self.boss_id, move, pos, pos, radius=boss.blast_radius))
 
         boss.tick(players, now, hit, cast)

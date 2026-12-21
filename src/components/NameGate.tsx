@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { KITS } from '../game/arena'
-import { SKINS, clampSkin, OUTFITS, outfitId } from '../game/skins'
+import { SKINS, clampSkin, loadout, roleOutfit } from '../game/skins'
 import type { Outfit } from '../game/skins'
 import { CatIcon } from './SkinShape'
 import { GuildLogo } from './GuildLogo'
@@ -33,7 +33,7 @@ export function loadProfile(): Profile | null {
   return {
     name,
     skin: clampSkin(Number(raw)),
-    outfit: outfitId(Number(read('outfit'))),
+    outfit: roleOutfit(Number(raw)),
     saveSkin: clampSkin(Number(read('saveSkin') ?? raw)),
   }
 }
@@ -49,7 +49,7 @@ export function NameGate({
 }) {
   const [value, setValue] = useState(profile?.name ?? '')
   const [skin, setSkin] = useState(profile?.skin ?? 0)
-  const [outfit, setOutfit] = useState<Outfit>(profile?.outfit ?? 1)
+  const outfit = roleOutfit(skin)
   const [turn, setTurn] = useState(0)
   const [frame, setFrame] = useState(0)
   useEffect(() => {
@@ -117,13 +117,7 @@ export function NameGate({
               </button>
             ))}
           </div>
-          <div className="garments" role="group" aria-label="Outfit">
-            {OUTFITS.map((label, i) => (
-              <button key={i} type="button" aria-pressed={outfit === i} onClick={() => setOutfit(outfitId(i))}>
-                {label}
-              </button>
-            ))}
-          </div>
+          <div className="equipment">{loadout(skin)}</div>
           <div className="save-look">
             {onCancel && (
               <button autoFocus type="button" onClick={onCancel}>

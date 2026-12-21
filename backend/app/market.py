@@ -143,21 +143,22 @@ def appearance(msg: dict, garden: bool):
         "skin": int(bounded("skin", 0, 7)), "outfit": int(bounded("outfit", 0, 2)),
         "hair": int(bounded("hair", 0, 3)), "accessory": int(bounded("accessory", 0, 3)),
         "cart": 0 if garden else int(bounded("cart", 0, 2)),
-        "x": bounded("x", 0, 760 if garden else 1000), "y": bounded("y", 0, 620 if garden else 563),
+        "x": bounded("x", 0, 800), "y": bounded("y", 0, 500),
         "dx": bounded("dx", -1, 1), "dy": bounded("dy", -1, 1),
     }
 
 
 @router.websocket("/plaza/{zone}")
 async def plaza(ws: WebSocket, zone: str):
-    from .main import ALLOWED_ORIGINS
+    from .main import ALLOWED_ORIGINS, manager, arenas, broadcast_arena, combat, new_fighter
     if zone not in rooms or ws.headers.get("origin") not in ALLOWED_ORIGINS:
         await ws.close(code=1008)
         return
     peers = rooms[zone]
     await ws.accept()
     first = True
-    uid = secrets.token_hex(6)
+    uid = None
+    arena = arenas[zone]
     last = 0.
     try:
         while True:
@@ -171,17 +172,47 @@ async def plaza(ws: WebSocket, zone: str):
             if first:
                 if len(peers) >= 30 or (zone == "market" and tickets.pop(str(msg.get("ticket")), 0) < now):
                     break
-                await ws.send_json({"players": list(peers.values())})
-                first = False
+                joined = manager.add(zone, ws, None)
+                if not joined:
+                    break
+                uid, player = joined
+                key = msg.get("raidKey")
+                player.raid_key = key if isinstance(key, str) and len(key) == 32 else uid
+            elif msg.get("type") in ("arena_join", "arena_action"):
+                await combat(zone, uid, player, msg)
+                continue
             if now - last < .065:
                 continue
             last = now
             state = {"id": uid, **appearance(msg, zone == "garden")}
+            if not arena.in_bounds(state):
+                if first:
+                    break
+                continue
+            if first:
+                player.fighter = new_fighter("roam", state["skin"])
+                player.skin = state["skin"]
+                await ws.send_json({"players": list(peers.values()), "self": uid,
+                                    "arena": arena.snapshot(manager.rooms[zone])})
+                first = False
+            f = player.fighter
+            if not f.hp or f.cast or f.raid_result or f.stun_until > now:
+                continue
+            if f.mode == "roam" and player.skin != state["skin"]:
+                player.skin = f.skin = state["skin"]
+                arena.changed()
+                await broadcast_arena(arena)
+            player.state = {"x": state["x"], "y": state["y"],
+                            "dir": {"x": state["dx"], "y": state["dy"]}}
             peers[ws] = state
             await broadcast(peers, ws, state)
     except (WebSocketDisconnect, asyncio.TimeoutError, ValueError, RuntimeError, OSError):
         pass
     finally:
+        if uid:
+            manager.remove(zone, uid)
+            arena.changed()
+            await broadcast_arena(arena)
         if peers.pop(ws, None):
             await broadcast(peers, ws, {"leave": uid})
         try:

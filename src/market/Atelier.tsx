@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { CatIcon } from '../components/SkinShape'
-import { SKINS, OUTFITS, outfitId } from '../game/skins'
+import { SKINS, loadout, roleOutfit } from '../game/skins'
 import { KITS } from '../game/arena'
 import type { Look } from './api'
 export const genders = ['Unspecified', 'Female', 'Male', 'Nonbinary']
@@ -16,7 +16,7 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
       className="gb-maker"
       onSubmit={(e) => {
         e.preventDefault()
-        if (cat.name.trim()) done({ ...cat, name: cat.name.trim(), saveSkin: cat.saveSkin ?? cat.skin })
+        if (cat.name.trim()) done({ ...cat, outfit:roleOutfit(cat.skin), name: cat.name.trim(), saveSkin: cat.saveSkin ?? cat.skin })
       }}
     >
       <div className="gb-model">
@@ -70,16 +70,7 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
             </button>
           ))}
         </div>
-        <label>
-          Outfit
-          <select value={cat.outfit} onChange={(e) => edit({ ...cat, outfit: outfitId(+e.target.value) })}>
-            {OUTFITS.map((s, i) => (
-              <option key={s} value={i}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="equipment">{loadout(cat.skin)}</div>
         <div className="gb-pair">
           <label>
             Hair

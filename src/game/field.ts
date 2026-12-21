@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { MutableRefObject } from 'react'
 import rules from '../../backend/app/field.json'
 import { KITS } from './arena'
-import type { ArenaEffect } from './arena'
+import type { ArenaEffect, Fighter } from './arena'
 import { stepMove } from './physics'
 import type { RoomDef, Vec } from './types'
 
@@ -10,7 +10,7 @@ export type FieldMove = 'slap' | 'slipper'
 type Hit = Vec & { hp: number; since: number; until: number; members: string[] }
 type Pack = Record<number, Hit>
 type Attack = { index: number; attacker: string; skin: number; move: FieldMove; damage: number; origin: Vec }
-export type FieldMessage = { at: number; seq: number; hits: Pack } & Partial<Attack>
+export type FieldMessage = { fromSkill?:boolean; at: number; seq: number; hits: Pack } & Partial<Attack>
 const sites: Record<string, number[][]> = rules.spawns
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y)
 const xpCost = (level: number) => 80 + 20 * (level - 1)
@@ -92,7 +92,7 @@ export function useField(
     notice.current = { text, end: time() + ms }
   }
   const fx = (effect: Omit<ArenaEffect, 'id'>) => {
-    const event = { ...effect, id: ++seq.current }
+    const event = { ...effect, id: --seq.current }
     setEffects((prev) => [...prev, event].slice(-16))
   }
   const receive = (packet: FieldMessage | null, self: string) => {
@@ -113,7 +113,7 @@ export function useField(
     if (index === undefined || !attacker || !origin || !move || !damage) return
     const hit = packet.hits[index]
     if (!hit) return
-    if (active)
+    if (active && !packet.fromSkill)
       fx({
         attacker,
         origin,
@@ -158,7 +158,7 @@ export function useField(
     const timer = setTimeout(() => setEffects([]), 1800)
     return () => clearTimeout(timer)
   }, [effects])
-  const tick = () => {
+  const tick = (fighter?:Fighter) => {
     if (!active) return
     const at = time()
     if (at - now >= 65 || at < now) paint(at)
@@ -175,7 +175,9 @@ export function useField(
       )
         continue
       lastDamage.current = at
-      const damage = 18 + 8 * m.kind
+      const nowMs = performance.now()
+      if (fighter && (fighter.dodgeUntil > nowMs || fighter.shieldUntil > nowMs)) continue
+      const damage = Math.ceil((18 + 8 * m.kind) * (fighter && fighter.blockUntil > nowMs ? (KITS[skin].role === 'Tank' ? .18 : .35) : 1))
       life.current -= damage
       target.current = null
       fx({
@@ -279,6 +281,10 @@ export function useField(
     )
   }
   return {
+    heal: (amount:number) => {
+      life.current = Math.min(stats.maxHp, life.current + amount)
+      setHp(life.current)
+    },
     active,
     ...stats,
     hp,

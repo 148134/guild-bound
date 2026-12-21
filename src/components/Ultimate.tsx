@@ -72,8 +72,14 @@ export function ChargePose({cast,skin,cinematic}: Windup & {cinematic?: boolean}
     })}
     <motion.g initial={false} animate={{x,y}} transition={tween}>
       <motion.g initial={reduced ? false : {scale:.1}} animate={{scale:cinematic ? .75 : 1}} transition={{duration:time*.8}}>
+        {u.kind==='heaven' ? <g transform="rotate(18)">
+          <circle r="17" fill="#fffbe3" opacity=".24"/>
+          <path d="M-3 0V-24L0 -33L3 -24V0Z" fill="white" stroke="#ffcf46" strokeWidth="2"/>
+          <path d="M-11 -2H11V2H2V13H-2V2H-11Z" fill="#ffce41" stroke="#fff" strokeWidth="1"/>
+        </g> : <>
         <circle r={21} fill={color} opacity=".21"/><circle r={13} fill={color} opacity=".44"/>
         <circle r={8} fill="#fff" stroke={color} strokeWidth={2} />
+        </>}
         {cinematic && <g stroke="#fff" strokeWidth=".48" fill="none">
           <ellipse rx={16} ry={9} transform="rotate(-35)"/>
           <ellipse rx={15} ry={10} transform="rotate(45)"/>
@@ -139,6 +145,15 @@ export function Detonation({effect:e}: {effect:ArenaEffect}) {
         </g>)}
       </motion.g>
     </g> : <g transform={`translate(${b.x} ${b.y})`}>
+      {kind === 'heaven' && <g>
+        {[-56,-28,0,28,56].map((x,i)=><motion.g key={x} initial={{y:reduced?0:-205,x}}
+          animate={{y:0}} transition={{duration:.13,delay:Math.abs(i-2)*.046}}>
+          <path d="M0 -300V0" stroke="#ffdf66" strokeWidth={x?8:19} opacity=".45"/>
+          <path d="M0 -280V0" stroke="white" strokeWidth={x?2:6}/>
+          <path d="M-6 -65H6V-12L0 5L-6 -12Z" stroke="#ffaa21" strokeWidth="2" fill="#fffde7"/>
+          <path d="M-18 -70H-4V-88H4V-70H18V-62H-18Z" fill="#ffe171" stroke="#fff" strokeWidth="2"/>
+        </motion.g>)}
+      </g>}
       <motion.g initial={reduced ? false : {scale:.08}} animate={{scale:1}} transition={{duration:.28,ease:'easeOut'}}>
         <circle r={radius} fill={color} fillOpacity=".23" stroke={color} strokeWidth={6} />
         <circle r={radius*.94} fill="none" stroke="#fff5ce" strokeWidth={2}/>

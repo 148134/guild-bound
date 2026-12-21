@@ -11,7 +11,7 @@ import {
   route,
 } from '../src/market/playfield.ts'
 
-const garden = gardenFloor({ width: 516, top: 64 }, { width: 1280, top: 64, bottom: 486 }, { width: 422 }, 640)
+const garden = gardenFloor()
 
 function canWalk(start, end, floor) {
   let p = start
@@ -27,7 +27,7 @@ function canWalk(start, end, floor) {
 test('visitors can cross both sides of the void and return to the gate around the title', () => {
   const left = { x: garden.left, y: garden.bottom }
   const right = { x: garden.right, y: garden.bottom }
-  assert.ok(left.x < 0 && right.x > 760)
+  assert.ok(left.x < places.gate.x - 380 && right.x > places.gate.x + 380)
   canWalk(left, right, garden)
   canWalk(right, places.gate, garden)
   canWalk(places.gate, left, garden)
@@ -47,7 +47,7 @@ test('every stall connects to both Campus Commons exits with and without a cart'
   }
 })
 
-test('presence preserves all four corners over the existing socket coordinates', () => {
+test('presence preserves all four corners over the shared arena coordinates', () => {
   for (const home of [true, false]) {
     const floor = home ? garden : marketFloor(0)
     const wire = projection(home, floor)
@@ -55,8 +55,8 @@ test('presence preserves all four corners over the existing socket coordinates',
       for (const y of [floor.top, floor.bottom]) {
         const p = onFloor({ x, y }, floor)
         const sent = wire.send(p)
-        assert.ok(sent.x >= 0 && sent.x <= (home ? 760 : 1000))
-        assert.ok(sent.y >= 0 && sent.y <= (home ? 620 : 563))
+        assert.ok(sent.x >= 0 && sent.x <= 800)
+        assert.ok(sent.y >= 0 && sent.y <= 500)
         assert.ok(distance(wire.receive(sent), p) < 1e-6)
       }
     }

@@ -5,6 +5,7 @@ import { KITS } from '../game/arena'
 // one local backdrop, even during simultaneous casts in a crowded raid.
 const rays = Array.from({ length: 36 }, (_, i) => i * 10)
 const motifs: Record<string, string> = {
+  heaven: 'M-1 -9H1V-5H6V-3H2V6L0 10L-2 6V-3H-6V-5H-1Z',
   beam: 'M0 -8L-5 1H-1L-2 8L5 -2H1L3 -8Z',
   meteor: 'M-6 4L-6 0L-1 -6L-2 -2L6 -8L3 0L7 -1L1 6H-3Z',
   bloom: 'M0 6Q-9 3 -6 -5Q0 -3 0 3Q0 -3 6 -5Q9 3 0 6M0 -1Q-4 -5 0 -8Q4 -5 0 -1',
@@ -55,7 +56,7 @@ export const UltimateBackdrop = memo(function UltimateBackdrop({ skin, aspect }:
           d="M-1 0L0 -2L1 0L0 5Z"/>
       </g>)}
     </g>
-    {ultimate.kind === 'bloom' && [-1,1].map(side =>
+    {(ultimate.kind === 'bloom'||ultimate.kind==='heaven') && [-1,1].map(side =>
       <g key={side} transform={`translate(0 -1) scale(${side*.83} .83)`}>
         <path fill={color} stroke="white" d="M6 2Q18 -23 44 -33L36 -18L42 -19L30 -8L35 -8Q20 4 6 2Z" />
         <path fill="#fff" opacity=".75" d="M11 -2L38 -27L25 -11L34 -14L20 -5Z" />

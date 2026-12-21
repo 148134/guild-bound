@@ -5,6 +5,7 @@ from unittest.mock import patch
 from app.arena import Arena, Fighter
 from app.boss import MAX_POWER
 from app.kits import KITS
+from app.waves import guardian
 
 
 def cat(skin, x, mode="pvp"):
@@ -54,21 +55,21 @@ class CombatTest(unittest.TestCase):
         self.assertAlmostEqual(second["destination"]["y"], 310)
         self.assertIsNone(self.act("dodge"))
 
-    def test_blink_stops_at_court_obstacles(self):
+    def test_blink_stops_at_dungeon_walls(self):
         state = self.players["a"].state
-        state.update(x=650, y=240)
-        self.assertEqual(self.act("dodge")["destination"]["x"], 660)
+        state.update(x=705, y=240)
+        self.assertEqual(self.act("dodge")["destination"]["x"], 770)
         state.update(x=170, y=270, dir={"x": 0, "y": -1})
-        self.assertEqual(self.act("dodge")["destination"]["y"], 218)
+        self.assertEqual(self.act("dodge")["destination"]["y"], 202)
 
-    def test_beam_locks_aim_and_pierces_without_raid(self):
+    def test_beam_locks_aim_and_spares_unpaired_duelists(self):
         self.assertEqual(self.act("ultimate")["outcome"], "charge")
         self.assertIsNone(self.act("slap"))
         self.clock.return_value += 1.39
         self.assertFalse(self.arena.tick_casts(self.players))
         self.clock.return_value += .02
         events = self.arena.tick_casts(self.players)
-        self.assertEqual([e["damage"] for e in events], [0, 60, 60])
+        self.assertEqual([e["damage"] for e in events], [0, 60])
         self.assertFalse(self.arena.tick_casts(self.players))
         self.assertIsNone(self.act("ultimate"))
 
@@ -79,8 +80,8 @@ class CombatTest(unittest.TestCase):
         self.players["c"].state["x"] = 485
         self.clock.return_value += 1.7
         events = self.arena.tick_casts(self.players)
-        self.assertEqual([e["target"] for e in events], [None, "c"])
-        self.assertEqual(events[1]["damage"], 68)
+        self.assertEqual([e["target"] for e in events], [None])
+        self.assertEqual(self.players["c"].fighter.hp, 100)
 
     def test_stun_or_dash_cancels(self):
         self.act("ultimate")
@@ -97,6 +98,8 @@ class CombatTest(unittest.TestCase):
         p["b"] = cat(4, 460, "raid")
         p["c"].fighter.hp = p["b"].fighter.hp = 20
         self.arena.sync_boss(p)
+        self.arena.wave = 5
+        self.arena.boss = guardian("underground", 0, 400, 310)
         self.assertEqual(self.act("meme")["target"], "b")
         self.act("ultimate")
         self.act("ultimate", "b")
@@ -112,6 +115,8 @@ class CombatTest(unittest.TestCase):
         p.update({"a": cat(0, 400, "raid"), "b": cat(5, 450, "raid"),
                   "d": cat(3, 440, "raid"), "far": cat(0, 600, "raid")})
         self.arena.sync_boss(p)
+        self.arena.wave = 5
+        self.arena.boss = guardian("underground", 0, 400, 310)
         boss = self.arena.boss
         boss.x, boss.stage, boss.turn, boss.deadline = 410, "recover", 2, 99
         self.arena.tick_boss(p)

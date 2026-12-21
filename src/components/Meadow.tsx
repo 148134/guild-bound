@@ -1,6 +1,5 @@
 import { memo } from 'react'
 import type { Monster, Field } from '../game/field'
-import { KITS } from '../game/arena'
 import { CatIcon } from './SkinShape'
 import type { Profile } from './NameGate'
 
@@ -14,12 +13,7 @@ const grove: Record<string, number[][]> = {
     [218, 432, 118],
     [628, 440, 125],
   ],
-  'umtc-landmark': [
-    [110, 349, 117],
-    [272, 424, 94],
-    [578, 377, 97],
-    [690, 268, 107],
-  ],
+
 }
 const grain: Record<string, number[][]> = {
   'umtc-campus': [
@@ -40,15 +34,7 @@ const grain: Record<string, number[][]> = {
     [573, 390, 78],
     [718, 425, 114],
   ],
-  'umtc-landmark': [
-    [43, 261, 121],
-    [87, 300, 133],
-    [744, 239, 108],
-    [748, 265, 125],
-    [296, 450, 149],
-    [564, 428, 163],
-    [640, 451, 149],
-  ],
+
 }
 export function plants(room: string) {
   return [
@@ -238,54 +224,5 @@ export function FieldBar({ profile, field, open }: { profile: Profile; field: Fi
         </small>
       </span>
     </button>
-  )
-}
-
-export function FieldMoves({
-  field,
-  skin,
-  onMove,
-}: {
-  field: Field
-  skin: number
-  onMove: (m: 'slap' | 'slipper' | 'dodge') => void
-}) {
-  const kit = KITS[skin]
-  return (
-    <div className="field-moves">
-      {(['dodge', 'slipper', 'slap'] as const).map((m, i) => {
-        const cd = field.ready[m] - field.now
-        const label = m === 'dodge' ? 'Dash' : kit[m].name
-        return (
-          <button
-            key={m}
-            type="button"
-            aria-label={label}
-            aria-disabled={cd > 0}
-            onPointerDown={(e) => {
-              e.preventDefault()
-              if (cd <= 0) onMove(m)
-            }}
-            onClick={(e) => {
-              if (!e.detail && cd <= 0) onMove(m)
-            }}
-          >
-            <svg viewBox="0 0 24 24" width="23" height="23" fill="currentColor" aria-hidden="true">
-              <path
-                d={
-                  [
-                    'M1 4H8L14 12L8 20H1L7 12ZM11 4H17L23 12L17 20H11L17 12Z',
-                    'M14 1L16 8L23 10L16 13L14 20L11 13L4 10L11 8ZM5 14L6 17L10 19L6 20L5 24L4 20L0 19L4 17Z',
-                    'M20 1L23 1L23 5L10 17L7 14ZM3 12L12 21L10 23L7 20L3 24L0 21L4 17L1 14Z',
-                  ][i]
-                }
-              />
-            </svg>
-            <b>{label}</b>
-            <small>{cd > 0 ? (cd / 1000).toFixed(1) + 's' : ['Space', 'I', 'U'][i]}</small>
-          </button>
-        )
-      })}
-    </div>
   )
 }

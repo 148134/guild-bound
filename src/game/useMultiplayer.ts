@@ -42,7 +42,7 @@ const r1 = (n: number) => Math.round(n * 10) / 10
 const r2 = (n: number) => Math.round(n * 100) / 100
 
 // Keep one raid life across room changes, page refreshes and socket reconnects.
-function raidKey() {
+export function raidKey() {
   try {
     const key = 'guildbound:raidKey'
     const saved = localStorage.getItem(key)
@@ -208,6 +208,7 @@ export function useMultiplayer(
             if (!isArena(roomId)) break
             const effect = decodeArenaEffect(msg.effect)
             if (!effect) break
+            if (myId && msg.effect.field) fieldRef.current?.({...msg.effect.field,fromSkill:true},myId)
             setArenaEffects(old => old.some(e => e.id === effect.id) ? old : [...old, effect].slice(-48))
             expireEffects()
             // Snap every viewer to the same landing, bypassing walking interpolation.

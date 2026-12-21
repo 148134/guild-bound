@@ -7,21 +7,21 @@ CLAIM_RANGE = 58  # Tolerate the 80ms movement update lag.
 EVENTS = (
     ("brownout", {
         "battery-k": ("umtc-campus", 520, 280),
-        "battery-s": ("umtc-landmark", 170, 290),
-        "battery-h": ("umtc-canteen", 640, 353),
-        "battery-c": ("umtc-court", 275, 282),
+        "battery-s": ("volcano", 170, 290),
+        "battery-h": ("ice", 640, 353),
+        "battery-c": ("underground", 275, 282),
     }),
     ("roundup", {
         "chicken-k": ("umtc-campus", 281, 340),
-        "chicken-s": ("umtc-landmark", 620, 385),
-        "chicken-h": ("umtc-canteen", 154, 360),
-        "chicken-c": ("umtc-court", 620, 235),
+        "chicken-s": ("volcano", 620, 385),
+        "chicken-h": ("ice", 154, 360),
+        "chicken-c": ("underground", 620, 235),
     }),
     ("foodraid", {
         "tin-k": ("umtc-campus", 610, 312),
-        "tin-s": ("umtc-landmark", 195, 398),
-        "tin-h": ("umtc-canteen", 300, 245),
-        "tin-c": ("umtc-court", 315, 370),
+        "tin-s": ("volcano", 195, 398),
+        "tin-h": ("ice", 300, 245),
+        "tin-c": ("underground", 315, 370),
     }),
 )
 

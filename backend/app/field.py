@@ -23,27 +23,37 @@ class Field:
         self.hits = {i: m for i, m in self.hits.items() if m['until'] > now}
         return {'at': now, 'hits': self.hits.copy(), 'seq': self.sequence}
 
+    def targets(self, now):
+        hits = self.snapshot(now)['hits']
+        for i, (_, x, y) in enumerate(self.spawns):
+            active = hits.get(i)
+            if active and not active['hp']:
+                continue
+            t = (now % RULES['period']) * math.tau / RULES['period'] + i * 2.4
+            pos = point(active) if active else {'x': x + 22*math.sin(t), 'y': y + 13*math.sin(2*t)}
+            yield 'wild-' + str(i), pos
+
     def attack(self, gid, player, packet, now):
         i, move = packet.get('index'), packet.get('move')
         if (type(i) is not int or not 0 <= i < len(self.spawns)
-                or move not in ('slap', 'slipper') or not player.state or player.fighter):
+                or move not in ('slap', 'slipper') or not player.state or (player.fighter and getattr(player.fighter,"mode",None) != "roam")):
             return
         ranged = move == 'slipper'
         if now < player.field_ready.get(move, 0):
             return
-        kind, x, y = self.spawns[i]
-        spec = RULES['species'][kind]
-        active = self.snapshot(now)['hits'].get(i)
-        if active and not active['hp']:
+        target = dict(self.targets(now)).get('wild-' + str(i))
+        if not target:
             return
-        t = (now % RULES['period']) * math.tau / RULES['period'] + i * 2.4
-        target = point(active) if active else {'x': x + 22*math.sin(t), 'y': y + 13*math.sin(2*t)}
         skill = KITS[player.skin][move]
         if distance(target, player.state) > max(72, skill['range']) + 12:
             return
         player.field_ready[move] = now + RULES['shot' if ranged else 'swipe'] - 45
-        health = active['hp'] if active else spec['hp']
-        damage = min(health, skill['power'] + (10 if ranged else 0))
+        return self.hit(gid, player, i, now, target, move, skill['power'] + (10 if ranged else 0))
+
+    def hit(self, gid, player, i, now, target, move, power):
+        active = self.hits.get(i)
+        health = active['hp'] if active else RULES['species'][self.spawns[i][0]]['hp']
+        damage = min(health, power)
         hp = health - damage
         members = active['members'] if active else []
         self.hits[i] = {**target, 'hp': hp, 'since': active['since'] if active else now,

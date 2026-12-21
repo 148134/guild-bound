@@ -1,0 +1,670 @@
+/* The two shop cameras use the same 800-unit projection as the realm renderer. */
+.guild-shop .gb-world {
+  --top: max(10px, env(safe-area-inset-top));
+  --bottom: max(14px, env(safe-area-inset-bottom));
+  --left: max(14px, env(safe-area-inset-left));
+  --right: max(14px, env(safe-area-inset-right));
+  position: fixed;
+  inset: 0;
+  container-type: size;
+}
+.gb-world .gb-sky {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  overflow-anchor: none;
+}
+.gb-world.garden .gb-scene {
+  background: none;
+  aspect-ratio: 8/5;
+}
+.gb-isle {
+  position: absolute;
+  width: 38%;
+  height: 49.6%;
+  left: 31%;
+  top: 25.2%;
+  container-type: inline-size;
+  background: url('/market/garden.webp') 50% 56.07% / 220% auto no-repeat;
+  image-rendering: pixelated;
+}
+.gb-world .gb-scene {
+  image-rendering: pixelated;
+}
+.gb-world .gb-walker {
+  width: 6.7%;
+  image-rendering: auto;
+}
+.gb-world .gb-walker span {
+  font: 900 clamp(10px, 0.9cqw, 19px)/1.2 system-ui;
+  border-radius: 0;
+}
+.gb-world .gb-top {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: var(--top) var(--right) 9px var(--left);
+  flex-wrap: nowrap;
+  gap: 8px;
+  pointer-events: none;
+}
+.gb-world .gb-top > * {
+  pointer-events: auto;
+}
+.gb-world.bazaar .gb-top {
+  background: linear-gradient(#161027ea, transparent);
+  color: #fff;
+}
+.gb-world .gb-guide {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  background: none;
+  padding: 0;
+  max-width: 52%;
+  width: max-content;
+  gap: 9px;
+  pointer-events: none;
+}
+.gb-guide button {
+  pointer-events: auto;
+}
+.gb-world .gb-welcome h1 {
+  font: 900 clamp(14px, 2.1cqw, 27px)/1.1 monospace;
+  letter-spacing: -1px;
+  margin: 0 0 5px;
+  text-shadow:
+    1px 1px white,
+    -1px -1px white;
+}
+.gb-welcome .gb-overline,
+.gb-welcome p {
+  display: none;
+}
+.gb-welcome .gb-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.gb-world .gb-guide .gb-progress {
+  position: fixed;
+  transform: translateX(-50%);
+  left: 50%;
+  bottom: calc(100% + 6px);
+  background: #1f1731eb;
+  color: #ffdf95;
+  padding: 4px 9px;
+  white-space: nowrap;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font: 700 12px monospace;
+}
+.gb-world .gb-progress button {
+  color: white;
+}
+.gb-world .gb-guide .gb-task {
+  max-width: 100%;
+  border: 2px solid #ffe79b;
+  background: #2a2042ef;
+  color: white;
+}
+.gb-world .gb-task small {
+  color: #ffd773;
+}
+.gb-world .gb-sign:not([data-place='south']) {
+  bottom: 69%;
+}
+.gb-world .joystick {
+  bottom: var(--bottom);
+  left: var(--left);
+  z-index: 9;
+}
+.gb-world .gb-top button,
+.gb-world .gb-guide button,
+.gb-world .gb-sign {
+  border-radius: 0;
+}
+.gb-world .gb-top .gb-profile,
+.bazaar .gb-top .gb-round {
+  background: #fef0c6;
+  color: #291b33;
+}
+.gb-world .gb-top .gb-routes {
+  flex: 0 1 auto;
+  order: 0;
+  gap: 5px;
+}
+.gb-world .gb-top .gb-routes button {
+  flex: auto;
+  border: 2px solid #342039;
+  box-shadow: 0 2px #19122a;
+}
+.plaza-battle {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1400;
+  pointer-events: none;
+  image-rendering: auto;
+}
+.in-combat :is(.gb-sign, .gb-critters, .gb-door, .gb-light) {
+  visibility: hidden;
+}
+.in-combat .gb-scene {
+  background-color: #43375933;
+  background-blend-mode: multiply;
+}
+.raid-pack * {
+  pointer-events: none !important;
+}
+.guardian {
+  animation: float-guard 0.86s steps(6) infinite alternate;
+  filter: drop-shadow(0 1px 2px #120e29);
+}
+.guardian.charging {
+  animation: prime-guard 0.27s steps(4) infinite alternate;
+  filter: drop-shadow(0 0 5px #ff8b38);
+}
+.guardian.tired {
+  transform: scale(1.06, 0.7) rotate(6deg);
+  animation: none;
+}
+.guardian-hit {
+  animation: guard-hit 0.14s ease-out;
+}
+@keyframes float-guard {
+  to {
+    transform: translateY(-4px) rotate(2deg);
+  }
+}
+@keyframes prime-guard {
+  to {
+    transform: scale(1.09) rotate(-6deg);
+  }
+}
+@keyframes guard-hit {
+  from {
+    filter: brightness(2.8);
+  }
+}
+.held-item {
+  transform-origin: 43px 37px;
+  animation: weapon-idle 1.2s steps(5) alternate infinite;
+}
+@keyframes weapon-idle {
+  to {
+    transform: translateY(-1px) rotate(5deg);
+  }
+}
+
+/* Keep the playfield edge to edge. HUDs are positioned in camera space. */
+.guild-shop .game-app:not(.phone) {
+  max-width: none;
+  width: 100%;
+  height: 100dvh;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.game-app:not(.phone) .game-header {
+  padding: 5px 14px;
+  background: #151028;
+}
+.game-app:not(.phone) .stage {
+  flex: 1;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  aspect-ratio: auto;
+  container-type: size;
+}
+.game-app:not(.phone) .game-voice-slot {
+  position: absolute;
+  left: 15px;
+  bottom: 14px;
+  z-index: 8;
+}
+.battle-join,
+.battle-head {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 8;
+  font: 800 13px/1.3 monospace;
+  color: #fff0ca;
+  text-align: left;
+}
+.battle-join {
+  bottom: calc(var(--bottom, 14px) + 144px);
+  right: var(--right, 14px);
+}
+.battle-head {
+  top: var(--top, 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.battle-head > div {
+  padding: 6px 12px;
+  background: #19142ff2;
+  border: 2px solid #e9b868;
+  box-shadow:
+    0 0 0 2px #241935,
+    0 4px #110d20;
+}
+.battle-head span {
+  color: #74efbe;
+}
+.battle-head small {
+  display: block;
+  font-size: 11px;
+  color: #fff;
+}
+.battle-head progress {
+  width: 100%;
+  display: block;
+  height: 13px;
+  accent-color: #ee5681;
+}
+:is(.stage, .gb-world) :is(.battle-join, .battle-head) button,
+.gb-world .raid-verdict button {
+  background: #302444;
+  color: #fff4cf;
+  border: 2px solid #ffdd93;
+  border-radius: 0;
+  padding: 8px 12px;
+  font: 800 13px/1.15 monospace;
+  box-shadow:
+    0 0 0 2px #20172d,
+    0 5px #20172d;
+  cursor: pointer;
+}
+:is(.stage, .gb-world) .battle-join button:first-child {
+  background: #853143;
+}
+.battle-join button:disabled {
+  opacity: 0.65;
+}
+:is(.stage, .gb-world) .arena-actions {
+  width: 230px;
+  right: var(--right, 14px);
+  bottom: var(--bottom, 14px);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  z-index: 8;
+}
+:is(.stage, .gb-world) .arena-actions button {
+  position: relative;
+  padding: 3px 1px;
+  min-height: 62px;
+  border: 2px solid #765a88;
+  background: #201931ed;
+  color: #fff5dc;
+  border-radius: 0;
+  box-shadow:
+    0 0 0 2px #171025,
+    0 4px #171025;
+  font: 800 11px/1.05 monospace;
+  touch-action: none;
+}
+:is(.stage, .gb-world) .arena-actions button:disabled {
+  opacity: 0.68;
+}
+:is(.stage, .gb-world) .arena-actions button small {
+  font: 700 10px monospace;
+  color: #ffcf82;
+}
+.stage:has(.battle-head) .hud {
+  display: none;
+}
+:is(.gb-world, .stage) .raid-verdict {
+  background: #201830;
+  color: #ffe0a3;
+}
+.guild-shop .gb-dialog,
+.game-app :is(.dialog, .outfitter, .hunt-card, .raid-verdict, .phone-panel, .quest-panel, .emote-panel) {
+  --gold: #ffce77;
+  border-radius: 0;
+  border: 3px solid #3a2543;
+  box-shadow:
+    0 0 0 3px var(--gold),
+    0 0 0 6px #241830,
+    0 10px 0 3px #180e23a8;
+  font-family: 'Courier New', monospace;
+}
+.guild-shop .gb-dialog {
+  --leaf: #174843;
+  --inkwood: #30213c;
+  --paper: #fff2cf;
+  --line: #b18a69;
+  background: linear-gradient(#fff6d9, #ffe8b7);
+  scrollbar-color: #ad7758 #f4d69d;
+  font-size: 15px;
+  font-weight: 600;
+}
+.gb-dialog::backdrop {
+  background: #160f30a6;
+  backdrop-filter: blur(3px);
+}
+.gb-dialog .gb-paper {
+  border: 3px solid #fffbdf;
+  box-shadow: inset 0 0 0 2px #d1a272;
+  padding: 24px;
+}
+.guild-shop .gb-dialog *,
+.game-app :is(.dialog, .outfitter, .hunt-card, .quest-panel, .emote-panel) * {
+  border-radius: 0;
+}
+.gb-dialog .gb-close {
+  background: #bc4354;
+  color: white;
+  box-shadow: 0 3px #69294b;
+  border: 2px solid #41223d;
+}
+.gb-dialog :is(h1, h2, h3),
+.game-app :is(.outfitter, .hunt-card) :is(h1, h2) {
+  font: 900 24px/1.15 monospace;
+  letter-spacing: -1px;
+  text-shadow: 1px 2px #dfa05a77;
+}
+.gb-dialog :is(h2, h3) {
+  padding-right: 32px;
+  color: #392341;
+  margin: 4px 0 8px;
+}
+.gb-dialog :is(input, select, textarea, .gb-order, .gb-products button, .gb-tabs, .gb-furs button) {
+  background: #fffaf0;
+  border: 2px solid #795065;
+  box-shadow: inset 0 3px #e9c999;
+  font-family: monospace;
+  color: #271d35;
+}
+.gb-dialog .gb-order {
+  border-left: 6px solid #385b5d;
+  padding: 13px;
+}
+.gb-dialog .gb-main,
+.gb-dialog .gb-outline,
+.gb-dialog .gb-tabs [aria-pressed='true'] {
+  background: #234b4b;
+  color: #fff4cb;
+  border: 2px solid #231632;
+  box-shadow:
+    inset 0 2px #79b69c,
+    0 3px #231632;
+}
+.gb-dialog .gb-model {
+  background: #26203e;
+  color: #ffdf92;
+  border: 3px solid #ad764b;
+}
+.gb-model .gb-overline,
+.gb-model strong {
+  color: #ffe29a;
+}
+.gb-dialog .gb-furs [aria-pressed='true'] {
+  background: #ffcf75;
+  border-color: #b6503d;
+}
+.equipment {
+  font: 800 13px/1.35 monospace;
+  padding: 8px 10px;
+  color: #ffdb92;
+  background: #2a1c3a;
+  border-left: 4px solid #e59f46;
+}
+@media (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
+  .guild-shop .gb-world {
+    width: 100dvh;
+    height: 100dvw;
+    inset: 0 auto auto 100dvw;
+    transform-origin: 0 0;
+    transform: rotate(90deg);
+    --top: max(7px, env(safe-area-inset-right));
+    --right: max(11px, env(safe-area-inset-bottom));
+    --bottom: max(11px, env(safe-area-inset-left));
+    --left: max(11px, env(safe-area-inset-top));
+  }
+  .guild-shop .gb-dialog {
+    inset: 50% auto auto 50%;
+    margin: 0;
+    transform: translate(-50%, -50%) rotate(90deg);
+    width: min(460px, 92dvh);
+    max-width: 94dvh;
+    max-height: 90dvw;
+  }
+  .guild-shop .gb-dialog.wide {
+    width: min(680px, 92dvh);
+  }
+}
+@media (max-height: 550px), (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
+  .gb-world.bazaar .gb-top .guild-logo,
+  .gb-world.bazaar .gb-online,
+  .gb-world .gb-profile span {
+    display: none;
+  }
+  .gb-world .gb-top .gb-routes button,
+  .gb-world .gb-actions button {
+    padding: 6px;
+    font-size: 11px;
+    min-height: 32px;
+  }
+  .gb-world .gb-top .gb-actions {
+    gap: 5px;
+  }
+  .gb-world .gb-actions .gb-round {
+    width: 32px;
+    height: 32px;
+  }
+  .gb-world .gb-welcome :is(h1, p),
+  .gb-world .gb-task small {
+    display: none;
+  }
+  .gb-world .gb-welcome .gb-main {
+    display: inline-flex;
+    font-size: 12px;
+    min-height: 32px;
+  }
+  .gb-world .gb-guide {
+    max-width: 40%;
+    font-size: 11px;
+  }
+  .gb-world .gb-guide .gb-task {
+    font-size: 11px;
+    min-height: 32px;
+    padding: 5px;
+  }
+  .gb-world .gb-guide .gb-progress {
+    font-size: 11px;
+    bottom: calc(100% + 4px);
+  }
+  .gb-world .gb-guide .gb-near {
+    display: none;
+  }
+  .gb-world .gb-guide .gb-progress span {
+    display: inline;
+  }
+  :is(.gb-world, .game-app.phone .stage) .arena-actions {
+    width: min(186px, 31cqw);
+    gap: 4px;
+  }
+  :is(.stage, .gb-world) .arena-actions button {
+    font-size: 10px;
+    min-height: 46px;
+  }
+  :is(.stage, .gb-world) .arena-actions button span {
+    font-size: 16px;
+  }
+  .battle-join {
+    bottom: calc(var(--bottom, 14px) + 105px);
+  }
+  :is(.stage, .gb-world) :is(.battle-join, .battle-head) button {
+    font-size: 11px;
+    padding: 7px;
+  }
+  .battle-head {
+    font-size: 11px;
+  }
+  .battle-head > div {
+    padding: 4px 7px;
+  }
+  .guild-shop .gb-dialog {
+    font-size: 13px;
+  }
+  .gb-dialog .gb-paper {
+    padding: 14px;
+  }
+  .gb-dialog .gb-maker {
+    grid-template-columns: 30% 1fr;
+    align-items: center;
+    gap: 10px;
+  }
+  .gb-dialog .gb-model .cat-icon {
+    height: 88px;
+  }
+  .gb-dialog .gb-details {
+    gap: 7px;
+  }
+  .gb-dialog .gb-furs .cat-icon {
+    height: 32px;
+  }
+  .gb-dialog .gb-details :is(input, select) {
+    min-height: 34px;
+    padding: 5px;
+  }
+  .gb-dialog .gb-details h2 {
+    font-size: 19px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guardian,
+  .guardian.charging,
+  .guardian-hit,
+  .held-item {
+    animation: none;
+  }
+}
+.gb-world .gb-isle {
+  transform-origin: 50% 53.55%;
+  transform: scale(0.75);
+}
+.gb-world .gb-guide h1 {
+  background: #fffae5ec;
+  box-shadow: 0 0 0 2px #302340;
+  padding: 4px 10px;
+  color: #25233d;
+  font-size: clamp(13px, 1.5cqw, 20px);
+  letter-spacing: 0;
+}
+.gb-world .gb-model strong,
+.gb-dialog .gb-model strong,
+.gb-dialog .gb-model .gb-overline {
+  background: transparent;
+  color: #ffe3a1;
+}
+.gb-dialog .gb-model button {
+  color: #3c2440;
+}
+:is(.stage, .gb-world) .arena-actions button b {
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 10px;
+}
+.gb-world .gb-top .gb-outline {
+  color: #291f39;
+}
+@media (max-height: 550px), (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
+  .gb-world .gb-isle {
+    transform: scale(0.68);
+  }
+  .gb-dialog .gb-details {
+    gap: 5px;
+  }
+  .gb-dialog .gb-details h2 {
+    margin: 0;
+  }
+  .gb-dialog .gb-details label {
+    gap: 2px;
+    font-size: 11px;
+  }
+  .gb-dialog .gb-details .gb-main {
+    min-height: 31px;
+    padding: 6px;
+  }
+  .gb-dialog .equipment {
+    font-size: 12px;
+    padding: 4px;
+  }
+  .gb-dialog .gb-details .gb-furs .cat-icon {
+    height: 27px;
+  }
+  :is(.stage, .gb-world) .arena-actions button b {
+    font-size: 9px;
+  }
+  .battle-join {
+    bottom: calc(var(--bottom, 14px) + 111px);
+  }
+}
+.plaza-cast {
+  --ult-focus: 1;
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  background: #0a0921;
+  animation: cast-closeup 1s ease-in-out both;
+}
+@keyframes cast-closeup {
+  0% {
+    opacity: 0;
+    transform: scale(0.48);
+  }
+  24% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  80% {
+    opacity: 1;
+    transform: scale(1.07);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plaza-cast {
+    display: none;
+  }
+}
+.game-app #phone-panel {
+  border-radius: 0;
+  box-shadow:
+    0 0 0 2px #f5c987,
+    0 0 0 5px #2b1738;
+}
+
+.game-app:not(.phone) .game-header .campus-travel {
+  max-width: 230px;
+}
+@media (min-width: 910px) {
+  .gb-world .gb-top .gb-online {
+    background: #17132be6;
+    color: #fff;
+    padding: 5px 7px;
+  }
+}
+.gb-world:has(.gb-door) .gb-online {
+  background: transparent;
+  color: #214739;
+}

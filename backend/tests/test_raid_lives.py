@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from app.arena import Arena, Fighter
-from app.canteen import CANTEEN_ROOM
+from app.waves import guardian
 
 
 def guest(key, x=400):
@@ -24,6 +24,10 @@ class RaidLivesTest(unittest.TestCase):
 
     def sweep(self, arena, players):
         self.now.return_value += 2
+        if arena.boss is None:
+            arena.wave = 15
+            arena.pack.clear()
+            arena.boss = guardian(arena.room_id, 2, 430, 310)
         boss = arena.boss
         boss.x, boss.y = 430, 310
         boss.stage, boss.attack, boss.deadline = "warning", "sweep", 0
@@ -48,7 +52,8 @@ class RaidLivesTest(unittest.TestCase):
         self.assertEqual([p.fighter.raid_result for p in self.players.values()], ["lost", "lost"])
         self.assertTrue(self.arena.join_raid(self.players, self.a, 5))
         self.assertEqual(self.a.fighter.hp, 100)
-        self.assertEqual(self.arena.boss.hp, boss.max_power)
+        self.assertEqual(self.arena.wave, 1)
+        self.assertIsNone(self.arena.boss)
         self.assertFalse(self.b.fighter.in_raid)
 
     def test_leave_and_reconnect_cannot_restore_life(self):
@@ -64,8 +69,8 @@ class RaidLivesTest(unittest.TestCase):
         self.arena.sync_boss(self.players)
         self.assertTrue(self.arena.join_raid(self.players, same, 4))
 
-    def test_canteen_victory_unlocks_the_whole_team(self):
-        arena = Arena(CANTEEN_ROOM)
+    def test_palace_victory_unlocks_the_whole_team(self):
+        arena = Arena("ice")
         a, b = guest("first"), guest("second", 450)
         players = {"a": a, "b": b}
         self.assertTrue(arena.join_raid(players, a, 7))

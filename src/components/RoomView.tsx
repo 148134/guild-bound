@@ -8,7 +8,7 @@ import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { UltimateBackdrop } from './UltimateBackdrop'
 import { AimMark, ChargePose, FallingStar } from './Ultimate'
-import { CANTEEN, isArena, KITS } from '../game/arena'
+import { KITS } from '../game/arena'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import type { CastClock } from '../game/camera'
@@ -16,7 +16,7 @@ import { advanceShake, cameraSize, combatImpulse, REVEAL_MS, ultimatePortrait } 
 import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
-import { BossLayer, BossWarning, QuizOrbs, JAY_FRAMES, MIMING_FRAMES } from './BossLayer'
+import { BossLayer, BossWarning, GuardianOrbs, RaidPack } from './BossLayer'
 import type { Monster } from '../game/field'
 import { Critter, Plant, Shadows, plants } from './Meadow'
 import { terrainLens } from '../game/tiltShift'
@@ -266,7 +266,7 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, name, col
       {fighter?.cast && <ChargePose cinematic={!!shotAspect} cast={fighter.cast} skin={fighter.skin ?? skin} />}
       <g className={shotAspect ? 'ult-labels' : undefined}>
         {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
-        {fighter && <g transform="translate(-20 -50)" pointerEvents="none">
+        {fighter && fighter.mode !== 'roam' && <g transform="translate(-20 -56)" pointerEvents="none">
           <rect width={40} height={6} rx={3} fill="#521e32" stroke="#29354d" strokeWidth={1} />
           <rect x={1} y={1} width={38 * fighter.hp / 100} height={4} rx={2} fill={fighter.hp > 35 ? '#61e79c' : '#ff737d'} />
           {fighter.stunUntil > arenaNow && <text x={20} y={-4} textAnchor="middle" fontSize={13}>💫</text>}
@@ -316,7 +316,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
   const handledSeq = useRef(lastEvent?.seq ?? 0)
   const onPopupDone = useCallback((id: number) => setPopups((list) => list.filter((p) => p.id !== id)), [])
 
-  const outside = !isArena(room.id)
+  const outside = room.id === 'umtc-campus'
   const foliage = useMemo(()=>plants(room.id),[room.id])
   const selfFighter = myId ? arena?.fighters[myId] : undefined
   const raiding = selfFighter?.mode === 'raid' && !selfFighter.raidResult
@@ -345,7 +345,6 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
   const combatPoses = useRef(new Map<string, CombatPose>())
   useEffect(() => {
     const sources = [PIXEL_FX_ATLAS]
-    if (isArena(room.id)) sources.push(room.id === CANTEEN ? MIMING_FRAMES : JAY_FRAMES)
     for (const src of sources) { const image = new Image(); image.src = src }
   }, [room.id])
   useEffect(() => {
@@ -406,14 +405,14 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
 
   // Camera follows the player, smoothed and clamped so it never shows outside the room.
   const cameraLift = raiding ? 32 : (room.cameraLift ?? 12)
-  const [{ viewW, viewH }, setView] = useState(() => cameraSize(WORLD_W, WORLD_H, outside))
+  const [{ viewW, viewH }, setView] = useState(() => cameraSize(WORLD_W, WORLD_H))
   useLayoutEffect(() => {
     const svg = svgRef.current
     if (!svg) return
     // Use local layout dimensions, which stay in game axes even when CSS rotates a phone.
     const measure = () => {
       const w = svg.clientWidth, h = svg.clientHeight
-      const size = cameraSize(w, h, outside)
+      const size = cameraSize(w, h)
       mapScale.current = Math.min(w / size.viewW, h / size.viewH)
       const canvas = canvasRef.current
       if (canvas && w && h) {
@@ -469,7 +468,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
     const list = [...statics]
     for (const p of foliage) list.push({key:p.key,y:p.y})
     for (const m of mobs) list.push({key:'mob'+m.i,y:m.y+9})
-    if (arena?.boss) list.push({ key: arena.boss.id, y: arena.boss.y + 10 + (arena.boss.jump ? 100 : 0) })
+    if (arena?.boss) list.push({ key: arena.boss.id, y: arena.boss.y + 10 })
     for (const o of othersRef.current) list.push({ key: o.id, y: (lookup(o.id) ?? o).y + PLAYER_RADIUS })
     // On a shared spawn point your own outfit should be visible.
     list.push({ key:ME, y:posRef.current.y+PLAYER_RADIUS })
@@ -641,14 +640,14 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
 
   const casts = Object.entries(arena?.fighters ?? {}).flatMap(([key, f]) =>
     f.cast ? [{key, cast:f.cast, skin:f.skin ?? 0}] : [])
-  const boss = arena?.boss
+  const boss = raiding ? arena?.boss : null
   if (boss) {
     const hit = [...arenaEffects].reverse().find(e => e.target === boss.id && e.damage > 0)
     byKey.set(boss.id, <BossLayer key={boss.id} boss={boss} hitId={hit?.id} />)
   }
   const order = computeOrder()
   renderedOrder.current = order.join('|')
-  // Keep the same keyed Mover and its live pose on top of the court while charging.
+  // Keep the same keyed Mover and its live pose on top of the scene while charging.
   const drawOrder = localCast ? [...order.filter(key => key !== ME), ME] : order
 
   const layer = {position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'} as const
@@ -676,7 +675,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
       </g>)}
       {casts.map(({key,cast,skin}) => <AimMark key={key} cast={cast} skin={skin} />)}
 
-      {room.doors.filter(d => d.to.roomId !== MARKET_ID && (!selfFighter || (nearby?.kind === 'door' && nearby.id === d.id))).map((d) => (
+      {room.doors.filter(d => d.to.roomId !== MARKET_ID && (!selfFighter || selfFighter.mode === 'roam' || (nearby?.kind === 'door' && nearby.id === d.id))).map((d) => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
       ))}
 
@@ -690,6 +689,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
           </g>
         </g>
       ))}
+      {raiding && arena && <RaidPack mobs={arena.mobs} />}
       {drawOrder.map((k) => byKey.get(k))}
       {/* The east exit sits in the foreground flower bed, above its foliage. */}
       {room.doors.filter(d => d.to.roomId === MARKET_ID).map(d => (
@@ -709,7 +709,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
           <FallingStar key={key} cast={cast} skin={skin} />)}
         {arenaEffects.map(e => <FightEffect key={e.id} effect={e} outfit={e.attacker===(myId??ME)?outfit:others.find(o=>o.id===e.attacker)?.outfit}/>)}
         {boss && <BossWarning boss={boss} />}
-        {boss && <QuizOrbs boss={boss} />}
+        {boss && <GuardianOrbs boss={boss} />}
       </svg>
     </>
   </>

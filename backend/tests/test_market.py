@@ -75,8 +75,12 @@ class MarketTest(unittest.TestCase):
         self.store.return_value = httpx.Response(200, json=USER)
         ticket = self.client.post(PATH + "/pass").json()["ticket"]
         with self.client.websocket_connect("/plaza/market", headers=ORIGIN) as ws:
-            ws.send_json({"ticket": ticket, "name": "Player"})
-            self.assertEqual(ws.receive_json(), {"players": []})
+            ws.send_json({"ticket": ticket, "name": "Player", "x": 400, "y": 260})
+            first = ws.receive_json()
+            self.assertEqual(first["players"], [])
+            self.assertEqual(first["arena"]["fighters"][first["self"]]["mode"], "roam")
+            ws.send_json({"type":"arena_join", "mode":"raid", "join":True})
+            self.assertEqual(ws.receive_json()["arena"]["wave"], 1)
         with self.client.websocket_connect("/plaza/market", headers=ORIGIN) as ws:
             ws.send_json({"ticket": ticket})
             with self.assertRaises(WebSocketDisconnect):

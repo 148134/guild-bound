@@ -4,7 +4,7 @@ import type { ArenaEffect } from '../game/arena'
 import { Detonation } from './Ultimate'
 import type { Outfit } from '../game/skins'
 import { SkinShape } from './SkinShape'
-import { BOSS_ID, MIMING_ID, isBoss, KITS } from '../game/arena'
+import { BOSS_ID, isBoss, KITS } from '../game/arena'
 import type { Vec } from '../game/types'
 
 // Baked using the original MIT-licensed PixelFX effect modules; see public/fx/NOTICE.txt.
@@ -330,6 +330,10 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
     } else if (kit?.ultimate.kind === 'beam') {
       add('mana-burst',origin,125,0,false,530)
       add('plasma-explosion',target,148,50,false,720)
+    } else if (kit?.ultimate.kind === 'heaven') {
+      add('thunderclap',impact,240,0,false,700)
+      add('spark-arc',impact,175,80,false,650)
+      add('ground-slam',impact,220,120,false,770)
     } else if (kit?.ultimate.kind === 'meteor') {
       add(e.skin === 7 ? 'plasma-explosion' : 'ground-slam',target,176,0,false,630)
       add('small-explosion',target,200,10,false,670)
@@ -344,15 +348,6 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   } else if (e.move === 'ultimate' || e.move === 'blast') {
     if (e.damage) add('crit-hit',impact,95,0,true,390)
     if (e.stun) add('stunned',target,90,70,false,820)
-  } else if (e.attacker === MIMING_ID && !e.target) {
-    if (e.move === 'slap') {
-      add('heavy-landing',origin,180,0,false,470)
-      add('claw-swipe',origin,146,20,true,370)
-      add('dirt-explosion',origin,176,60,false,520)
-    } else {
-      add('mana-burst',origin,160,0,false,540)
-      add('spark-arc',origin,144,80,false,650)
-    }
   } else if (e.attacker === BOSS_ID && !e.target) {
     // One visible cast per attack, independent of the number of players hit.
     add(e.move === 'slap' ? 'spin-slash' : 'charge-up',origin,220,0,false,690)
@@ -416,7 +411,7 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
         <path fill="#fff6ce" d="M-90 -43C-128 34 -23 62 72 29L101 12C7 43 -103 32 -90 -43Z" />
       </g>
     )}
-    {release && (reduced || !kit || e.move === 'blast') && <Detonation effect={e} />}
+    {release && (reduced || !kit || kit.ultimate.kind === 'heaven' || e.move === 'blast') && <Detonation effect={e} />}
     {bursts.map((b,i) => <PixelBurst key={i} {...b} />)}
     {!kit && !isBoss(e.attacker) && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>{'🩴'}</text></motion.g>}
     {!kit && !isBoss(e.attacker) && e.outcome !== 'heal' && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>{'😹'}</text></motion.g>}

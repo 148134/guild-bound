@@ -2,18 +2,15 @@ import data from '../../backend/app/kits.json'
 import { clampSkin } from './skins'
 import type { Vec } from './types'
 
-export const ARENA_ROOM = 'umtc-court'
-export const CANTEEN = 'umtc-canteen'
-export const isArena = (room: string) => room === ARENA_ROOM || room === CANTEEN
-export const BOSS_ID = 'prof-el-jay'
-export const MIMING_ID = 'miming-hitler'
-export const isBoss = (id: string | null) => id === BOSS_ID || id === MIMING_ID
+export const isArena = (room: string) => ['umtc-campus','underground','ice','volcano','garden','market'].includes(room)
+export const BOSS_ID = 'guardian'
+export const isBoss = (id: string | null) => id === BOSS_ID
+export type RaidMob = Vec & { id:string; kind:number; hp:number; maxHp:number; damage:number; warning:boolean; stunned:boolean }
 export type ArenaMode = 'pvp' | 'raid'
 export type BossState = Vec & {
-  id: typeof BOSS_ID | typeof MIMING_ID
-  landing?: Vec; jump: number
+  id: string; art: number; name: string
   facing?: -1 | 1; hp: number; maxHp: number; phase: 1 | 2; stage: 'idle' | 'warning' | 'recover' | 'exhausted' | 'cleared'
-  attack: 'sweep' | 'orbs' | 'pounce'; warningMs: number; radius: number
+  attack: 'sweep' | 'orbs'; warningMs: number; radius: number
   orbs: (Vec & { id: number })[]
 }
 export const ARENA_MOVES = [
@@ -36,13 +33,13 @@ export type Fighter = {
   skin?: number
   dashes: number
   cast?: Cast
-  mode: ArenaMode
+  mode: ArenaMode | 'roam'; rival?: string
   raidResult?: 'won' | 'lost'
   hp: number; wins: number; losses: number
   blockUntil: number; dodgeUntil: number; stunUntil: number; downUntil: number; shieldUntil: number
   cooldowns: Partial<Record<ArenaMove, number>>
 }
-export type ArenaState = { kits: boolean; revision: number; fighters: Record<string, Fighter>; boss: BossState | null; raidLocked?: string[] }
+export type ArenaState = { wave:number; nextMs:number; mobs:RaidMob[]; kits: boolean; revision: number; fighters: Record<string, Fighter>; boss: BossState | null; raidLocked?: string[] }
 export type ArenaEffect = {
   id: number; attacker: string; target: string | null; move: ArenaMove | 'blast'; damage: number
   origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash' | 'charge' | 'release' | 'heal'; ko: boolean
@@ -52,7 +49,7 @@ const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math
 const vec = (v: unknown): v is Vec => !!v && typeof v === 'object' && Number.isFinite((v as Vec).x) && Number.isFinite((v as Vec).y)
 export function decodeArena(value: unknown): ArenaState | null {
   if (!value || typeof value !== 'object') return null
-  const state = value as { kits?: unknown; revision?: unknown; fighters?: unknown; boss?: unknown; raidLocked?: unknown }
+  const state = value as { wave?:number; nextMs?:number; mobs?:RaidMob[]; kits?: unknown; revision?: unknown; fighters?: unknown; boss?: unknown; raidLocked?: unknown }
   if (typeof state.revision !== 'number' || !Number.isSafeInteger(state.revision) || !state.fighters || typeof state.fighters !== 'object') return null
   const fighters: Record<string, Fighter> = Object.create(null)
   const now = performance.now()
@@ -69,14 +66,15 @@ export function decodeArena(value: unknown): ArenaState | null {
       dashes: Math.min(2, count(f.dashes)),
       cast: cast && vec(cast.origin) && vec(cast.destination)
         ? { origin: cast.origin, destination: cast.destination, remainingMs: count(cast.remainingMs) } : undefined,
-      mode: f.mode === 'raid' ? 'raid' : 'pvp', hp: Math.min(100, count(f.hp)), wins: count(f.wins), losses: count(f.losses),
+      mode: f.mode === 'raid' ? 'raid' : f.mode === 'pvp' ? 'pvp' : 'roam', rival: typeof f.rival === 'string' ? f.rival : undefined, hp: Math.min(100, count(f.hp)), wins: count(f.wins), losses: count(f.losses),
       blockUntil: now + count(f.blockMs), dodgeUntil: now + count(f.dodgeMs),
       stunUntil: now + count(f.stunMs), downUntil: now + count(f.downMs),
       shieldUntil: now + count(f.shieldMs), cooldowns,
     }
   }
   const raidLocked = Array.isArray(state.raidLocked) ? state.raidLocked.filter(id => typeof id === 'string') : []
-  return { kits: state.kits === true, revision: state.revision, fighters, boss: decodeBoss(state.boss), raidLocked }
+  const mobs = Array.isArray(state.mobs) ? state.mobs.filter(m => vec(m) && m.hp > 0 && m.kind >= 0 && m.kind <= 2) : []
+  return { mobs, wave:count(state.wave), nextMs:count(state.nextMs), kits: state.kits === true, revision: state.revision, fighters, boss: decodeBoss(state.boss), raidLocked }
 }
 export function decodeArenaEffect(value: unknown): ArenaEffect | null {
   if (!value || typeof value !== 'object') return null
@@ -94,10 +92,8 @@ function decodeBoss(value: unknown): BossState | null {
   const b = value as BossState
   if (!Number.isFinite(b.maxHp) || b.maxHp <= 0 || !Number.isFinite(b.hp) ||
       !['idle', 'warning', 'recover', 'exhausted', 'cleared'].includes(b.stage) ||
-      !['sweep', 'orbs', 'pounce'].includes(b.attack) || (b.phase !== 1 && b.phase !== 2)) return null
-  return { ...b, id: b.id === MIMING_ID ? MIMING_ID : BOSS_ID,
-    landing: vec(b.landing) ? b.landing : undefined,
-    jump: Number.isFinite(b.jump) ? Math.min(1, Math.max(0, b.jump)) : 0,
+      !['sweep', 'orbs'].includes(b.attack) || (b.phase !== 1 && b.phase !== 2)) return null
+  return { ...b, id: BOSS_ID, art:Math.min(8,count(b.art)),
     facing: b.facing === -1 || b.facing === 1 ? b.facing : undefined, hp: Math.min(b.maxHp, count(b.hp)), warningMs: count(b.warningMs),
     radius: Math.max(20, Math.min(150, count(b.radius))),
     orbs: Array.isArray(b.orbs) ? b.orbs.filter(o => vec(o) && Number.isSafeInteger(o.id)).slice(0,100) : [] }

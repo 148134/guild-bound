@@ -263,7 +263,24 @@ function ultimate(c: Ink, p: Palette, t: number, e: ArenaEffect, skin: number) {
     return
   }
   c.translate(b.x,b.y)
-  if (kind==='bloom') {
+  if (kind==='heaven') {
+    // Shafts of light converge on the locked point, then lift off in golden sparks.
+    vortex(c,p,t,radius,5,.36)
+    for (let i=-3;i<=3;i++) {
+      const age=clamp(t*1.7-Math.abs(i)*.08)
+      const x=i*radius*.28, y=-190*(1-out(age*3))
+      c.save()
+      c.translate(x,y)
+      c.globalAlpha *= (1-age)
+      glow(c,0,0,38,p.hot)
+      c.fillStyle='#ffde6b99'
+      c.fillRect(-8,-245,16,245)
+      c.fillStyle='#fffde3'
+      c.fillRect(-2,-245,4,245)
+      flare(c,18+8*Math.sin(age*4),'#fff')
+      c.restore()
+    }
+  } else if (kind==='bloom') {
     vortex(c,p,t,radius,5,.24)
     satellites(c,p,t,radius*.62,true)
     for (let i=0; i<30; i++) {

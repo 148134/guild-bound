@@ -142,6 +142,8 @@ export function Market({ audio, campus }: Props) {
                     Sign in with your LDSeven account or register with your email. Dress your cat and visit the
                     stalls. Take the glowing portal or the south path to Campus Commons.
                   </p>
+                  <p>Choose Boss raid to fight 15 waves with one life. Guardians appear on waves 5, 10 and 15.
+                    Choose Duel to match with another player in this lobby. Leave combat to shop or travel.</p>
                   <button className="gb-main" onClick={() => show(null)}>
                     Back to the garden
                   </button>

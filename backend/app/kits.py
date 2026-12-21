@@ -1,4 +1,4 @@
-"""Shared avatar tuning, locked aim and court geometry. Times in seconds."""
+"""Shared avatar tuning, locked aim and world geometry. Times in seconds."""
 import json
 import math
 from pathlib import Path
@@ -41,17 +41,15 @@ def in_blast(cast, skill, target, padding=0):
     return distance(nearest, target) <= skill["radius"] + padding
 
 
-def push_away(origin, state, amount):
+def push_away(origin, state, amount, walkable):
     dx, dy = state["x"] - origin["x"], state["y"] - origin["y"]
     if not dx and not dy:
         dx = 1
     length = math.hypot(dx, dy)
     dest = point(state)
-    # Court edges, bleachers and Kuya Pogi's collision circle in rooms.ts.
     for step in range(1, amount + 1):
-        x = min(768, max(32, state["x"] + step * dx / length))
-        y = min(433, max(218, state["y"] + step * dy / length))
-        if math.hypot(x - 690, y - 240) < 30:
+        candidate = {"x": state["x"] + step * dx / length, "y": state["y"] + step * dy / length}
+        if not walkable(candidate):
             break
-        dest = {"x": x, "y": y}
+        dest = candidate
     return dest

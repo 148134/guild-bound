@@ -11,8 +11,8 @@ export type Spot = Vec & {
 const spot = (id: string, room: string, x: number, y: number, emoji: string, label: string, action?: Spot['action']): Spot =>
   ({ id, room, x, y, emoji, label, action })
 
-const U = 'umtc-campus', L = 'umtc-landmark', N = 'umtc-canteen', C = 'umtc-court'
-export const ROOM_LABELS: Record<string, string> = { [U]: 'Campus Commons', [L]: 'Landmark Plaza', [N]: 'Canteen', [C]: 'Campus Court' }
+const U = 'umtc-campus', L = 'volcano', N = 'ice', C = 'underground'
+export const ROOM_LABELS: Record<string, string> = { [U]: 'Campus Commons', [L]: 'Volcano Kingdom', [N]: 'Ice Palace', [C]: 'Underground Dungeon' }
 export const GRAB_RANGE = 33
 export const EVENT_MS = 600_000
 const eventIndex = (slot: number) => (Math.imul(slot ^ (slot >>> 16), 0x45d9f3b) >>> 0) % 3
@@ -31,12 +31,12 @@ export const QUESTS = [
     spot("paper-3", N, 540, 260, "📄", "Collect the last page"),
     spot("paper-end", U, 605, 360, "📚", "Submit the project"),
   ] },
-  { id: "delivery", title: "Canteen Rush", icon: "🛍️", reward: 90, detail: "Pick up snacks from the counter and deliver them across campus.", steps: [
+  { id: "delivery", title: "Ice Palace Rush", icon: "🛍️", reward: 90, detail: "Pick up snacks from the palace and deliver them across campus.", steps: [
     spot("snacks", N, 280, 286, "🛍️", "Pick up snack orders"),
-    spot("snacks-hall", L, 605, 325, "🍜", "Deliver to Landmark Plaza"),
-    spot("snacks-court", C, 458, 334, "🥤", "Deliver to the court"),
+    spot("snacks-hall", L, 605, 325, "🍜", "Deliver to Volcano Kingdom"),
+    spot("snacks-court", C, 458, 334, "🥤", "Deliver to the dungeon"),
   ] },
-  { id: "hoops", title: "Campus Hoops", icon: "🏀", reward: 100, detail: "Make three shots. Release in the green zone!", steps: [
+  { id: "hoops", title: "Dungeon Hoops", icon: "🏀", reward: 100, detail: "Make three shots. Release in the green zone!", steps: [
     spot("shot-left", C, 158, 275, "🏀", "Take a shot", "shoot"),
     spot("shot-mid", C, 390, 322, "🏀", "Take a shot", "shoot"),
     spot("shot-right", C, 645, 300, "🏀", "Take a shot", "shoot"),
@@ -46,12 +46,12 @@ export const QUESTS = [
     spot("hen-2", C, 230, 378, "🐔", "Catch the chicken"),
     spot("hen-3", L, 590, 377, "🐔", "Catch the last chicken"),
   ] },
-  { id: "campus-rush", title: "Campus Rush", icon: "🎓", reward: 90, detail: "Find your student ID and notebook, then check in at the campus landmark.", steps: [
+  { id: "campus-rush", title: "Campus Rush", icon: "🎓", reward: 90, detail: "Find your student ID and notebook, then check in at the volcano gate.", steps: [
     spot("campus-id", U, 180, 252, "🪪", "Find your student ID"),
     spot("campus-notebook", U, 622, 251, "📓", "Pick up your notebook"),
-    spot("campus-checkin", L, 400, 244, "🎓", "Check in at the landmark"),
+    spot("campus-checkin", L, 400, 244, "🎓", "Check in at the volcano gate"),
   ] },
-  { id: "distraction", title: "Meme Squad", icon: "😹", reward: 60, detail: "Stand at the marked spot on Campus Court and perform three cat emotes.", steps: [
+  { id: "distraction", title: "Meme Squad", icon: "😹", reward: 60, detail: "Stand at the marked spot on Underground Dungeon and perform three cat emotes.", steps: [
     spot("meme-1", C, 650, 279, "😹", "Use an emote here", "emote"),
     spot("meme-2", C, 650, 279, "😹", "Use another emote", "emote"),
     spot("meme-3", C, 650, 279, "😹", "Use one more emote", "emote"),
@@ -72,7 +72,7 @@ export const WORLD_EVENTS = [
     spot("chicken-h", N, 154, 360, "🐔", "Catch chicken"),
     spot("chicken-c", C, 620, 235, "🐔", "Catch chicken"),
   ] },
-  { id: "foodraid", title: "Canteen Emergency", icon: "🍜", detail: "Recover the missing canteen supplies at each campus location.", spots: [
+  { id: "foodraid", title: "Ice Palace Emergency", icon: "🍜", detail: "Recover the missing winter supplies at each campus location.", spots: [
     spot("tin-k", U, 610, 312, "🍱", "Recover supplies"),
     spot("tin-s", L, 195, 398, "🍱", "Recover supplies"),
     spot("tin-h", N, 300, 245, "🍱", "Recover supplies"),

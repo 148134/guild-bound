@@ -1,6 +1,16 @@
+import { ArenaPanel } from '../components/ArenaPanel'
+import { RaidPack, BossLayer, BossWarning, GuardianOrbs } from '../components/BossLayer'
+import { FightEffect } from '../components/FightEffect'
+import { paintSkills, startSkill } from '../game/skillFx'
+import type { SkillFx } from '../game/skillFx'
+import { AimMark, ChargePose, FallingStar } from '../components/Ultimate'
+import { ARENA_KEYS, KITS } from '../game/arena'
+import type { ArenaMove, ArenaEffect } from '../game/arena'
+import { cameraSize } from '../game/camera'
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
 import { GuildLogo } from '../components/GuildLogo'
-import { CatIcon } from '../components/SkinShape'
+import { UltimateBackdrop } from '../components/UltimateBackdrop'
+import { CatIcon, SkinShape } from '../components/SkinShape'
 import { Joystick } from '../components/Joystick'
 import { Critter } from '../components/Meadow'
 import { useGameLoop } from '../game/useGameLoop'
@@ -25,7 +35,7 @@ import {
   route,
   stalls,
 } from './playfield'
-import type { Floor, Place } from './playfield'
+import type { Place } from './playfield'
 
 type Target = { x: number; y: number; place?: Place; monster?: number }
 const spawns = [
@@ -78,19 +88,24 @@ function Walker({
   self,
   w,
   h,
+  hp,
 }: {
   player: Actor
   step: number
   self?: boolean
   w: number
   h: number
+  hp?: number
 }) {
   return (
     <div
       className={'gb-walker' + (self ? ' local' : '')}
       style={{ left: (p.x * 100) / w + '%', top: (p.y * 100) / h + '%', zIndex: Math.round(p.y) + (self ? 1 : 0) }}
     >
-      <span>{self ? 'You' : p.name}</span>
+      <span>
+        {self ? 'You' : p.name}
+        {hp != null && ' · ' + hp + ' HP'}
+      </span>
       <CatIcon
         skin={p.skin}
         outfit={p.outfit}
@@ -131,22 +146,13 @@ export function World({
 }) {
   const garden = !look
   const { w, h } = garden ? island : plaza
-  const [viewport, resize] = useState<Floor>({
-    left: 0,
-    right: island.w,
-    top: 0,
-    edge: island.h,
-    bottom: island.h,
-    lane: () => 0,
-  })
-  const floor = garden ? viewport : marketFloor(cart)
-  const wire = projection(garden, floor)
-  const title = useRef<HTMLDivElement>(null)
+  const floor = garden ? gardenFloor() : marketFloor(cart)
+  const wire = projection(garden)
   const scene = useRef<HTMLDivElement>(null)
   const sky = useRef<HTMLDivElement>(null)
   const [pose, setPose] = useState({
-    x: garden ? 380 : returning ? places.portal.x : 800,
-    y: garden ? 493 : returning ? 472 : 536,
+    x: garden ? places.gate.x : returning ? places.portal.x : 800,
+    y: garden ? 766 : returning ? 472 : 536,
     dx: 0,
     dy: 1,
     step: 0,
@@ -173,9 +179,112 @@ export function World({
     accessory: look?.accessory ?? 0,
     cart,
   }
-  const { online, others } = usePresence(garden, { ...self, ...wire.send(pose) }, account)
+  const {
+    online,
+    others,
+    arena,
+    myId,
+    effects,
+    join,
+    move: skill,
+  } = usePresence(garden, { ...self, ...wire.send(pose) }, account, (p) => {
+    goal.current = null
+    setPose((old) => ({ ...old, ...onFloor(wire.receive(p), floor) }))
+  })
+  const fighter = myId ? arena?.fighters[myId] : undefined
+  const fighting = !!fighter && fighter.mode !== 'roam'
+  const raiding = fighter?.mode === 'raid' && !fighter.raidResult
+  const boss = raiding ? arena?.boss : null
+  const watching =
+    raiding && !fighter.hp
+      ? others.find((p) => {
+          const f = arena?.fighters[p.id]
+          return f?.mode === 'raid' && f.hp && !f.raidResult
+        })
+      : undefined
+  const act = (move: ArenaMove) => {
+    if (blocked) return
+    if (move === 'dodge') goal.current = null
+    const origin = wire.send(pose)
+    let aimAt
+    if (!garden && !fighting && move !== 'dodge' && move !== 'block') {
+      const reach = KITS[self.skin][move].range
+      aimAt = spawns
+        .flatMap((p, i) => (lastKO[i] && time - lastKO[i] < 8500 ? [] : [wire.send(patrol(p, i, time))]))
+        .filter((p) => distance(p, origin) <= reach)
+        .sort((a, b) => distance(a, origin) - distance(b, origin))[0]
+    }
+    skill(move, move === 'dodge' ? { x: pose.dx, y: pose.dy } : undefined, aimAt)
+  }
+  const action = useRef(act)
+  action.current = act
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const flashes = useRef<SkillFx[]>([])
+  const seen = useRef(new WeakSet<ArenaEffect>())
+  useEffect(() => {
+    audio.setScene(raiding, false)
+  }, [audio, raiding])
+  useEffect(() => {
+    for (const e of effects) {
+      if (seen.current.has(e)) continue
+      seen.current.add(e)
+      const fx = startSkill(e, performance.now())
+      if (fx && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+        flashes.current.push(fx)
+        if (flashes.current.length > 14) flashes.current.shift()
+      }
+      const local = e.attacker === myId || e.target === myId
+      audio.play(e, local, distance(wire.send(pose), e.origin))
+      if (
+        local &&
+        (e.damage || e.outcome === 'release') &&
+        !matchMedia('(prefers-reduced-motion:reduce)').matches
+      ) {
+        sky.current?.animate(
+          [{ translate: '0' }, { translate: '4px -3px' }, { translate: '-3px 2px' }, { translate: '0' }],
+          160,
+        )
+      }
+      if (
+        !garden &&
+        !fighting &&
+        e.attacker === myId &&
+        e.skin != null &&
+        (e.outcome === 'release' ||
+          (e.outcome === 'miss' && (e.move === 'slap' || e.move === 'slipper' || e.move === 'meme')))
+      ) {
+        const kit = KITS[e.skin]
+        const special = e.outcome === 'release'
+        const targets = spawns
+          .map((p, i) => ({ i, pos: wire.send(patrol(p, i, time)) }))
+          .filter(({ i, pos }) => {
+            if (lastKO[i] && time - lastKO[i] < 8500) return false
+            if (!special) return distance(pos, e.destination) < 23
+            if (kit.ultimate.kind !== 'beam') return distance(pos, e.destination) <= kit.ultimate.radius
+            const dx = e.destination.x - e.origin.x,
+              dy = e.destination.y - e.origin.y
+            const t = Math.max(
+              0,
+              Math.min(1, ((pos.x - e.origin.x) * dx + (pos.y - e.origin.y) * dy) / (dx * dx + dy * dy || 1)),
+            )
+            return distance(pos, { x: e.origin.x + t * dx, y: e.origin.y + t * dy }) <= kit.ultimate.radius
+          })
+          .sort((a, b) => distance(a.pos, e.origin) - distance(b.pos, e.origin))
+        const defeated = targets.slice(0, special ? targets.length : 1)
+        if (defeated.length) {
+          const updated = lastKO.slice()
+          defeated.forEach(({ i }) => (updated[i] = time))
+          ko(updated)
+          const xp = defeated.length * 10
+          setScore(score + xp)
+          save('stars:' + account, score + xp)
+          say('+' + xp + ' market XP')
+        }
+      }
+    }
+  }, [effects, audio, myId, garden, fighting, pose, time, lastKO, score, account, wire])
   const ids: readonly Place[] = garden ? ['gate'] : marketStops
-  const near = ids.find((id) => distance(places[id], pose) < (garden ? 56 : 86))
+  const near = fighting ? undefined : ids.find((id) => distance(places[id], pose) < (garden ? 56 : 86))
   const campus = pose.y > 670 && distance(places.south, pose) < distance(places.portal, pose) ? 'south' : 'portal'
   const target = goal.current?.place
   function arrive(place: Place) {
@@ -184,7 +293,7 @@ export function World({
     open(place)
   }
   function walk(place: Place) {
-    if (blocked) return
+    if (blocked || fighting || fighter?.cast) return
     joy.current = { x: 0, y: 0 }
     pressed.current.clear()
     if (near === place) arrive(place)
@@ -208,6 +317,12 @@ export function World({
     const down = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.altKey || e.metaKey) return
       const key = e.key.toLowerCase()
+      const move = ARENA_KEYS[key]
+      if (move && !(key === ' ' && e.target instanceof HTMLButtonElement)) {
+        e.preventDefault()
+        if (!e.repeat || move === 'slap') action.current(move)
+        return
+      }
       if (keys.includes(key)) {
         e.preventDefault()
         pressed.current.add(key)
@@ -227,60 +342,53 @@ export function World({
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', clear)
     }
-  }, [blocked, near, waypoint])
+  }, [blocked, near, waypoint, fighting, !!fighter?.cast])
   function center() {
     const el = sky.current,
       map = scene.current
-    if (garden || !el || !map) return
-    // Give the portal a little more space on wide screens. On phones, keep the
-    // cat centered horizontally and the stalls in view above its head.
-    const scale = map.offsetWidth / w
-    const width = el.clientWidth / scale
-    const height = el.clientHeight / scale
-    const offset = Math.min(132, Math.max(0, (width - 800) / 2))
-    el.scrollLeft = (position.current.x + offset) * scale - el.clientWidth / 2
-    const headroom = Math.max(height * 0.69, Math.min(height * 0.78, 420))
-    el.scrollTop = (position.current.y - headroom) * scale
+    if (!el || !map || !el.clientWidth) return
+    const { viewW } = cameraSize(el.clientWidth, el.clientHeight)
+    const scale = (el.clientWidth * 800) / (w * viewW)
+    const size = w * scale + 'px'
+    if (map.style.width !== size) map.style.width = size
+    const focus = watching ? wire.receive(watching) : position.current
+    el.scrollLeft = focus.x * scale - el.clientWidth / 2
+    el.scrollTop = focus.y * scale - el.clientHeight * (fighting ? 0.58 : garden ? 0.7 : 0.61)
   }
   useLayoutEffect(() => {
     position.current = pose
     center()
-  }, [pose])
+  }, [pose, fighting, watching])
   useLayoutEffect(() => {
     const el = sky.current!,
       map = scene.current!
     function measure() {
-      if (!garden) {
-        center()
-        return
-      }
-      const rect = map.getBoundingClientRect()
-      if (rect.width > 0 && title.current)
-        resize(
-          gardenFloor(
-            rect,
-            el.getBoundingClientRect(),
-            title.current.getBoundingClientRect(),
-            el.parentElement!.getBoundingClientRect().bottom,
-          ),
-        )
+      center()
     }
     measure()
     const obs = new ResizeObserver(measure)
     obs.observe(el)
     obs.observe(map)
-    if (title.current) obs.observe(title.current)
     return () => obs.disconnect()
-  }, [garden])
+  }, [garden, fighting])
   useLayoutEffect(() => {
     setPose((p) => {
       const next = onFloor(p, floor)
       return next.x === p.x && next.y === p.y ? p : { ...p, ...next }
     })
-  }, [viewport, cart])
+  }, [cart])
   useGameLoop((dt) => {
-    if (!garden && !blocked && performance.now() - time > 65) setTime(performance.now())
-    if (blocked) return
+    if (canvas.current)
+      paintSkills(canvas.current, flashes.current, { x: 0, y: 0, w: 800, h: 500 }, performance.now(), 0)
+    if (!blocked && performance.now() - time > 65) setTime(performance.now())
+    if (
+      blocked ||
+      fighter?.cast ||
+      fighter?.hp === 0 ||
+      fighter?.raidResult ||
+      (fighter?.stunUntil ?? 0) > performance.now()
+    )
+      return
     const hit = (a: string, b: string) => Number(pressed.current.has(a) || pressed.current.has(b))
     let dx = hit('d', 'arrowright') - hit('a', 'arrowleft') + joy.current.x
     let dy = hit('s', 'arrowdown') - hit('w', 'arrowup') + joy.current.y
@@ -317,7 +425,7 @@ export function World({
     dy /= len
     const { x, y } = moveOnFloor(pose, dx * move, dy * move, floor)
     const dist = Math.hypot(x - pose.x, y - pose.y)
-    if (!t && dist) {
+    if (!t && dist && !fighting) {
       if (garden && distance({ x, y }, places.gate) <= 32 && distance(pose, places.gate) > 32) arrive('gate')
       if (!garden && dy < 0 && y < 356 && Math.abs(x - places.portal.x) < 65) arrive('portal')
       if (!garden && dy > 0 && y >= 950) arrive('south')
@@ -338,8 +446,13 @@ export function World({
     if (blocked || e.button !== 0 || (e.target as Element).closest('button,.critter,.joystick') || !scene.current)
       return
     const r = scene.current.getBoundingClientRect()
-    const x = ((e.clientX - r.left) * w) / r.width,
-      y = ((e.clientY - r.top) * h) / r.height
+    const rotated = matchMedia('(orientation:portrait) and (max-width:700px) and (pointer:coarse)').matches
+    const x = rotated ? ((e.clientY - r.top) * w) / r.height : ((e.clientX - r.left) * w) / r.width
+    const y = rotated ? ((r.right - e.clientX) * h) / r.width : ((e.clientY - r.top) * h) / r.height
+    if (fighting) {
+      goal.current = onFloor({ x, y }, floor)
+      return
+    }
     if (!garden && y < 330) {
       const stop = [...stalls, 'portal' as const].find((s) => Math.abs(x - places[s].x) < 115)
       if (stop) {
@@ -355,85 +468,89 @@ export function World({
   }
   return (
     <div
-      className={'gb-world ' + (garden ? 'garden' : 'bazaar')}
+      className={'gb-world ' + (garden ? 'garden' : 'bazaar') + (fighting ? ' in-combat' : '')}
       onPointerDown={(e) => {
         if (garden || sky.current?.contains(e.target as Node)) point(e)
       }}
     >
-      <header className="gb-top">
-        <GuildLogo />
-        {!garden && (
-          <nav className="gb-routes" aria-label="Walk to a destination">
-            {stalls.map((s) => (
-              <button key={s} onClick={() => walk(s)}>
-                {places[s].title}
+      {!fighting && (
+        <header className="gb-top">
+          <GuildLogo />
+          {!garden && (
+            <nav className="gb-routes" aria-label="Walk to a destination">
+              {stalls.map((s) => (
+                <button key={s} onClick={() => walk(s)}>
+                  {places[s].title}
+                </button>
+              ))}
+              <button className="gb-campus" onClick={() => walk(campus)}>
+                Campus Commons
               </button>
-            ))}
-            <button className="gb-campus" onClick={() => walk(campus)}>
-              Campus Commons
-            </button>
-          </nav>
-        )}
-        <div className="gb-actions">
-          <span className="gb-online" title={online ? 'In this world' : 'Waiting for the multiplayer server'}>
-            {online ? others.length + 1 + ' here' : 'Connecting…'}
-          </span>
-          <button
-            className="gb-round"
-            aria-label={music ? 'Mute music' : 'Play music'}
-            aria-pressed={music}
-            onClick={() => {
-              audio.setLevel('music', music ? 0 : 0.48)
-              setMusic(!music)
-            }}
-          >
-            {music ? '♫' : '♩̸'}
-          </button>
-          {garden ? (
-            <>
-              <button className="gb-round" aria-label="How to play" onClick={() => open('help')}>
-                ?
-              </button>
-              <button className="gb-main" onClick={() => walk('gate')}>
-                Sign in
-              </button>
-            </>
-          ) : (
-            <>
-              <button className="gb-outline" onClick={() => walk('cashier')}>
-                Cart · {count}
-              </button>
-              <button className="gb-profile" onClick={() => open('profile')} aria-label="Profile and campus">
-                <CatIcon {...look} />
-                <span>{look.name}</span> ☰
-              </button>
-            </>
+            </nav>
           )}
-        </div>
-      </header>
+          <div className="gb-actions">
+            <span className="gb-online" title={online ? 'In this world' : 'Waiting for the multiplayer server'}>
+              {online ? others.length + 1 + ' here' : 'Connecting…'}
+            </span>
+            <button
+              className="gb-round"
+              aria-label={music ? 'Mute music' : 'Play music'}
+              aria-pressed={music}
+              onClick={() => {
+                audio.setLevel('music', music ? 0 : 0.48)
+                setMusic(!music)
+              }}
+            >
+              {music ? '♫' : '♩̸'}
+            </button>
+            {garden ? (
+              <>
+                <button className="gb-round" aria-label="How to play" onClick={() => open('help')}>
+                  ?
+                </button>
+                <button className="gb-main" onClick={() => walk('gate')}>
+                  Sign in
+                </button>
+              </>
+            ) : (
+              <>
+                <button className="gb-outline" onClick={() => walk('cashier')}>
+                  Cart · {count}
+                </button>
+                <button className="gb-profile" onClick={() => open('profile')} aria-label="Profile and campus">
+                  <CatIcon {...look} />
+                  <span>{look.name}</span> ☰
+                </button>
+              </>
+            )}
+          </div>
+        </header>
+      )}
       <main ref={sky} className="gb-sky">
         <div ref={scene} className="gb-scene">
           {garden ? (
             <>
-              <div className="gb-light" />
-              <button
-                className={'gb-door' + (near ? ' awake' : '')}
-                aria-label="Enter the magical door"
-                onClick={() => walk('gate')}
-              >
-                <span aria-hidden="true">◆</span>
-              </button>
-              {Array.from({ length: 14 }, (_, i) => (
-                <i
-                  className="gb-spark"
-                  key={i}
-                  style={{
-                    left: 29 + ((i * 31) % 43) + '%',
-                    top: 14 + ((i * 13) % 44) + '%',
-                    animationDelay: -0.75 * i + 's',
-                  }}
-                />
-              ))}
+              <div className="gb-isle">
+                <div className="gb-light" />
+                <button
+                  className={'gb-door' + (near ? ' awake' : '')}
+                  aria-label="Enter the magical door"
+                  onClick={() => walk('gate')}
+                >
+                  <span aria-hidden="true">◆</span>
+                </button>
+                {Array.from({ length: 14 }, (_, i) => (
+                  <i
+                    className="gb-spark"
+                    key={i}
+                    style={{
+                      left: 29 + ((i * 31) % 43) + '%',
+                      top: 14 + ((i * 13) % 44) + '%',
+                      animationDelay: -0.75 * i + 's',
+                    }}
+                  />
+                ))}
+              </div>
             </>
           ) : (
             <>
@@ -478,51 +595,127 @@ export function World({
               </svg>
             </>
           )}
+          <canvas className="plaza-battle" width={1600} height={1000} ref={canvas} aria-hidden="true" />
+          <svg className="plaza-battle" viewBox="0 0 800 500">
+            {raiding && arena && <RaidPack mobs={arena.mobs} />}
+            {boss && (
+              <>
+                <BossLayer
+                  boss={boss}
+                  hitId={[...effects].reverse().find((e) => e.target === boss.id && e.damage > 0)?.id}
+                />
+                <BossWarning boss={boss} />
+                <GuardianOrbs boss={boss} />
+              </>
+            )}
+            {Object.entries(arena?.fighters ?? {}).map(
+              ([id, f]) =>
+                f.cast && (
+                  <g key={id}>
+                    <AimMark cast={f.cast} skin={f.skin ?? 0} />
+                    <g transform={`translate(${f.cast.origin.x} ${f.cast.origin.y})`}>
+                      <ChargePose cast={f.cast} skin={f.skin ?? 0} />
+                    </g>
+                    {KITS[f.skin ?? 0].ultimate.kind === 'meteor' && (
+                      <FallingStar cast={f.cast} skin={f.skin ?? 0} />
+                    )}
+                  </g>
+                ),
+            )}
+            {effects.map((e) => (
+              <FightEffect key={e.id} effect={e} />
+            ))}
+          </svg>
           {others.map((p) => (
-            <Walker key={p.id} w={w} h={h} player={{ ...p, ...wire.receive(p) }} step={p.step} />
+            <Walker
+              key={p.id}
+              w={w}
+              h={h}
+              player={{ ...p, ...wire.receive(p) }}
+              step={p.step}
+              hp={
+                fighting && arena?.fighters[p.id]?.mode === fighter?.mode ? arena?.fighters[p.id]?.hp : undefined
+              }
+            />
           ))}
-          <Walker w={w} h={h} self player={self} step={pose.step} />
+          <Walker w={w} h={h} self player={self} step={pose.step} hp={fighting ? fighter?.hp : undefined} />
         </div>
       </main>
+      {fighter?.cast && !blocked && (
+        <svg
+          className="plaza-cast"
+          viewBox="0 0 120 62"
+          style={{ animationDuration: KITS[self.skin].ultimate.wind - 0.35 + 's' }}
+          aria-hidden="true"
+        >
+          <g transform="translate(42 42)">
+            <UltimateBackdrop skin={self.skin} aspect={120 / 62} />
+            <SkinShape skin={self.skin} hair={self.hair} accessory={self.accessory} />
+            <ChargePose cast={fighter.cast} skin={self.skin} cinematic />
+          </g>
+        </svg>
+      )}
       {toast && (
         <strong role="status" className="gb-reward">
           {toast}
         </strong>
       )}
-      <footer className="gb-guide">
-        {garden ? (
-          <div className="gb-welcome" ref={title}>
-            <small className="gb-overline">Guild Bound &nbsp; ✦ &nbsp; LDSeven Tailoring</small>
-            <h1>
-              {loading ? 'Checking your session…' : near ? 'Press E or tap to enter' : 'Walk to the magical door'}
-            </h1>
-            <p>
-              Tap anywhere to walk or use <kbd>WASD</kbd> / <kbd>↑ ↓ ← →</kbd>
-            </p>
-            <button className="gb-main" onClick={() => walk('gate')}>
-              {near ? 'Enter' : 'Walk to door'} <span>→</span>
-            </button>
-          </div>
-        ) : (
-          <>
-            <div className="gb-progress">
-              <button onClick={() => open('cat')}>Edit cat</button>
-              <span>
-                Lv {rank(score).level} · {score} XP
-              </span>
-            </div>
-            <button className="gb-task" onClick={() => walk(waypoint)}>
-              <small>Next step</small> {hint} <b>→</b>
-            </button>
-            {near && near !== waypoint && (
-              <button className="gb-near" onClick={() => walk(near)}>
-                {places[near].title} · E
+      {!blocked && (
+        <ArenaPanel
+          arena={arena}
+          fighter={fighter}
+          myId={myId}
+          status={online ? 'online' : 'connecting'}
+          now={performance.now()}
+          skin={self.skin}
+          onMove={act}
+          onLeave={() => join()}
+          onJoin={(mode) => {
+            goal.current = null
+            join(mode)
+          }}
+        />
+      )}
+      {!fighting && (
+        <footer className="gb-guide">
+          {garden ? (
+            <div className="gb-welcome">
+              <small className="gb-overline">Guild Bound &nbsp; ✦ &nbsp; LDSeven Tailoring</small>
+              <h1>
+                {loading
+                  ? 'Checking your session…'
+                  : near
+                    ? 'Press E or tap to enter'
+                    : 'Walk to the magical door'}
+              </h1>
+              <p>
+                Tap anywhere to walk or use <kbd>WASD</kbd> / <kbd>↑ ↓ ← →</kbd>
+              </p>
+              <button className="gb-main" onClick={() => walk('gate')}>
+                {near ? 'Enter' : 'Walk to door'} <span>→</span>
               </button>
-            )}
-          </>
-        )}
-      </footer>
-      {!blocked && <Joystick joyRef={joy} rotate={false} />}
+            </div>
+          ) : (
+            <>
+              <div className="gb-progress">
+                <button onClick={() => open('cat')}>Edit cat</button>
+                <span>
+                  Lv {rank(score).level} · {score} XP
+                </span>
+              </div>
+              <button className="gb-task" onClick={() => walk(waypoint)}>
+                <small>Next step</small> {hint} <b>→</b>
+              </button>
+              {near && near !== waypoint && (
+                <button className="gb-near" onClick={() => walk(near)}>
+                  {places[near].title} · E
+                </button>
+              )}
+            </>
+          )}
+        </footer>
+      )}
+      {!blocked && fighter?.hp !== 0 && !fighter?.raidResult && <Joystick joyRef={joy} />}
     </div>
   )
 }

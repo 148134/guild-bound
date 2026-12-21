@@ -719,7 +719,7 @@ body {
   color:#ffdfa1; letter-spacing:-.04em; text-shadow:0 2px #a14346,0 4px #210e26;
 }
 .game-app .stage { border-radius:9px; border:2px solid #736084; background:#100e20; box-shadow:0 0 0 3px #0b0918,0 12px 40px #0008; }
-.campus-map, .jay-sheet { image-rendering:pixelated; }
+.campus-map { image-rendering:pixelated; }
 .campus-map {
   position:absolute; top:50%; left:50%; pointer-events:none;
   transform-origin:0 0;
@@ -734,8 +734,6 @@ body {
 .campus-door text { fill:#ffebc9; }
 .campus-door.active rect { fill:#ffca79; stroke:#ffeccd; }
 .campus-door.active text { fill:#241535; }
-@keyframes jay-hit { 0% { filter:brightness(2.5); transform:translateX(-5px) } 100% {filter:brightness(1);transform:translateX(0)} }
-.jay-recoil { animation:jay-hit .17s ease-out; }
 @keyframes slash-trail { 0% { opacity:0 } 15% { opacity:1 } 85%,100% { opacity:0 } }
 .ruler-arc { animation:slash-trail .38s both; }
 @keyframes blink-in-shadows {
@@ -806,7 +804,7 @@ body {
 }
 @media(prefers-reduced-motion:reduce) {
   .campus-map { transition:none; }
-  .jay-recoil,.lurker { animation:none; }
+  .lurker { animation:none; }
   .campus-gust,.ruler-arc { display:none; }
 }
 
@@ -888,26 +886,6 @@ body {
 @media (prefers-reduced-motion:reduce) {
   .ult-art { display:none; }
   .ult-seal,.ult-spark,.ult-caption { animation:none; }
-}
-
-/* The paws rest at y=10. Separate jump height from body weight and recoil. */
-.miming-walk,.miming-crouch,.miming-strike,.miming-nap { transform-origin:0 10px; }
-.miming-walk { animation:miming-breathe 1.3s ease-in-out infinite alternate; }
-.miming-crouch { animation:miming-ready .23s ease-in-out infinite alternate; }
-.miming-strike { animation:miming-land .36s ease-out both; }
-.miming-nap { animation:miming-breathe .65s ease-in-out infinite alternate; }
-.miming-zzz { animation:miming-snooze 1.15s ease-out infinite; }
-@keyframes miming-breathe { to { transform:scale(.99,1.04); } }
-@keyframes miming-ready { to { transform:translateX(-2px) scale(1.04,.91); } }
-@keyframes miming-land {
-  from { transform:scale(1.2,.72); }
-  60% { transform:scale(.95,1.07); }
-  to { transform:scale(1); }
-}
-@keyframes miming-snooze {
-  from { transform:translateY(4px); opacity:0; }
-  40% { opacity:1; }
-  to { transform:translateY(-13px); opacity:0; }
 }
 
 /* Keep the fight visible while a defeated teammate watches the survivors. */
