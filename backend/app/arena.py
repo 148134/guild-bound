@@ -6,7 +6,7 @@ import math
 import time
 from dataclasses import dataclass, field
 from .boss import Boss, BOSS_ID
-from .field import clock
+from .field import COMMONS, clock
 from .waves import FLOORS, DEFAULT_FLOOR, FINAL_WAVE, spawn_pack
 from .kits import KITS, aim, distance, in_blast, point, push_away
 
@@ -418,6 +418,10 @@ class Arena:
         if player.fighter is not fighter or fighter.mode != "pvp" or fighter.hp != 0:
             return None
         x, y = SPAWNS[(fighter.losses - 1) % len(SPAWNS)]
+        if self.room_id == "umtc-campus":
+            # Keep duel respawns near the central crossing, within sight of the other player.
+            x += COMMONS["spawn"]["x"] - 400
+            y += COMMONS["spawn"]["y"] - 310
         fighter.hp = fighter.max_hp
         fighter.down_until = fighter.stun_until = fighter.block_until = fighter.dodge_until = 0
         fighter.shield_until = time.monotonic() + 1.8

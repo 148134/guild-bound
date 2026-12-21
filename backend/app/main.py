@@ -14,7 +14,7 @@ from .emotes import EMOTE_INTERVAL, valid_emote
 from .neighborhood import NeighborhoodEvent
 from .arena import ARENA_ROOM, RESPAWN_SECONDS, Arena, Fighter, new_fighter
 from .waves import ROSTERS, FINAL_WAVE
-from .field import Field, RULES, clock
+from .field import Field, RULES, COMMONS, clock
 from .market import router as market_router
 
 # --- Config -----------------------------------------------------------------
@@ -86,7 +86,7 @@ def _is_number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
 
 
-def parse_move(raw: str) -> dict | None:
+def parse_move(raw: str, room_id: str = ARENA_ROOM) -> dict | None:
     """Return a clean {x, y, dir} dict, or None if the message is invalid."""
     if len(raw) > MAX_MESSAGE_CHARS:
         return None
@@ -105,7 +105,8 @@ def parse_move(raw: str) -> dict | None:
     dx, dy = direction.get("x"), direction.get("y")
     if not all(_is_number(v) for v in (x, y, dx, dy)):
         return None
-    if not (0 <= x <= WORLD_W and 0 <= y <= WORLD_H):
+    width, height = (COMMONS["width"], COMMONS["height"]) if room_id == "umtc-campus" else (WORLD_W, WORLD_H)
+    if not (0 <= x <= width and 0 <= y <= height):
         return None
     if abs(dx) > 1.01 or abs(dy) > 1.01:
         return None
@@ -453,7 +454,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
             if now - player.last_update < MIN_UPDATE_INTERVAL:
                 continue  # too fast: drop silently
 
-            state = parse_move(raw)
+            state = parse_move(raw, room_id)
             if state is None:
                 strikes += 1
                 if strikes >= MAX_STRIKES:

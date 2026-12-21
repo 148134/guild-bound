@@ -13,6 +13,8 @@ Start in the peaceful garden. Tap the magical door, select **Enter Guild Market*
 - Visit **Class guide** for the eight cats and their ultimates. **Raid board** lists the three market bosses. Select **Boss raid** to join a raid.
 - Walk into the blue portal east of the stalls or follow the south path between the lamps to enter **Campus Commons**. Tap the signs or use the **Campus Commons** shortcut for automatic walking. To return, walk to the east side of the Commons and press E or tap **Enter Guild Market**. The travel selector also works outside combat and the chase.
 
+The compass plaza marks the center of Campus Commons. Follow the paths north through the UMTC gate to Underground Dungeon, west through the golden fields to Volcano Kingdom, south to Ice Palace or east past the lavender beds to Guild Market. There are 28 roaming monsters across the meadow.
+
 ## Explore and equip
 
 The follow camera, tilt-shift scenery and landscape phone layout cover the Garden, Guild Market, Campus Commons, Underground Dungeon, Volcano Kingdom and Ice Palace. Open **Edit cat** in the market or **Wardrobe** on the level badge. Each cat has a fixed role and gear.

@@ -2,23 +2,25 @@
 import time
 import math
 
+from .field import COMMONS
+
 EVENT_SECONDS = 600
 CLAIM_RANGE = 58  # Tolerate the 80ms movement update lag.
 EVENTS = (
     ("brownout", {
-        "battery-k": ("umtc-campus", 520, 280),
+        "battery-k": ("umtc-campus", *COMMONS["events"]["battery-k"]),
         "battery-s": ("volcano", 170, 290),
         "battery-h": ("ice", 640, 353),
         "battery-c": ("underground", 275, 282),
     }),
     ("roundup", {
-        "chicken-k": ("umtc-campus", 281, 340),
+        "chicken-k": ("umtc-campus", *COMMONS["events"]["chicken-k"]),
         "chicken-s": ("volcano", 620, 385),
         "chicken-h": ("ice", 154, 360),
         "chicken-c": ("underground", 620, 235),
     }),
     ("foodraid", {
-        "tin-k": ("umtc-campus", 610, 312),
+        "tin-k": ("umtc-campus", *COMMONS["events"]["tin-k"]),
         "tin-s": ("volcano", 195, 398),
         "tin-h": ("ice", 300, 245),
         "tin-c": ("underground", 315, 370),

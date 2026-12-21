@@ -1,4 +1,5 @@
 import type { Vec } from './types'
+import rules from '../../backend/app/field.json'
 
 export type Spot = Vec & {
   id: string
@@ -20,16 +21,16 @@ const eventIndex = (slot: number) => (Math.imul(slot ^ (slot >>> 16), 0x45d9f3b)
 // Existing quest IDs remain stable so saved points and quest progress carry over.
 export const QUESTS = [
   { id: "sardines", title: "Lost & Found", icon: "🔑", reward: 80, detail: "Track down misplaced campus essentials and return them to the commons.", steps: [
-    spot("fish-1", U, 310, 285, "🔑", "Pick up the keychain"),
+    spot("fish-1", U, 632, 405, "🔑", "Pick up the keychain"),
     spot("fish-2", L, 187, 335, "🪪", "Find the missing ID"),
     spot("fish-3", N, 546, 330, "🎧", "Recover the earbuds"),
-    spot("fish-return", U, 335, 252, "📦", "Return the lost items"),
+    spot("fish-return", U, 802, 229, "📦", "Return the lost items"),
   ] },
   { id: "homework", title: "Deadline Dash", icon: "📚", reward: 75, detail: "Collect notes from all around campus and submit your group project.", steps: [
-    spot("paper-1", U, 200, 320, "📄", "Collect notes"),
+    spot("paper-1", U, 322, 493, "📄", "Collect notes"),
     spot("paper-2", L, 590, 265, "📄", "Collect the draft"),
     spot("paper-3", N, 540, 260, "📄", "Collect the last page"),
-    spot("paper-end", U, 605, 360, "📚", "Submit the project"),
+    spot("paper-end", U, 1222, 683, "📚", "Submit the project"),
   ] },
   { id: "delivery", title: "Ice Palace Rush", icon: "🛍️", reward: 90, detail: "Pick up snacks from the palace and deliver them across campus.", steps: [
     spot("snacks", N, 280, 286, "🛍️", "Pick up snack orders"),
@@ -42,13 +43,13 @@ export const QUESTS = [
     spot("shot-right", C, 645, 300, "🏀", "Take a shot", "shoot"),
   ] },
   { id: "chickens", title: "Campus Critter Roundup", icon: "🐔", reward: 85, detail: "Locate three runaway campus chickens and bring them back to safety.", steps: [
-    spot("hen-1", U, 700, 290, "🐔", "Catch the chicken"),
+    spot("hen-1", U, 1392, 308, "🐔", "Catch the chicken"),
     spot("hen-2", C, 230, 378, "🐔", "Catch the chicken"),
     spot("hen-3", L, 590, 377, "🐔", "Catch the last chicken"),
   ] },
   { id: "campus-rush", title: "Campus Rush", icon: "🎓", reward: 90, detail: "Find your student ID and notebook, then check in at the volcano gate.", steps: [
-    spot("campus-id", U, 180, 252, "🪪", "Find your student ID"),
-    spot("campus-notebook", U, 622, 251, "📓", "Pick up your notebook"),
+    spot("campus-id", U, 350, 221, "🪪", "Find your student ID"),
+    spot("campus-notebook", U, 1190, 266, "📓", "Pick up your notebook"),
     spot("campus-checkin", L, 400, 244, "🎓", "Check in at the volcano gate"),
   ] },
   { id: "distraction", title: "Meme Squad", icon: "😹", reward: 60, detail: "Stand at the marked spot on Underground Dungeon and perform three cat emotes.", steps: [
@@ -58,22 +59,26 @@ export const QUESTS = [
   ] },
 ] as const
 
-// Shared event IDs and coordinates mirror the multiplayer backend.
+// The server checks these pickups against the same map coordinates.
+const commonsEvent = (id: keyof typeof rules.commons.events, emoji: string, label: string) => {
+  const [x, y] = rules.commons.events[id]
+  return spot(id, U, x, y, emoji, label)
+}
 export const WORLD_EVENTS = [
   { id: "brownout", title: "Campus Brownout", icon: "🔦", detail: "Find batteries around campus to restore power together.", spots: [
-    spot("battery-k", U, 520, 280, "🔋", "Recover battery"),
+    commonsEvent("battery-k", "🔋", "Recover battery"),
     spot("battery-s", L, 170, 290, "🔋", "Recover battery"),
     spot("battery-h", N, 640, 353, "🔋", "Recover battery"),
     spot("battery-c", C, 275, 282, "🔋", "Recover battery"),
   ] },
   { id: "roundup", title: "Chickens on Campus", icon: "🐔", detail: "The campus chickens escaped! Round them up together.", spots: [
-    spot("chicken-k", U, 281, 340, "🐔", "Catch chicken"),
+    commonsEvent("chicken-k", "🐔", "Catch chicken"),
     spot("chicken-s", L, 620, 385, "🐔", "Catch chicken"),
     spot("chicken-h", N, 154, 360, "🐔", "Catch chicken"),
     spot("chicken-c", C, 620, 235, "🐔", "Catch chicken"),
   ] },
   { id: "foodraid", title: "Ice Palace Emergency", icon: "🍜", detail: "Recover the missing winter supplies at each campus location.", spots: [
-    spot("tin-k", U, 610, 312, "🍱", "Recover supplies"),
+    commonsEvent("tin-k", "🍱", "Recover supplies"),
     spot("tin-s", L, 195, 398, "🍱", "Recover supplies"),
     spot("tin-h", N, 300, 245, "🍱", "Recover supplies"),
     spot("tin-c", C, 315, 370, "🍱", "Recover supplies"),

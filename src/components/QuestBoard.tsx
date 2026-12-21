@@ -38,7 +38,7 @@ export function QuestBoard({ game, hidden, onToggleVisibility, onShoot, onHunt, 
         {quest && step && !open && (
           <button className="quest-next" type="button" onClick={() => { onOpen(); setTab('missions'); setOpen(true) }}>
             <strong>{quest.icon} {quest.title} {progress.step + 1}/{quest.steps.length}</strong>
-            <small>{step.label} · {step.room === room ? 'Here' : ROOM_LABELS[step.room]}</small>
+            <small>{step.label} · {step.room === room ? game.markerHint(step) : ROOM_LABELS[step.room]}</small>
           </button>
         )}
         {open && <div className="quest-panel">
@@ -54,7 +54,7 @@ export function QuestBoard({ game, hidden, onToggleVisibility, onShoot, onHunt, 
               <strong>{quest.icon} {quest.title}</strong>
               <progress value={progress.step} max={quest.steps.length} />
               <span>{progress.step}/{quest.steps.length} completed</span>
-              <b>{step.label}</b><small>📍 {ROOM_LABELS[step.room]}{step.room === room ? ' · in this room' : ''}</small>
+              <b>{step.label}</b><small>📍 {ROOM_LABELS[step.room]}{step.room === room ? ' · ' + game.markerHint(step) : ''}</small>
               <small>{step.action === 'emote' ? 'Stand by the marker and use any emote.' : 'Walk to the marker and press E or tap the interaction prompt.'}</small>
               <button type="button" className="quest-text-button" onClick={game.abandon}>Abandon mission</button>
             </section>}
@@ -77,7 +77,7 @@ export function QuestBoard({ game, hidden, onToggleVisibility, onShoot, onHunt, 
             <span>{event.collected.length}/{eventDef.spots.length} · next event in {time}</span>
             {eventDef.spots.map(s => <div key={s.id} className="quest-event-row">
               <span>{event.collected.includes(s.id) ? '✅' : s.emoji} {ROOM_LABELS[s.room]}</span>
-              <small>{event.collected.includes(s.id) ? 'Found' : s.room === room ? 'Here' : 'Missing'}</small>
+              <small>{event.collected.includes(s.id) ? 'Found' : s.room === room ? game.markerHint(s) : 'Missing'}</small>
             </div>)}
             {!eventComplete && <small>Walk to a purple marker and interact. +30 points per item.</small>}
           </section>}

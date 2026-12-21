@@ -317,6 +317,8 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
   const onPopupDone = useCallback((id: number) => setPopups((list) => list.filter((p) => p.id !== id)), [])
 
   const outside = room.id === 'umtc-campus'
+  const worldWidth = room.cameraBounds?.w ?? WORLD_W
+  const worldHeight = room.cameraBounds?.h ?? WORLD_H
   const foliage = useMemo(()=>plants(room.id),[room.id])
   const selfFighter = myId ? arena?.fighters[myId] : undefined
   const raiding = selfFighter?.mode === 'raid' && !selfFighter.raidResult
@@ -486,7 +488,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
     const trees = svgRef.current?.querySelectorAll<SVGGElement>('.tree-layer,.grain-layer,.tree-shadow')
     const scenery = sceneryRef.current
     if (!scenery) return
-    const paintTerrain = terrainLens(scenery, terrain)
+    const paintTerrain = terrainLens(scenery, terrain, worldWidth, worldHeight)
     let lastPosition = ''
     const apply = () => {
       const c = camRef.current
@@ -525,13 +527,15 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
       trees?.forEach(tree=>{
         const ty = Number(tree.dataset.y)
         const width = Number(tree.dataset.w ?? 0)
+        const tx = Number(tree.dataset.x)
         const isTree=tree.classList.contains('tree-layer')
+        // Skip parallax and blur updates for distant parts of the meadow.
+        if (ty < y - 40 || ty > y + vh + width + 40 || tx < x - width || tx > x + vw + width) return
         // Use the visual center of foliage and the ground level of each shadow.
         const depth = Math.abs(ty - width * (isTree ? .54 : .27) - plane) / vh
         const blur = depth > .37 ? 'far' : depth > .23 ? 'soft' : 'sharp'
         if (tree.dataset.focus !== blur) tree.dataset.focus = blur
         if (tree.classList.contains('tree-shadow')) return
-        const tx = Number(tree.dataset.x)
         const dx = tx - posRef.current.x, dy = ty - posRef.current.y
         const behind=dy>12 && dy<(isTree?width+21:width*.25+10) && Math.abs(dx)<width*.48
         const opacity=behind?(isTree?'.33':'.44'):'1'
@@ -608,7 +612,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
-  }, [room.id, terrain, room.cameraBounds, viewW, viewH, cameraLift, posRef, lookup, reduced, watching, outside])
+  }, [room.id, terrain, room.cameraBounds, worldWidth, worldHeight, viewW, viewH, cameraLift, posRef, lookup, reduced, watching, outside])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
     const svg = svgRef.current
@@ -645,6 +649,8 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
     const hit = [...arenaEffects].reverse().find(e => e.target === boss.id && e.damage > 0)
     byKey.set(boss.id, <BossLayer key={boss.id} boss={boss} hitId={hit?.id} />)
   }
+  // The prompt takes over from the sign at close range so neither covers the other.
+  const doors = outside && nearby?.kind === 'door' ? room.doors.filter(d => d.id !== nearby.id) : room.doors
   const order = computeOrder()
   renderedOrder.current = order.join('|')
   // Keep the same keyed Mover and its live pose on top of the scene while charging.
@@ -653,7 +659,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
   const layer = {position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'} as const
   const raidActive = boss && boss.stage !== 'cleared'
   return <>
-    <canvas aria-hidden="true" ref={sceneryRef} style={{ width: WORLD_W, height: WORLD_H }}
+    <canvas aria-hidden="true" ref={sceneryRef} style={{ width: worldWidth, height: worldHeight }}
       className={raidActive ? 'campus-map raid-active' : 'campus-map'} />
     <svg
       ref={svgRef}
@@ -664,7 +670,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
       role="img"
       aria-label={`${room.name}. Click or tap the floor to walk.`}
     >
-      <AfterDark room={room.id} />
+      <AfterDark room={room.id} width={worldWidth} height={worldHeight} />
       <Shadows room={room.id}/>
       {outside && !reduced && [0,1,2,3].map(i=><g key={'dust'+i} className="step-dust" style={{opacity:0}} pointerEvents="none">
         <path d="M-4 0h3v2h-3z M2 -3h2v2H2z M6 0h1v1H6z" fill="#fff2b0"/>
@@ -675,7 +681,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
       </g>)}
       {casts.map(({key,cast,skin}) => <AimMark key={key} cast={cast} skin={skin} />)}
 
-      {room.doors.filter(d => d.to.roomId !== MARKET_ID && (!selfFighter || selfFighter.mode === 'roam' || (nearby?.kind === 'door' && nearby.id === d.id))).map((d) => (
+      {doors.filter(d => d.to.roomId !== MARKET_ID && (!selfFighter || selfFighter.mode === 'roam' || (nearby?.kind === 'door' && nearby.id === d.id))).map((d) => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
       ))}
 
@@ -692,8 +698,8 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
       {boss && <BossWarning boss={boss} />}
       {raiding && arena && <RaidPack mobs={arena.mobs} />}
       {drawOrder.map((k) => byKey.get(k))}
-      {/* The east exit sits in the foreground flower bed, above its foliage. */}
-      {room.doors.filter(d => d.to.roomId === MARKET_ID).map(d => (
+      {/* Keep the east exit visible above any foreground foliage. */}
+      {doors.filter(d => d.to.roomId === MARKET_ID).map(d => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
       ))}
       {keeper && (

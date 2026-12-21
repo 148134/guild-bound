@@ -31,7 +31,7 @@ export interface RoomDef {
   id: string
   name: string
   cameraLift?: number
-  /** Optional camera limits for a photo that does not span the entire world. */
+  /** Terrain and camera extents for maps larger than the standard scene. */
   cameraBounds?: Rect
   bounds: Rect
   spawn: Vec

@@ -3,6 +3,7 @@ import type { MutableRefObject } from 'react'
 import { ACHIEVEMENTS, GRAB_RANGE, QUESTS, WORLD_EVENTS, loadProgress, localEvent } from './neighborhood'
 import type { EventClaim, EventState, Progress, Spot } from './neighborhood'
 import type { Vec } from './types'
+import { UMTC_ROOM_ID } from './rooms'
 
 export type Shot = { id: string; start: number }
 export type Marker = Spot & { shared: boolean }
@@ -181,5 +182,13 @@ export function useNeighborhood(
     }
   }
 
-  return { progress, quest, step, markers, event, eventDef, eventComplete, shared: sharedEvent !== null, now, toast, shot, select, abandon, nearby, useSpot, emote, tick, bump, stopShot }
+  const markerHint = (spot: Spot) => {
+    if (room !== UMTC_ROOM_ID || spot.room !== room) return 'Here'
+    const dx = spot.x - posRef.current.x, dy = spot.y - posRef.current.y
+    if (Math.hypot(dx, dy) <= GRAB_RANGE) return 'Here'
+    const octant = Math.round(Math.atan2(dy, dx) * 4 / Math.PI)
+    return ['→ E', '↘ SE', '↓ S', '↙ SW', '← W', '↖ NW', '↑ N', '↗ NE'][(octant + 8) % 8]
+  }
+
+  return { progress, quest, step, markers, markerHint, event, eventDef, eventComplete, shared: sharedEvent !== null, now, toast, shot, select, abandon, nearby, useSpot, emote, tick, bump, stopShot }
 }

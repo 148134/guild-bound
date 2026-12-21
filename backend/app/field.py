@@ -7,6 +7,7 @@ from pathlib import Path
 from .kits import KITS, distance, point
 
 RULES = json.loads(Path(__file__).with_name('field.json').read_text())
+COMMONS = RULES['commons']
 
 
 def clock():

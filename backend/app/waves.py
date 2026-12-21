@@ -4,6 +4,7 @@ import time
 from dataclasses import dataclass
 
 from .boss import Boss
+from .field import COMMONS
 from .kits import distance
 
 FINAL_WAVE = 15
@@ -16,7 +17,7 @@ ROSTERS = {
 }
 # left, top, right, bottom of the main walking surface
 FLOORS = {'market': (71, 174, 750, 404), 'garden': (20, 55, 780, 475),
-          'umtc-campus': (30, 192, 770, 432)}
+          'umtc-campus': tuple(COMMONS['floor'])}
 DEFAULT_FLOOR = (30, 202, 770, 432)
 
 
@@ -29,6 +30,8 @@ def guardian(room, rank, x, y):
     boss.hp = boss.max_power = (950, 1400, 1950)[rank]
     boss.blast_radius += 10 * rank
     boss.bounds = FLOORS.get(room, DEFAULT_FLOOR)
+    if room == 'umtc-campus':
+        boss.world_size = (COMMONS['width'], COMMONS['height'])
     return boss
 
 

@@ -23,6 +23,7 @@ class Boss:
     art = 0
     name = "Iron Jailer"
     bounds = (16, 188, 784, 446)
+    world_size = (800, 500)
     blast_radius: int = 128
     x: float = 530
     facing: int = -1
@@ -144,7 +145,7 @@ class Boss:
                 orb.vx, orb.vy = orb.vx*co - orb.vy*si, orb.vx*si + orb.vy*co
             orb.x += orb.vx*dt
             orb.y += orb.vy*dt
-            if orb.expires <= now or not (0 <= orb.x <= 800 and 0 <= orb.y <= 500):
+            if orb.expires <= now or not (0 <= orb.x <= self.world_size[0] and 0 <= orb.y <= self.world_size[1]):
                 continue
             hit = next(((gid,p) for gid,p in alive if p.fighter.hp > 0 and
                         math.hypot(p.state["x"]-orb.x,p.state["y"]-orb.y) <= 21), None)
