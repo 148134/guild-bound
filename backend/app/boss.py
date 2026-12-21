@@ -49,6 +49,13 @@ class Boss:
             "orbs": [{"id": o.id, "x": o.x, "y": o.y} for o in self.orbs],
         }
 
+    def knock_down(self, now, duration):
+        # Interrupt the current windup (including a blast) and clear its hazards.
+        # A second hit refreshes the window from impact, never adds time to it.
+        self.orbs.clear()
+        self.stage = "knocked"
+        self.deadline = now + duration
+
     def defeat(self):
         self.hp = 0
         self.stage = "cleared"
@@ -71,6 +78,13 @@ class Boss:
         self.last_tick = now
         if self.stage == "cleared":
             return
+        if self.stage == "knocked":
+            if now < self.deadline:
+                return
+            # Resume pursuit and telegraph a fresh attack before dealing damage.
+            self.stage = "idle"
+            self.deadline = now + (.65 if self.phase == 1 else .38)
+            dt = 0.
         alive = [(gid, p) for gid,p in players.items() if p.fighter is not None
                  and p.fighter.in_raid and p.fighter.hp > 0 and p.state is not None]
         if self.stage == "idle" and alive:

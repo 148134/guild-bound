@@ -64,13 +64,15 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
             : 'Waiting for rival'
           : arena?.nextMs
             ? 'Next wave · ' + (arena.nextMs / 1000).toFixed(1) + 's'
-            : boss?.stage === 'exhausted'
-              ? 'Blast · ' + (boss.warningMs / 1000).toFixed(1) + 's'
-              : boss?.stage === 'warning'
-                ? boss.attack === 'orbs'
-                  ? 'Dodge orbs!'
-                  : 'Leave the ring!'
-                : (arena?.mobs.length ?? 0) + ' mobs · ' + alive + ' alive'
+            : boss?.stage === 'knocked'
+              ? 'Boss down · ' + (boss.warningMs / 1000).toFixed(1) + 's'
+              : boss?.stage === 'exhausted'
+                ? 'Blast · ' + (boss.warningMs / 1000).toFixed(1) + 's'
+                : boss?.stage === 'warning'
+                  ? boss.attack === 'orbs'
+                    ? 'Dodge orbs!'
+                    : 'Leave the ring!'
+                  : (arena?.mobs.length ?? 0) + ' mobs · ' + alive + ' alive'
   return (
     <>
       {roaming ? (
@@ -90,7 +92,10 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
       ) : (
         <div className="battle-head">
           <div>
-            <b>{raiding ? 'Wave ' + wave + '/15' : 'Duel'}</b> <span>{fighter.hp} HP</span>
+            <b>{raiding ? 'Wave ' + wave + '/15' : 'Duel'}</b>{' '}
+            <span>
+              {fighter.hp}/{fighter.maxHp} HP
+            </span>
             <small>{hint}</small>
           </div>
           {raiding && boss && boss.hp > 0 && (
@@ -118,6 +123,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
                 skill.heal && '+' + skill.heal + ' HP',
                 skill.shield && skill.shield + 's shield',
                 skill.stun && skill.stun + 's stun',
+                skill.bossStun && '3 stones · ' + skill.bossStun + 's boss knockdown',
                 ult && ultimate.wind + 's charge',
                 skill.cd + 's cooldown',
               ]
@@ -151,7 +157,9 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
               onContextMenu={(e) => e.preventDefault()}
             >
               <span>{skill?.icon ?? m.icon}</span>
-              <b>{ult ? (ultimate.name === 'Kamehameha' ? 'Kame' : ultimate.name.split(' ')[0]) : title}</b>
+              <b className={ult && ultimate.kind === 'earth' ? 'earth-label' : undefined}>
+                {ult && ultimate.kind !== 'earth' ? (ultimate.name === 'Kamehameha' ? 'Kame' : ultimate.name.split(' ')[0]) : title}
+              </b>
               <small>{cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
             </button>
           )

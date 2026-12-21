@@ -62,7 +62,7 @@ export function NameGate({
             </button>
           </div>
           <strong>
-            {SKINS[skin].label} <span style={{ color: kit.color }}>· {kit.role}</span>
+            {SKINS[skin].label} <span style={{ color: kit.color }}>· {kit.role} · {kit.hp ?? 100} HP</span>
           </strong>
           <small>{kit.ultimate.name}</small>
         </section>

@@ -35,6 +35,23 @@ export function BossLayer({ boss, hitId }: { boss: BossState; hitId?: number }) 
       <g transform={`scale(${(boss.facing ?? 1) * lead} 1)`}>
         <Guardian key={boss.art} boss={boss} size={size} hitId={hitId} />
       </g>
+      {boss.stage === 'knocked' && (
+        <g transform={`translate(0 ${-size * 0.66})`} className="guardian-down">
+          <rect x="-30" y="-10" width="60" height="13" fill="#261634" stroke="#ffcd6f" strokeWidth="1" />
+          <text textAnchor="middle" y="-1" fontWeight="900" fontSize="7.2" fill="#ffec9a">
+            DOWN · {(boss.warningMs / 1000).toFixed(1)}s
+          </text>
+          {[-1, 1].map((side) => (
+            <path
+              key={side}
+              transform={`translate(${side * 36} -4)`}
+              d="M0 -5L1 -2L5 -1L2 1L3 5L0 3L-3 5L-2 1L-5 -1L-1 -2Z"
+              fill="#ffec7d"
+              stroke="#653724"
+            />
+          ))}
+        </g>
+      )}
       {(warning || tired) && (
         <text
           y={-size - 6}

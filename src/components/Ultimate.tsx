@@ -36,11 +36,11 @@ export function ChargePose({cast,skin,cinematic}: Windup & {cinematic?: boolean}
   const time = useRef(Math.max(.1,cast.remainingMs/1000)).current
   const dx = cast.destination.x - cast.origin.x, dy = cast.destination.y - cast.origin.y
   const facing = dx < 0 ? -1 : 1
-  const beam = u.kind === 'beam', quake = u.kind === 'quake', bloom = u.kind === 'bloom'
+  const beam = u.kind === 'beam', earth = u.kind === 'earth', bloom = u.kind === 'bloom'
   const cx = cinematic ? -14 : beam ? -13*facing : 0
-  const cy = beam ? -6 : cinematic ? -5 : quake ? -15 : -28
+  const cy = beam ? -6 : cinematic ? -5 : earth ? -15 : -28
   const endX = beam ? dx/u.range*18 : 0
-  const endY = beam ? dy/u.range*18-9 : quake ? 9 : -35
+  const endY = beam ? dy/u.range*18-9 : earth ? 9 : -35
   const t = reduced ? 1 : Math.max(0,1-cast.remainingMs/(1000*u.wind))
   const tuck = Math.min(1,t*3)
   const launch = cinematic && !beam ? .56 : .8
@@ -72,7 +72,13 @@ export function ChargePose({cast,skin,cinematic}: Windup & {cinematic?: boolean}
     })}
     <motion.g initial={false} animate={{x,y}} transition={tween}>
       <motion.g initial={reduced ? false : {scale:.1}} animate={{scale:cinematic ? .75 : 1}} transition={{duration:time*.8}}>
-        {u.kind==='heaven' ? <g transform="rotate(18)">
+        {u.kind==='earth' ? <g stroke="#301f30" strokeWidth="1.4">
+          {[-1,0,1].map(i=><g key={i} transform={`translate(${i*8} ${i===0 ? -5 : 0})`}>
+            <path d="M-4 -6L0 -10L4 -7V5L0 8L-4 5Z" fill="#734532"/>
+            <path d="M-4 -6L0 -10L4 -7L0 -4Z" fill="#fff1bb"/>
+            <path d="M0 -4L4 -7V5L0 8Z" fill={color} stroke="none"/>
+          </g>)}
+        </g> : u.kind==='heaven' ? <g transform="rotate(18)">
           <circle r="17" fill="#fffbe3" opacity=".24"/>
           <path d="M-3 0V-24L0 -33L3 -24V0Z" fill="white" stroke="#ffcf46" strokeWidth="2"/>
           <path d="M-11 -2H11V2H2V13H-2V2H-11Z" fill="#ffce41" stroke="#fff" strokeWidth="1"/>
@@ -159,7 +165,7 @@ export function Detonation({effect:e}: {effect:ArenaEffect}) {
         <circle r={radius*.94} fill="none" stroke="#fff5ce" strokeWidth={2}/>
         {spokes.map((a,i) => <g key={a} transform={`rotate(${a})`}>
           {kind === 'bloom' ? <path d={star} transform={`translate(0 ${radius*.72})`} fill="#fff" stroke={color}/> :
-            kind === 'quake' ? <path d={`M0 0L-6 ${radius*.3}L6 ${radius*.5}L-4 ${radius*.8}L9 ${radius}L4 ${radius*.75}L13 ${radius*.45}Z`}
+            kind === 'earth' ? <path d={`M0 0L-6 ${radius*.3}L6 ${radius*.5}L-4 ${radius*.8}L9 ${radius}L4 ${radius*.75}L13 ${radius*.45}Z`}
               fill="#23182c" stroke={color} strokeWidth={1.8}/> :
             <path d={`M-7 2L0 ${radius*(i%2 ? .77 : 1.08)}L8 0Z`} fill={i%2 ? color : '#fff3ac'} />}
         </g>)}

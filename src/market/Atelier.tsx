@@ -32,7 +32,7 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
           </button>
         </div>
         <strong>
-          {SKINS[cat.skin].label} · {KITS[cat.skin].role}
+          {SKINS[cat.skin].label} · {KITS[cat.skin].role} · {KITS[cat.skin].hp ?? 100} HP
         </strong>
       </div>
       <div className="gb-details">

@@ -63,3 +63,22 @@ test('exhaustion, blast, hit and defeat have separate timing', () => {
   advance(c, boss, 4000)
   assert.equal(pose(4420).dying, 1)
 })
+
+test('Earth Strike holds all guardians down until the server wakes them without a blast', () => {
+  for (const [art, rig] of rigs.entries()) {
+    const boss = { ...idle, art, stage: 'warning' }
+    const clock = guardianClock(boss, 0)
+    const pose = (t) => poseAt(clock, boss, rig, t)
+    boss.stage = 'knocked'
+    boss.warningMs = 3000
+    advance(clock, boss, 100)
+    assert.equal(pose(350).fall, 1)
+    boss.warningMs = 10
+    advance(clock, boss, 3090)
+    assert.equal(pose(3099).fall, 1)
+    boss.stage = 'idle'
+    advance(clock, boss, 3100)
+    assert.equal(pose(3210).release, 0)
+    assert.equal(pose(3340).fall, 0)
+  }
+})

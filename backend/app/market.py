@@ -90,7 +90,8 @@ async def plaza(ws: WebSocket, zone: str):
                 if not f.hp or f.cast or f.raid_result or f.stun_until > now:
                     continue
                 if f.mode == "roam" and player.skin != state["skin"]:
-                    player.skin = f.skin = state["skin"]
+                    player.skin = state["skin"]
+                    f.equip(player.skin)
                     arena.changed()
                     await broadcast_arena(arena)
                 player.state = {"x": state["x"], "y": state["y"],

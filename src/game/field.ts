@@ -14,13 +14,13 @@ export type FieldMessage = { fromSkill?:boolean; at: number; seq: number; hits: 
 const sites: Record<string, number[][]> = rules.spawns
 const distance = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.y - b.y)
 const xpCost = (level: number) => 80 + 20 * (level - 1)
-export function rank(total: number) {
+export function rank(total: number, skin = 0) {
   let level = 1
   while (total >= xpCost(level)) {
     total -= xpCost(level)
     level++
   }
-  return { level, progress: total, goal: xpCost(level), maxHp: 100 + 10 * (level - 1) }
+  return { level, progress: total, goal: xpCost(level), maxHp: (KITS[skin].hp ?? 100) + 10 * (level - 1) }
 }
 
 export function patrol(spawn: number[], i: number, now: number) {
@@ -71,9 +71,18 @@ export function useField(
     }
   })
   const xpRef = useRef(xp)
-  const stats = rank(xp)
+  const stats = rank(xp, skin)
   const [hp, setHp] = useState(stats.maxHp)
   const life = useRef(hp)
+  const previousSkin = useRef(skin)
+  useLayoutEffect(() => {
+    if (previousSkin.current === skin) return
+    const previousMax = rank(xp, previousSkin.current).maxHp
+    previousSkin.current = skin
+    // Carry the remaining health fraction across wardrobe changes.
+    life.current = Math.max(1, Math.floor(life.current * stats.maxHp / previousMax))
+    setHp(life.current)
+  }, [skin, xp, stats.maxHp])
   const [effects, setEffects] = useState<ArenaEffect[]>([])
   const effectScope = useRef(room.id)
   const seq = useRef(0)
@@ -127,9 +136,9 @@ export function useField(
       })
     if (!hit.hp && hit.members.includes(self)) {
       const gain = rules.species[sites[room.id][index][0]].xp
-      const before = rank(xpRef.current)
+      const before = rank(xpRef.current, skin)
       xpRef.current += gain
-      const after = rank(xpRef.current)
+      const after = rank(xpRef.current, skin)
       setXp(xpRef.current)
       try {
         localStorage.setItem(key, String(xpRef.current))

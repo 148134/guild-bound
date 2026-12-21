@@ -9,7 +9,7 @@ const motifs: Record<string, string> = {
   beam: 'M0 -8L-5 1H-1L-2 8L5 -2H1L3 -8Z',
   meteor: 'M-6 4L-6 0L-1 -6L-2 -2L6 -8L3 0L7 -1L1 6H-3Z',
   bloom: 'M0 6Q-9 3 -6 -5Q0 -3 0 3Q0 -3 6 -5Q9 3 0 6M0 -1Q-4 -5 0 -8Q4 -5 0 -1',
-  quake: 'M0 -7L7 -4L6 2L0 8L-6 2L-7 -4ZM0 -4V4L4 1L4 -2Z',
+  earth: 'M-8 5V-2L-6 -4L-4 -2V5ZM-3 5V-6L0 -8L3 -6V5ZM4 5V-2L6 -4L8 -2V5ZM-9 6H9V8H-9Z',
 }
 
 export const UltimateBackdrop = memo(function UltimateBackdrop({ skin, aspect }: {skin: number; aspect: number}) {

@@ -294,9 +294,9 @@ function ultimate(c: Ink, p: Palette, t: number, e: ArenaEffect, skin: number) {
       flare(c,4+noise(i+4)*8,i%2 ? p.light : '#fff')
       c.restore()
     }
-  } else if (kind==='quake') {
-    vortex(c,p,t,radius*.72,4,.47)
-    spires(c,p,t,radius)
+  } else if (kind==='earth') {
+    // The three pillars are drawn in the shared SVG effects layer.
+    vortex(c,p,t,radius*.78,3,.35)
   } else {
     // The impact ignites a second, reverse-spinning wave of fire or stars.
     vortex(c,p,t,radius,3)

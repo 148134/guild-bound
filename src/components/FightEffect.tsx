@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import type { ArenaEffect } from '../game/arena'
 import { Detonation } from './Ultimate'
+import { EarthStrike } from './EarthStrike'
 import type { Outfit } from '../game/skins'
 import { SkinShape } from './SkinShape'
 import { BOSS_ID, isBoss, KITS } from '../game/arena'
@@ -341,9 +342,8 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
     } else if (kit?.ultimate.kind === 'bloom') {
       add('divine-shield',origin,195,0,false,920)
       add('mana-burst',impact,116,60,false,640)
-    } else {
-      add(e.skin === 4 ? 'frost-nova' : 'ground-slam',origin,285,0,false,900)
-      add(e.skin === 4 ? 'snowflake-burst' : 'firework-burst',origin,184,60,false,780)
+    } else if (kit?.ultimate.kind === 'earth') {
+      add('ground-slam',origin,140,0,false,575)
     }
   } else if (e.move === 'ultimate' || e.move === 'blast') {
     if (e.damage) add('crit-hit',impact,95,0,true,390)
@@ -411,7 +411,10 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
         <path fill="#fff6ce" d="M-90 -43C-128 34 -23 62 72 29L101 12C7 43 -103 32 -90 -43Z" />
       </g>
     )}
-    {release && (reduced || !kit || kit.ultimate.kind === 'heaven' || e.move === 'blast') && <Detonation effect={e} />}
+    {release && kit?.ultimate.kind !== 'earth' && (reduced || !kit || kit.ultimate.kind === 'heaven' || e.move === 'blast') && <Detonation effect={e} />}
+    {release && kit?.ultimate.kind === 'earth' && (
+      <EarthStrike at={e.destination} radius={kit.ultimate.radius} crystal={e.skin===4} />
+    )}
     {bursts.map((b,i) => <PixelBurst key={i} {...b} />)}
     {!kit && !isBoss(e.attacker) && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>{'🩴'}</text></motion.g>}
     {!kit && !isBoss(e.attacker) && e.outcome !== 'heal' && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>{'😹'}</text></motion.g>}

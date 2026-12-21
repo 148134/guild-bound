@@ -268,7 +268,7 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, name, col
         {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
         {fighter && fighter.mode !== 'roam' && <g transform="translate(-20 -56)" pointerEvents="none">
           <rect width={40} height={6} rx={3} fill="#521e32" stroke="#29354d" strokeWidth={1} />
-          <rect x={1} y={1} width={38 * fighter.hp / 100} height={4} rx={2} fill={fighter.hp > 35 ? '#61e79c' : '#ff737d'} />
+          <rect x={1} y={1} width={38 * fighter.hp / fighter.maxHp} height={4} rx={2} fill={fighter.hp > fighter.maxHp * .35 ? '#61e79c' : '#ff737d'} />
           {fighter.stunUntil > arenaNow && <text x={20} y={-4} textAnchor="middle" fontSize={13}>💫</text>}
           {fighter.hp === 0 && <text x={20} y={-4} textAnchor="middle" fontSize={13} fontWeight={900} fill="#ffde78" stroke="#29354d" strokeWidth={2} paintOrder="stroke">KO!</text>}
         </g>}

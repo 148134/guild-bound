@@ -26,6 +26,7 @@ export function guardianClock(boss: BossState, now: number, hit?: number) {
     hit,
     hurt: -Infinity,
     blast: -Infinity,
+    stoodUp: -Infinity,
     last: now,
     beat: 0,
     remaining: boss.warningMs,
@@ -52,6 +53,7 @@ export function advance(clock: Clock, boss: BossState, now: number, hit?: number
   }
   if (clock.stage !== boss.stage) {
     if (clock.stage === 'exhausted' && boss.stage === 'idle') clock.blast = now
+    if (clock.stage === 'knocked') clock.stoodUp = now
     clock.stage = boss.stage
     clock.since = now
     clock.warning = windupMs(boss)
@@ -74,6 +76,7 @@ export function poseAt(c: Clock, boss: BossState, rig: Rig, now: number) {
   const progress = clamp(1 - (c.deadline - now) / c.warning)
   const cast = boss.stage === 'recover'
   const spent = boss.stage === 'exhausted'
+  const fall = boss.stage === 'knocked' ? smooth(elapsed / 215) : 1 - smooth((now - c.stoodUp) / 230)
   const wind = boss.stage === 'warning' ? smooth(progress * 1.18) : cast ? 1 - smooth(elapsed / 115) : 0
   // Compress, strike, then settle back into guard. No release before the server cast.
   const strike = cast ? smooth(elapsed / 110) * (1 - smooth((elapsed - 135) / 390)) : 0
@@ -96,8 +99,8 @@ export function poseAt(c: Clock, boss: BossState, rig: Rig, now: number) {
   const breath = Math.sin(t)
   const fly = rig.lift > 0
   const wolf = rig.kind === 'wolf'
-  const flap = Math.sin(t * (rig.kind === 'bird' ? 2.05 : 1.32)) * (1 - 0.85 * tired)
-  const bounce = fly ? 9 * Math.cos(t * 2.05) : Math.abs(step) * (wolf ? 13 : 7)
+  const flap = Math.sin(t * (rig.kind === 'bird' ? 2.05 : 1.32)) * (1 - 0.85 * tired) * (1 - fall)
+  const bounce = fly ? 9 * Math.cos(t * 2.05) * (1 - fall) : Math.abs(step) * (wolf ? 13 : 7)
   const lead = weaponSide(rig)
   const shift = 4 * Math.cos(0.7 * t) + 5 * swing + lead * (20 * punch - 11 * arm - 9 * recoil)
   const rise =
@@ -113,6 +116,7 @@ export function poseAt(c: Clock, boss: BossState, rig: Rig, now: number) {
     2 * Math.sin(0.7 * t) + 2.4 * step + lead * (8 * punch - 6 * arm - 4 * recoil) + 5 * tired + 14 * dying
   return {
     t,
+    fall,
     step,
     swing,
     flap,

@@ -228,6 +228,9 @@
 .guardian.warning {
   filter: drop-shadow(0 0 4px #ff9a32) brightness(1.22);
 }
+.guardian.knocked {
+  filter: drop-shadow(0 1px 2px #311d3d) saturate(.6);
+}
 .guardian.exhausted {
   filter: saturate(0.55) brightness(0.85);
 }
@@ -586,6 +589,11 @@
 }
 .gb-dialog .gb-model button {
   color: #3c2440;
+}
+:is(.stage, .gb-world) .arena-actions button b.earth-label {
+  white-space: normal;
+  line-height: 1;
+  text-align: center;
 }
 :is(.stage, .gb-world) .arena-actions button b {
   text-overflow: ellipsis;

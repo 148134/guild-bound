@@ -220,7 +220,7 @@ export function FieldBar({ profile, field, open }: { profile: Profile; field: Fi
           <i style={{ width: (field.progress / field.goal) * 100 + '%' }} />
         </span>
         <small>
-          {field.hp} HP &nbsp; {field.progress}/{field.goal} XP
+          {field.hp}/{field.maxHp} HP &nbsp; {field.progress}/{field.goal} XP
         </small>
       </span>
     </button>

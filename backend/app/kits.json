@@ -7,11 +7,11 @@
     "ultimate":{"name":"Kamehameha","kind":"beam","icon":"🌊","cd":18,"wind":1.4,"range":300,"radius":23,"power":60}
   },
   {
-    "role":"Tank", "color":"#ffb855",
-    "slap":{"name":"Bash","icon":"🔨","cd":0.2,"range":62,"power":19},
-    "slipper":{"name":"Boulder","icon":"🪨","cd":3,"range":130,"power":18},
+    "role":"Tank", "hp":160, "color":"#ffb855",
+    "slap":{"name":"Bash","icon":"🔨","cd":0.2,"range":62,"power":12},
+    "slipper":{"name":"Boulder","icon":"🪨","cd":3,"range":130,"power":12},
     "meme":{"name":"Fortify","icon":"🏰","cd":8,"range":0,"power":0,"shield":1.9},
-    "ultimate":{"name":"Fault line","kind":"quake","icon":"🌋","cd":18,"wind":1.15,"range":0,"radius":125,"power":46,"stun":1.1}
+    "ultimate":{"name":"Earth Strike","kind":"earth","icon":"🪨","cd":18,"wind":1.15,"range":0,"radius":125,"power":28,"bossStun":3,"stun":1.1}
   },
   {
     "role":"Mage", "color":"#ff7952",
@@ -28,11 +28,11 @@
     "ultimate":{"name":"Dawn chorus","kind":"bloom","icon":"🪽","cd":21,"wind":1.3,"range":0,"radius":175,"power":30,"heal":45}
   },
   {
-    "role":"Tank", "color":"#8caaff",
-    "slap":{"name":"Maul","icon":"🐾","cd":0.2,"range":56,"power":20},
-    "slipper":{"name":"Hail","icon":"🧊","cd":2.8,"range":148,"power":15},
-    "meme":{"name":"Frost","icon":"❄️","cd":5.5,"range":84,"power":10,"stun":1.25},
-    "ultimate":{"name":"Ice citadel","kind":"quake","icon":"🏔️","cd":20,"wind":1.4,"range":0,"radius":140,"power":38,"shield":2.5}
+    "role":"Tank", "hp":160, "color":"#8caaff",
+    "slap":{"name":"Maul","icon":"🐾","cd":0.2,"range":56,"power":13},
+    "slipper":{"name":"Hail","icon":"🧊","cd":2.8,"range":148,"power":10},
+    "meme":{"name":"Frost","icon":"❄️","cd":5.5,"range":84,"power":7,"stun":1.25},
+    "ultimate":{"name":"Earth Strike","kind":"earth","icon":"🪨","cd":20,"wind":1.4,"range":0,"radius":140,"power":28,"bossStun":3,"shield":2.5}
   },
   {
     "role":"Fighter", "color":"#ffe16b",

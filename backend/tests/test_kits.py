@@ -81,7 +81,7 @@ class CombatTest(unittest.TestCase):
         self.clock.return_value += 1.7
         events = self.arena.tick_casts(self.players)
         self.assertEqual([e["target"] for e in events], [None])
-        self.assertEqual(self.players["c"].fighter.hp, 100)
+        self.assertEqual(self.players["c"].fighter.hp, 160)
 
     def test_stun_or_dash_cancels(self):
         self.act("ultimate")
@@ -108,7 +108,7 @@ class CombatTest(unittest.TestCase):
         self.assertEqual(p["b"].fighter.hp, 91)
         self.assertGreater(p["a"].fighter.ward_until, self.clock.return_value)
         self.assertEqual(p["c"].fighter.hp, 20)
-        self.assertEqual(self.arena.boss.hp, MAX_POWER - 30 - 38)
+        self.assertEqual(self.arena.boss.hp, MAX_POWER - 30 - 28)
 
     def test_blast_timing_bounds_and_dodge(self):
         p = self.players

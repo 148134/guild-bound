@@ -9,7 +9,7 @@ export type RaidMob = Vec & { id:string; kind:number; hp:number; maxHp:number; d
 export type ArenaMode = 'pvp' | 'raid'
 export type BossState = Vec & {
   id: string; art: number; name: string
-  facing?: -1 | 1; hp: number; maxHp: number; phase: 1 | 2; stage: 'idle' | 'warning' | 'recover' | 'exhausted' | 'cleared'
+  facing?: -1 | 1; hp: number; maxHp: number; phase: 1 | 2; stage: 'idle' | 'warning' | 'recover' | 'exhausted' | 'knocked' | 'cleared'
   attack: 'sweep' | 'orbs'; warningMs: number; radius: number
   orbs: (Vec & { id: number })[]
 }
@@ -25,7 +25,7 @@ export type ArenaMove = typeof ARENA_MOVES[number]['id']
 export const ARENA_KEYS: Record<string, ArenaMove | undefined> = { u: 'slap', i: 'slipper', o: 'meme', j: 'block', l: 'ultimate', ' ': 'dodge' }
 export type Skill = {
   name: string; icon: string; power: number; cd: number; range: number
-  heal?: number; shield?: number; stun?: number
+  heal?: number; shield?: number; stun?: number; bossStun?: number
 }
 export const KITS = data
 export type Cast = { origin: Vec; destination: Vec; remainingMs: number }
@@ -35,7 +35,7 @@ export type Fighter = {
   cast?: Cast
   mode: ArenaMode | 'roam'; rival?: string
   raidResult?: 'won' | 'lost'
-  hp: number; wins: number; losses: number
+  hp: number; maxHp: number; wins: number; losses: number
   blockUntil: number; dodgeUntil: number; stunUntil: number; downUntil: number; shieldUntil: number
   cooldowns: Partial<Record<ArenaMove, number>>
 }
@@ -60,13 +60,14 @@ export function decodeArena(value: unknown): ArenaState | null {
     const cooldowns: Fighter['cooldowns'] = {}
     for (const m of ARENA_MOVES) cooldowns[m.id] = now + count(deadlines[m.id])
     const cast = f.cast as Cast | undefined
+    const maxHp = Math.min(1000, count(f.maxHp)) || 100
     fighters[id] = {
       skin: state.kits === true ? clampSkin(f.skin) : undefined,
       raidResult: f.raidResult === 'won' || f.raidResult === 'lost' ? f.raidResult : undefined,
       dashes: Math.min(2, count(f.dashes)),
       cast: cast && vec(cast.origin) && vec(cast.destination)
         ? { origin: cast.origin, destination: cast.destination, remainingMs: count(cast.remainingMs) } : undefined,
-      mode: f.mode === 'raid' ? 'raid' : f.mode === 'pvp' ? 'pvp' : 'roam', rival: typeof f.rival === 'string' ? f.rival : undefined, hp: Math.min(100, count(f.hp)), wins: count(f.wins), losses: count(f.losses),
+      mode: f.mode === 'raid' ? 'raid' : f.mode === 'pvp' ? 'pvp' : 'roam', rival: typeof f.rival === 'string' ? f.rival : undefined, maxHp, hp: Math.min(maxHp, count(f.hp)), wins: count(f.wins), losses: count(f.losses),
       blockUntil: now + count(f.blockMs), dodgeUntil: now + count(f.dodgeMs),
       stunUntil: now + count(f.stunMs), downUntil: now + count(f.downMs),
       shieldUntil: now + count(f.shieldMs), cooldowns,
@@ -91,7 +92,7 @@ function decodeBoss(value: unknown): BossState | null {
   if (!vec(value)) return null
   const b = value as BossState
   if (!Number.isFinite(b.maxHp) || b.maxHp <= 0 || !Number.isFinite(b.hp) ||
-      !['idle', 'warning', 'recover', 'exhausted', 'cleared'].includes(b.stage) ||
+      !['idle', 'warning', 'recover', 'exhausted', 'knocked', 'cleared'].includes(b.stage) ||
       !['sweep', 'orbs'].includes(b.attack) || (b.phase !== 1 && b.phase !== 2)) return null
   return { ...b, id: BOSS_ID, art:Math.min(8,count(b.art)),
     facing: b.facing === -1 || b.facing === 1 ? b.facing : undefined, hp: Math.min(b.maxHp, count(b.hp)), warningMs: count(b.warningMs),

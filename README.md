@@ -20,13 +20,15 @@ The follow camera, tilt-shift scenery and landscape phone layout cover the Garde
 | Role | Gear | Cats and ultimates |
 | --- | --- | --- |
 | Fighter | Knight armor and sword | Ginger · Kamehameha, Kitten · Heaven Strike |
-| Tank | Knight armor and tower shield | Tuxedo · Fault line, Patch · Ice citadel |
+| Tank | Knight armor and tower shield | Tuxedo and Patch · Earth Strike |
 | Mage | Magic gown and crystal staff | Alien · Meteor fall, Tabby · Star crash |
 | Healer | Trail scarf and dawn wand | Happy · Dawn chorus, Teary · Moon rain |
 
 In the Commons and three realms, wild Dewdrops, Puffcaps and Duskwings give 30, 45 and 65 XP. Attack or assist to earn XP. Each level restores outdoor HP and increases its maximum by 10. A knockout returns you to spawn. Market XP, outdoor leveling and raid health are separate.
 
 ## Combat
+
+Tuxedo and Patch have 160 base HP and lighter attacks. **Earth Strike** raises three stone pillars around the tank, dealing a single 28-damage area hit. A boss inside the ring falls for three seconds, cancelling its current attack and clearing its orbs. Another hit refreshes that timer. Tuxedo keeps a short stun against ordinary enemies and duel rivals. Patch shields nearby teammates.
 
 Use the six action buttons or **U** for primary, **I** for ranged, **O** for the class skill, **J** to guard, **Space** to blink and **L** for the ultimate. Two blinks recharge together after half a second. A blink cancels an ultimate during windup. The ultimate stays on cooldown. Skill tuning lives in `backend/app/kits.json`.
 
@@ -48,4 +50,4 @@ The two original tracks are included in `public/music`. Run `node scripts/score.
 
 Deploy the frontend and FastAPI server together. Set `VITE_WS_URL` to the server WebSocket origin without a trailing slash and include your frontend origin in `ALLOWED_ORIGINS`. Use one backend worker and instance for in-memory presence and raids. The garden socket only relays movement and appearance. Market and realm sockets also support combat.
 
-For development, install `backend/requirements.txt` and run `PYTHONPATH=backend uvicorn app.main:app --port 8000`. In a second terminal run `npm ci` and `npm run dev`. To check the frontend run `npm run build` and `node --test scripts/playfield.test.mjs`. For server tests install `httpx` and run `PYTHONPATH=backend python -m unittest discover -s backend/tests`.
+For development, install `backend/requirements.txt` and run `PYTHONPATH=backend uvicorn app.main:app --port 8000`. In a second terminal run `npm ci` and `npm run dev`. To check the frontend run `npm run build` and `node --test scripts/*.test.mjs`. For server tests install `httpx` and run `PYTHONPATH=backend python -m unittest discover -s backend/tests`.

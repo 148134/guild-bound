@@ -309,7 +309,10 @@ async def root():
 
 @app.get("/health")
 async def health():
-    return {"status": "healthy", "waves": FINAL_WAVE, "combatZones": len(ROSTERS)}
+    return {
+        "status": "healthy", "waves": FINAL_WAVE, "combatZones": len(ROSTERS),
+        "revision": os.getenv("RENDER_GIT_COMMIT", "local")[:8],
+    }
 
 
 @app.websocket("/ws/{room_id}")
@@ -469,7 +472,8 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 player.outfit = packet["outfit"]
             if (player.fighter.mode == "roam" and type(packet.get("skin")) is int
                     and 0 <= packet["skin"] < SKIN_COUNT and player.skin != packet["skin"]):
-                player.fighter.skin = player.skin = packet["skin"]
+                player.skin = packet["skin"]
+                player.fighter.equip(player.skin)
                 arena.changed()
                 await broadcast_arena(arena)
             player.last_update = now

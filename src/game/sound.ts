@@ -282,9 +282,9 @@ export class Soundtrack {
           rush(2250, 720, 0.91, 0.62)
           impact(0.22)
           break
-        case 'quake':
+        case 'earth':
           explosion()
-          for (let j = 0; j < 4; j++) impact(0.11 + j * 0.135, 120 + j * 38)
+          for (let j = 0; j < 3; j++) impact(0.08 + j * 0.10, 148 - j * 25)
           if (avatar === 4) chimes(0.24)
           break
         case 'bloom':

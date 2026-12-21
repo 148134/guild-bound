@@ -42,12 +42,15 @@ export function Guardian({ boss, hitId, size }: { boss: BossState; hitId?: numbe
         painted = now
         el.style.opacity = String(1 - pose.dying)
         trunk.style.filter = pose.recoil > 0.05 ? `brightness(${1 + pose.recoil * 1.65})` : ''
+        // Pivot at the feet and shift the body back over the server hit point.
+        const dx = pose.shift + pose.fall * rig.height * .41
+        const dy = -pose.rise + pose.fall * (rig.lift / scale - rig.height * .18)
         trunk.setAttribute(
           'transform',
-          `translate(${pose.shift} ${-pose.rise}) rotate(${pose.lean} ${center} ${pivot})`,
+          `translate(${dx} ${dy}) rotate(${-71 * pose.fall} ${center} ${rig.height}) rotate(${pose.lean} ${center} ${pivot})`,
         )
         parts.forEach((part, i) => part.setAttribute('transform', transformJoint(rig, bones[i], pose)))
-        shadow.setAttribute('rx', String(size * (0.38 - pose.rise * 0.0018)))
+        shadow.setAttribute('rx', String(size * (0.38 + .11 * pose.fall - pose.rise * 0.0018)))
         shadow.setAttribute('opacity', String(0.53 - rig.lift * 0.014 - pose.rise * 0.005))
       }
       if (pose.dying !== 1) raf = requestAnimationFrame(frame)

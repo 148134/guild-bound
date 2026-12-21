@@ -23,7 +23,7 @@ SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 class Fighter:
     mode: str = "pvp"
     rival: str | None = None
-    hp: int = MAX_HP
+    hp: int | None = None
     wins: int = 0
     losses: int = 0
     cooldowns: dict[str, float] = field(default_factory=dict)
@@ -38,6 +38,21 @@ class Fighter:
     ward_until: float = 0.0
     raid_hit_until: float = 0.0
     raid_result: str | None = None
+
+    def __post_init__(self):
+        if self.hp is None:
+            self.hp = self.max_hp
+
+    @property
+    def max_hp(self):
+        return KITS[self.skin].get("hp", MAX_HP)
+
+    def equip(self, skin):
+        # Roaming wardrobe swaps must not refill health or reset cooldowns.
+        old_max = self.max_hp
+        self.skin = skin
+        if self.hp:
+            self.hp = max(1, self.hp * self.max_hp // old_max)
 
     @property
     def in_raid(self):
@@ -54,7 +69,7 @@ def _remaining(deadline: float, now: float) -> int:
 
 def fighter_wire(f: Fighter, now: float) -> dict:
     return {
-        "hp": f.hp,
+        "hp": f.hp, "maxHp": f.max_hp,
         "skin": f.skin,
         "dashes": 0 if f.cooldowns.get("dodge", 0) > now else 1 if f.dash_spent else 2,
         "cast": {"origin": f.cast["origin"], "destination": f.cast["destination"],
@@ -126,7 +141,7 @@ class Arena:
             if self.wave and not self.next_wave:
                 self.next_wave = now + 2.5
                 for p in alive:
-                    p.fighter.hp = min(MAX_HP, p.fighter.hp + 20)
+                    p.fighter.hp = min(p.fighter.max_hp, p.fighter.hp + 20)
             elif now >= self.next_wave:
                 self.wave += 1
                 self.next_wave = 0
@@ -200,7 +215,7 @@ class Arena:
 
     def mend(self, players, gid, target, move, skill, now):
         f = players[target].fighter
-        heal = min(MAX_HP - f.hp, skill.get("heal", 0))
+        heal = min(f.max_hp - f.hp, skill.get("heal", 0))
         f.hp += heal
         f.ward_until = max(f.ward_until, now + skill.get("shield", 0))
         return self.effect(gid, move, point(players[gid].state), point(players[target].state),
@@ -231,6 +246,9 @@ class Arena:
             if self.boss.hp == 0:
                 self.boss.defeat()
                 e["ko"] = True
+            elif move == "ultimate" and skill.get("bossStun"):
+                self.boss.knock_down(now, skill["bossStun"])
+                e["stun"] = True
             return e
         player = players[target]
         f = player.fighter
@@ -311,7 +329,7 @@ class Arena:
         f.cooldowns[move] = now + skill["cd"]
         if not skill["power"]:
             target = min(self.allies(players, gid, skill["range"]),
-                         key=lambda key: (players[key].fighter.hp, key != gid, key))
+                         key=lambda key: (players[key].fighter.hp / players[key].fighter.max_hp, key != gid, key))
             return self.mend(players, gid, target, move, skill, now)
         f.shield_until = 0
         candidates = [(distance(origin, pos), key, pos) for key, pos in self.enemies(players, gid)
@@ -400,7 +418,7 @@ class Arena:
         if player.fighter is not fighter or fighter.mode != "pvp" or fighter.hp != 0:
             return None
         x, y = SPAWNS[(fighter.losses - 1) % len(SPAWNS)]
-        fighter.hp = MAX_HP
+        fighter.hp = fighter.max_hp
         fighter.down_until = fighter.stun_until = fighter.block_until = fighter.dodge_until = 0
         fighter.shield_until = time.monotonic() + 1.8
         fighter.raid_hit_until = 0
