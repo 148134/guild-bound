@@ -17,6 +17,9 @@ const blank: Line = {
 function stocks(p: Product, c: string) {
   return p.stock_by_color[c] ?? (p.colors.length ? {} : p.stock)
 }
+function available(p: Product, c: string) {
+  return Object.values(stocks(p, c)).some((q) => q > 0)
+}
 function photo(url?: string) {
   const file = media(url)
   return file ? '/api/market/' + file : undefined
@@ -235,8 +238,7 @@ export function Catalog({
     fail('')
   }
   function select(item: Product) {
-    const color =
-      item.colors.find((c) => Object.values(stocks(item, c)).some((v) => v > 0)) ?? item.colors[0] ?? ''
+    const color = item.colors.find((c) => available(item, c)) ?? item.colors[0] ?? ''
     const size = Object.keys(stocks(item, color)).find((k) => stocks(item, color)[k] > 0) ?? ''
     const fabric = s.fabrics.find((f) => !item.fabric_ids.length || item.fabric_ids.includes(f.id))
     choose(item.id)
@@ -287,7 +289,11 @@ export function Catalog({
                 <ProductImage product={v} />
                 <small>{v.category}</small>
                 <strong>{v.name}</strong>
-                <b>{money(custom ? v.custom_price : v.price)}</b>
+                <b>
+                  {!custom && !(v.colors.length ? v.colors : ['']).some((c) => available(v, c))
+                    ? 'Out of stock'
+                    : money(custom ? v.custom_price : v.price)}
+                </b>
               </button>
             ))}
           </div>
@@ -357,8 +363,9 @@ export function Catalog({
                     }}
                   >
                     {(p.colors.length ? p.colors : ['']).map((c) => (
-                      <option key={c} value={c}>
+                      <option key={c} value={c} disabled={!available(p, c)}>
                         {c || 'Standard'}
+                        {!available(p, c) ? ' · Sold out' : ''}
                       </option>
                     ))}
                   </select>

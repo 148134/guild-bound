@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { shop, shopSite } from './api'
 import type { Customer } from './api'
@@ -25,6 +25,23 @@ export function Account({ onSignIn }: { onSignIn: (c: Customer) => void }) {
   const [message, notify] = useState('')
   const [error, fail] = useState('')
   const [loading, busy] = useState(false)
+  const [availability, status] = useState<'checking' | 'ready' | 'offline'>('checking')
+  const [check, retry] = useState(0)
+
+  // Only check the public endpoint on retry. Never replay a form submission.
+  useEffect(() => {
+    const controller = new AbortController()
+    status('checking')
+    shop('settings/public', undefined, controller.signal)
+      .then(() => {
+        if (!controller.signal.aborted) status('ready')
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) status('offline')
+      })
+    return () => controller.abort()
+  }, [check])
+
   function go(next: Step, msg = '') {
     setStep(next)
     notify(msg)
@@ -32,7 +49,7 @@ export function Account({ onSignIn }: { onSignIn: (c: Customer) => void }) {
   }
   async function send(e: FormEvent<HTMLFormElement>, resend = false) {
     e.preventDefault()
-    if (loading) return
+    if (loading || availability !== 'ready') return
     const form = new FormData(e.currentTarget)
     const login = email.trim(),
       password = form.get('password'),
@@ -90,6 +107,20 @@ export function Account({ onSignIn }: { onSignIn: (c: Customer) => void }) {
         </div>
       )}
       {step === 'login' && <p>Use your LDSeven customer account to enter the market.</p>}
+      {availability !== 'ready' && (
+        <div className="gb-notice" role="status">
+          {availability === 'checking' ? (
+            'Connecting to LDSeven… This may take a minute.'
+          ) : (
+            <>
+              LDSeven hasn’t responded yet. Your details haven’t been submitted.{' '}
+              <button className="gb-link" type="button" onClick={() => retry(check + 1)}>
+                Check again
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {message && <p role="status">{message}</p>}
       <fieldset key={step} disabled={loading}>
         {step === 'register' && (
@@ -130,7 +161,9 @@ export function Account({ onSignIn }: { onSignIn: (c: Customer) => void }) {
           </label>
         )}
         {error && <p role="alert">{error}</p>}
-        <button className="gb-main">{loading ? 'Please wait…' : action[step]}</button>
+        <button className="gb-main" disabled={availability !== 'ready'}>
+          {loading ? 'Please wait…' : action[step]}
+        </button>
         {step === 'login' && (
           <div className="gb-spread">
             <button className="gb-link" type="button" onClick={() => go('forgot')}>
@@ -142,7 +175,7 @@ export function Account({ onSignIn }: { onSignIn: (c: Customer) => void }) {
           </div>
         )}
         {verify && (
-          <button className="gb-link" value="resend" formNoValidate>
+          <button className="gb-link" disabled={availability !== 'ready'} value="resend" formNoValidate>
             Resend code
           </button>
         )}
