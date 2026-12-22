@@ -105,7 +105,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
             {executing ? (
               <div role="status">
                 <strong>{canExecute ? 'FINISH THEM' : 'DEFEATED'}</strong>
-                <small>{canExecute ? 'Tap Execute or press L' : 'Awaiting finisher'} · {Math.ceil(clash.remainingMs/1000)}s</small>
+                <small>{canExecute ? 'Tap Execute or press U' : 'Awaiting finisher'} · {Math.ceil(clash.remainingMs/1000)}s</small>
               </div>
             ) : (
               <>
@@ -188,7 +188,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
             <button
               key={m.id}
               type="button"
-              title={executeButton ? 'Execute · ' + ultimate.name + ' (L)' : clashButton ? 'Clash · Mash U' : hint}
+              title={executeButton ? 'Execute · ' + ultimate.name + ' (U)' : clashButton ? 'Clash · Mash U' : hint}
               aria-label={executeButton ? 'Execute' : clashButton ? 'Clash' : title}
               className={[ult?'ultimate-key':'',clashButton?'clash-key':'',executeButton?'execute-key':''].filter(Boolean).join(' ')||undefined}
               style={clashButton || executeButton ? { borderColor: color, boxShadow: '0 0 0 2px #141023, 0 0 20px ' + color } : ult && !disabled ? { borderColor: kit.color, color: kit.color } : undefined}
@@ -211,7 +211,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
               <b className={ult && ultimate.kind === 'earth' ? 'earth-label' : undefined}>
                 {executeButton ? 'EXECUTE' : clashButton ? 'CLASH!' : ult && ultimate.kind !== 'earth' ? (ultimate.name === 'Kamehameha' ? 'Kame' : ultimate.name.split(' ')[0]) : title}
               </b>
-              <small>{executeButton ? 'L' : clashButton ? 'U · ∞' : cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
+              <small>{executeButton ? 'U' : clashButton ? 'U · ∞' : cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
             </button>
           )
         })}
