@@ -7,9 +7,9 @@ const ease = (v: number) => {
 }
 export const RETURN_MS = 480
 export const RUSH_MS = 300
-export const DUEL_CYCLE = 3080
+export const DUEL_CYCLE = 3000
 export const BOSS_CYCLE = 1540
-export const COUNTER_MS = 1710
+export const COUNTER_MS = 1900
 const RAID_COUNTER_MS = 1350
 const BREAK_IN_MS = 90
 export type ClashLens = { x: number; y: number; zoom: number; kickX: number; kickY: number }
