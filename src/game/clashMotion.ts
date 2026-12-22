@@ -5,7 +5,7 @@ const ease = (v: number) => {
   const k = unit(v)
   return k*k*(3-2*k)
 }
-export const RETURN_MS = 280
+export const RETURN_MS = 300
 export const RUSH_MS = 300
 export const DUEL_CYCLE = 3000
 export const BOSS_CYCLE = 1540
