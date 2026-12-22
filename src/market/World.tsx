@@ -1,6 +1,7 @@
 import { ArenaPanel } from '../components/ArenaPanel'
 import { RaidPack, BossLayer, BossWarning, GuardianOrbs } from '../components/BossLayer'
 import { FightEffect } from '../components/FightEffect'
+import { WeaponClash } from '../components/WeaponClash'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import { AimMark, ChargePose, FallingStar } from '../components/Ultimate'
@@ -196,7 +197,7 @@ export function World({
       audio.play(e, local, distance(wire.send(pose), e.origin))
       if (
         local &&
-        (e.damage || e.outcome === 'release') &&
+        (e.damage || e.outcome === 'release' || e.outcome === 'clash' || e.outcome === 'recoil') &&
         !matchMedia('(prefers-reduced-motion:reduce)').matches
       ) {
         sky.current?.animate(
@@ -556,6 +557,14 @@ export function World({
             <>
               <canvas className="plaza-battle" width={1600} height={1000} ref={canvas} aria-hidden="true" />
               <svg className="plaza-battle" viewBox="0 0 800 500">
+                {arena?.clashes.map((clash) => {
+                  const a = clash.a === myId ? wire.send(pose) : clash.a === boss?.id ? boss : others.find(p => p.id === clash.a)
+                  const b = clash.b === myId ? wire.send(pose) : clash.b === boss?.id ? boss : others.find(p => p.id === clash.b)
+                  if (!a || !b) return null
+                  return <WeaponClash key={clash.id} clash={clash} a={a} b={b}
+                    aColor={KITS[arena.fighters[clash.a]?.skin ?? self.skin].color}
+                    bColor={clash.b === boss?.id ? '#ff642e' : KITS[arena.fighters[clash.b]?.skin ?? 0].color} />
+                })}
                 {raiding && arena && <RaidPack mobs={arena.mobs} />}
                 {boss && (
                   <>
