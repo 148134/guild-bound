@@ -16,7 +16,7 @@ import { advanceShake, cameraSize, combatImpulse, REVEAL_MS, ultimatePortrait } 
 import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
-import { WeaponClash } from './WeaponClash'
+import { duelSprites, WeaponClash } from './WeaponClash'
 import { BossLayer, BossWarning, GuardianOrbs, RaidPack } from './BossLayer'
 import type { Monster } from '../game/field'
 import { Critter, Plant, Shadows, plants } from './Meadow'
@@ -656,6 +656,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
   renderedOrder.current = order.join('|')
   // Keep the same keyed Mover and its live pose on top of the scene while charging.
   const drawOrder = localCast ? [...order.filter(key => key !== ME), ME] : order
+  const posed = duelSprites(arena)
 
   const layer = {position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'} as const
   const raidActive = boss && boss.stage !== 'cleared'
@@ -698,7 +699,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
       ))}
       {boss && <BossWarning boss={boss} />}
       {raiding && arena && <RaidPack mobs={arena.mobs} />}
-      {drawOrder.map((k) => byKey.get(k))}
+      {drawOrder.map((k) => posed.has(k === ME ? myId ?? ME : k) ? null : byKey.get(k))}
       {/* Keep the east exit visible above any foreground foliage. */}
       {doors.filter(d => d.to.roomId === MARKET_ID).map(d => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
@@ -717,7 +718,8 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
           const a=clash.a===(myId??ME)?lookup(ME):clash.a===boss?.id?boss:lookup(clash.a)
           const b=clash.b===(myId??ME)?lookup(ME):clash.b===boss?.id?boss:lookup(clash.b)
           if(!a||!b)return null
-          return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters} />
+          return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters}
+            myId={myId} look={{hair, accessory}} />
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}

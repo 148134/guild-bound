@@ -2,9 +2,24 @@ import { useId } from 'react'
 import { isBoss, KITS, roleLight } from '../game/arena'
 import type { ArenaState, ClashState } from '../game/arena'
 import type { Vec } from '../game/types'
+import { SkinShape } from './SkinShape'
 
-type Props = { clash: ClashState; a: Vec; b: Vec; fighters: ArenaState['fighters'] }
+type Look = { hair?: number; accessory?: number }
+type Props = {
+  clash: ClashState; a: Vec; b: Vec; fighters: ArenaState['fighters']
+  myId: string | null; look: Look; peers?: (Look & { id: string })[]
+}
 const sparks = Array.from({ length: 13 }, (_, i) => i)
+
+// Move only the rendered sprites into a paired stance. Network positions
+// stay fixed, even when both players attacked from the very same tile.
+function paired(c: ClashState) {
+  // A ranged KO can also unlock Execute. Keep those cats at their actual distance.
+  return c.infinite && (c.phase === 'fight' || (c.phase === 'execute' && c.round > 1))
+}
+export function duelSprites(arena: ArenaState | null) {
+  return new Set(arena?.clashes.flatMap(c => paired(c) ? [c.a, c.b] : []))
+}
 
 // Draw each combatant's half independently so both role signatures stay visible.
 function Edge({ role, side, pressure }: { role: string; side: number; pressure: number }) {
@@ -56,17 +71,43 @@ function Edge({ role, side, pressure }: { role: string; side: number; pressure: 
   </g>
 }
 
-export function WeaponClash({ clash, a, b, fighters }: Props) {
-  if (clash.phase !== 'fight') return null
-  const angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI
+export function WeaponClash({ clash, a, b, fighters, myId, look, peers }: Props) {
+  if (clash.phase !== 'fight' && !paired(clash)) return null
+  const left = a.x <= b.x ? clash.a : clash.b
+  const right = left === clash.a ? clash.b : clash.a
+  const angle = clash.infinite ? 0 : Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI
   const lead = Math.max(-5, Math.min(5, clash.aHits - clash.bHits))
+  const pressure = clash.infinite && left !== clash.a ? -lead : lead
   const role = (id: string) => isBoss(id) ? 'Guardian' : KITS[fighters[id]?.skin ?? 0].role
+  const stance = (id: string, side: number) => {
+    const style = id === myId ? look : peers?.find(p => p.id === id)
+    const skin = fighters[id]?.skin ?? 0
+    const color = roleLight[role(id)]
+    return <g transform={`translate(${side * 33} 13) scale(${-side} 1)`}>
+      <ellipse cy="12" rx="21" ry="5" fill="#110b2c" opacity=".52" stroke={color}/>
+      <g className={clash.phase === 'fight' ? 'duel-lunge' : undefined}
+        transform={id === clash.loser ? 'rotate(-69 0 8)' : undefined}
+        opacity={id === clash.loser ? .68 : 1}>
+        <SkinShape skin={skin} hair={style?.hair} accessory={style?.accessory} dir={{x:1, y:0}} frame={2}/>
+      </g>
+      {id === myId && <path fill={color} stroke="#120b20" d="M-5-47H5L0-41Z"/>}
+    </g>
+  }
+  if (clash.phase === 'execute') {
+    return <g transform={`translate(${(a.x+b.x)/2} ${(a.y+b.y)/2 - 17})`} pointerEvents="none">
+      {stance(left,-1)}
+      {stance(right,1)}
+    </g>
+  }
   return <g transform={`translate(${(a.x + b.x)/2} ${(a.y + b.y)/2 - 17}) rotate(${angle})`}
     pointerEvents="none" aria-hidden="true" className="weapon-clash">
-    <ellipse rx="99" ry="55" fill="#140e32" opacity=".24" />
-    <g transform={`translate(${lead * 2} 0)`}>
-      <Edge role={role(clash.a)} side={-1} pressure={lead}/>
-      <Edge role={role(clash.b)} side={1} pressure={-lead}/>
+    <g transform={`translate(${pressure * 2} 0)`}>
+      <Edge role={role(clash.infinite ? left : clash.a)} side={-1} pressure={pressure}/>
+      <Edge role={role(clash.infinite ? right : clash.b)} side={1} pressure={-pressure}/>
+      {clash.infinite && <>
+        {stance(left, -1)}
+        {stance(right, 1)}
+      </>}
       <circle r="10" fill="#fffad2" className="clash-core"/>
       <path className="clash-star" fill="white" d="M0-40 4-6 38 0 5 4 0 40-5 5-38 0-5-5Z"/>
       <g key={clash.round + '-' + (clash.aHits + clash.bHits)}>

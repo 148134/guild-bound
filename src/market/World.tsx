@@ -1,7 +1,7 @@
 import { ArenaPanel } from '../components/ArenaPanel'
 import { RaidPack, BossLayer, BossWarning, GuardianOrbs } from '../components/BossLayer'
 import { FightEffect } from '../components/FightEffect'
-import { WeaponClash } from '../components/WeaponClash'
+import { duelSprites, WeaponClash } from '../components/WeaponClash'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import { AimMark, ChargePose, FallingStar } from '../components/Ultimate'
@@ -153,6 +153,7 @@ export function World({
   })
   const fighter = myId ? arena?.fighters[myId] : undefined
   const clash = activeClash(arena, myId)
+  const posed = duelSprites(arena)
   const fighting = !!fighter && fighter.mode !== 'roam'
   const raiding = fighter?.mode === 'raid' && !fighter.raidResult
   const boss = raiding ? arena?.boss : null
@@ -566,7 +567,8 @@ export function World({
                   const a = clash.a === myId ? wire.send(pose) : clash.a === boss?.id ? boss : others.find(p => p.id === clash.a)
                   const b = clash.b === myId ? wire.send(pose) : clash.b === boss?.id ? boss : others.find(p => p.id === clash.b)
                   if (!a || !b) return null
-                  return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters} />
+                  return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters}
+                    myId={myId} look={self} peers={others} />
                 })}
                 {raiding && arena && <RaidPack mobs={arena.mobs} />}
                 {boss && (
@@ -599,7 +601,7 @@ export function World({
               </svg>
             </>
           )}
-          {others.map((p) => (
+          {others.filter(p => !posed.has(p.id)).map((p) => (
             <Walker
               key={p.id}
               w={w}
@@ -612,7 +614,7 @@ export function World({
               }
             />
           ))}
-          <Walker w={w} h={h} self player={self} step={pose.step} hp={fighting ? fighter?.hp : undefined} />
+          {!posed.has(myId ?? '') && <Walker w={w} h={h} self player={self} step={pose.step} hp={fighting ? fighter?.hp : undefined} />}
         </div>
       </main>
       {!garden && fighter?.cast && !blocked && (

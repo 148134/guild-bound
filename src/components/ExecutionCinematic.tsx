@@ -108,6 +108,7 @@ export function ExecutionCinematic({ winner, loser, remainingMs }: Props) {
   return <div className="execution-cinematic" style={{ opacity }} role="status" aria-label={kit.ultimate.name + ' execution'}>
     <svg viewBox="0 0 360 202" aria-hidden="true">
       <defs>
+        <clipPath id={id+'frame'}><rect y="10" width="360" height="181"/></clipPath>
         <radialGradient id={id}>
           <stop stopColor={light}/><stop offset="1" stopColor={light} stopOpacity="0"/>
         </radialGradient>
@@ -115,7 +116,7 @@ export function ExecutionCinematic({ winner, loser, remainingMs }: Props) {
           <stop stopColor="#373058"/><stop offset="1" stopColor="#070516"/>
         </linearGradient>
       </defs>
-      <g transform={`translate(${shake} ${shake*.5})`}>
+      <g clipPath={`url(#${id}frame)`} transform={`translate(${shake} ${shake*.5})`}>
         <rect x="-5" y="-5" width="370" height="212" fill="#0c0922"/>
         <ellipse cx={foe.x} cy={horizon} rx="238" ry="104" fill={`url(#${id})`} opacity=".62"/>
         <rect x="-5" y={horizon} width="370" height="160" fill={`url(#${id+'floor'})`}/>
@@ -126,8 +127,9 @@ export function ExecutionCinematic({ winner, loser, remainingMs }: Props) {
         })}
         {rays.slice(0,15).reverse().map(i => {
           const p = project(0, i*1.4)
+          const slope = 1.08*sin/(distance*cos + i*1.4 - .35*distance*sin)
           return <g key={i}>
-            <path d={`M-6 ${p.y-(p.x+6)*sin*.26}L366 ${p.y+(366-p.x)*sin*.26}`} stroke={light} strokeWidth=".55" opacity=".3"/>
+            <path d={`M-6 ${p.y-(p.x+6)*slope}L366 ${p.y+(366-p.x)*slope}`} stroke={light} strokeWidth=".55" opacity=".3"/>
             {[-1,1].map(side => {
               const q = project(side*3, i*1.4)
               if (q.depth < .5 || q.x < -70 || q.x > 430) return null
