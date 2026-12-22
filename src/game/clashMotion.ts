@@ -5,9 +5,9 @@ const ease = (v: number) => {
   const k = unit(v)
   return k*k*(3-2*k)
 }
-export const RETURN_MS = 550
-export const RUSH_MS = 390
-export const DUEL_CYCLE = 4050
+export const RETURN_MS = 480
+export const RUSH_MS = 300
+export const DUEL_CYCLE = 3080
 export const BOSS_CYCLE = 1540
 export const COUNTER_MS = 1710
 const RAID_COUNTER_MS = 1350
@@ -31,7 +31,7 @@ export function clashMotion(elapsed: number, duel: boolean, firstSide: number, r
   const rush = unit((t - RUSH_MS) / (RETURN_MS - RUSH_MS))
   const landing = ease((t - 298) / 65) * (1 - ease((t - 369) / 65))
   const separation = (1 - (1-arc)**2) * (1-rush*rush)
-  const distance = separation * ((duel ? 150 : 77) + 8 * variant)
+  const distance = separation * ((duel ? 200 : 120) + 8 * variant)
   const height = (34 + variant * 6) * 4 * arc * (1-arc) + 10 * 4 * rush * (1-rush)
   const angle = 46 * (ease(arc) - ease((arc-.48)/.52))
   const airborne = ease((t-52)/76) * (1-ease((t-289)/60))
@@ -60,7 +60,7 @@ export function clashMotion(elapsed: number, duel: boolean, firstSide: number, r
   const burst = closing ? 1 : unit(since / (countering ? 280 : t < RETURN_MS ? 255 : 405))
   const ring = 1-(1-burst)**3
   const kick = (1-unit(since/235))**2 * (t < RETURN_MS ? 4 : 6) * (1-closing)
-  const zoom = 1 + .165 * (1-ease(t / 240)) * (1-closing)
+  const zoom = 1 + .265 * (1-ease(t / 240)) * (1-closing)
     + .29 * ease((t-482)/75) * (1-ease((t-629)/396))
     + (secondPass ? .19 * ease((t-counter+75)/75) * (1-ease((t-counter-32)/155)) : 0)
   const cueAt = secondPass && t >= counter-160 ? (countering ? counter : counter-160)
