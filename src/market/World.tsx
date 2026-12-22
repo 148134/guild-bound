@@ -2,6 +2,7 @@ import { ArenaPanel } from '../components/ArenaPanel'
 import { RaidPack, BossLayer, BossWarning, GuardianOrbs } from '../components/BossLayer'
 import { FightEffect } from '../components/FightEffect'
 import { WeaponClash } from '../components/WeaponClash'
+import { ExecutionCinematic } from '../components/ExecutionCinematic'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import { AimMark, ChargePose, FallingStar } from '../components/Ultimate'
@@ -563,7 +564,9 @@ export function World({
                   if (!a || !b) return null
                   return <WeaponClash key={clash.id} clash={clash} a={a} b={b}
                     aColor={KITS[arena.fighters[clash.a]?.skin ?? self.skin].color}
-                    bColor={clash.b === boss?.id ? '#ff642e' : KITS[arena.fighters[clash.b]?.skin ?? 0].color} />
+                    bColor={clash.b === boss?.id ? '#ff642e' : KITS[arena.fighters[clash.b]?.skin ?? 0].color}
+                    aRole={KITS[arena.fighters[clash.a]?.skin ?? self.skin].role}
+                    bRole={clash.b === boss?.id ? 'Fighter' : KITS[arena.fighters[clash.b]?.skin ?? 0].role} />
                 })}
                 {raiding && arena && <RaidPack mobs={arena.mobs} />}
                 {boss && (
@@ -626,6 +629,8 @@ export function World({
           </g>
         </svg>
       )}
+      {!garden && <ExecutionCinematic effect={[...effects].reverse().find(e=>e.outcome==='execute')}
+        outfit={[...effects].reverse().find(e=>e.outcome==='execute')?.attacker===myId?self.outfit:undefined}/>} 
       {toast && (
         <strong role="status" className="gb-reward">
           {toast}

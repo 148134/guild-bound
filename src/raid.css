@@ -712,7 +712,13 @@
   background:#fff1a8; color:#8b1427; border-color:#ff5a36;
   box-shadow:0 0 0 3px #fff,0 0 28px #ff542d; animation:clash-key .28s steps(2,end) infinite;
 }
+:is(.stage,.gb-world) .arena-actions button.execute-key {
+  color:#fff; background:linear-gradient(135deg,#7b102d,#e84a35); border-color:#ffe27b;
+  box-shadow:0 0 0 3px #2a0b25,0 0 34px #ff3f38; animation:execute-key .42s steps(2,end) infinite;
+}
 .weapon-clash { filter:drop-shadow(0 0 9px #ff5329) drop-shadow(0 0 4px #fff); }
+.clash-aura { transform-origin:center; mix-blend-mode:screen; animation:clash-aura .55s ease-in-out infinite alternate; }
+.clash-aura-b { animation-direction:alternate-reverse; animation-duration:.43s; }
 .clash-core { animation:clash-core .18s steps(2,end) infinite alternate; }
 .clash-star { transform-origin:center; animation:clash-spin .72s linear infinite; }
 .clash-blade { mix-blend-mode:screen; }
@@ -720,6 +726,7 @@
 .clash-blade-b { transform-origin:center; animation:clash-b .21s ease-in-out infinite alternate; }
 .clash-ring { transform-box:fill-box; transform-origin:center; animation:clash-ring .58s linear infinite; }
 .clash-shard { animation:clash-shard .36s ease-out infinite; }
+.clash-role-glyph { transform-box:fill-box; transform-origin:center; animation:clash-glyph .8s steps(8,end) infinite; }
 @keyframes clash-command { to{opacity:.45;transform:scale(.94)} }
 @keyframes clash-key { to{transform:translateY(1px) scale(.96);filter:brightness(1.24)} }
 @keyframes clash-core { to{transform:scale(1.35);opacity:.35} }
@@ -728,6 +735,21 @@
 @keyframes clash-b { to{transform:rotate(-8deg) scaleX(1.1)} }
 @keyframes clash-ring { to{rotate:360deg;scale:1.18;opacity:.1} }
 @keyframes clash-shard { to{translate:10px -8px;opacity:.08} }
+@keyframes clash-aura { to{scale:1.28;rotate:9deg;opacity:.05} }
+@keyframes clash-glyph { to{rotate:360deg;filter:brightness(1.5)} }
+@keyframes execute-key { to{filter:brightness(1.4);transform:scale(.96)} }
+.execution-cinematic {
+  z-index:40; pointer-events:none; position:absolute; inset:0; overflow:hidden;
+  background:#070513; perspective:700px; transform-style:preserve-3d;
+}
+.execution-cinematic svg { width:100%; height:100%; display:block; transform-origin:center 70%; animation:execute-pov 1.95s cubic-bezier(.2,.75,.15,1) both; }
+.execute-camera { transform-origin:80px 58px; animation:execute-camera 1.95s cubic-bezier(.2,.8,.15,1) both; }
+.execute-title { font:900 6px/1 monospace; letter-spacing:1.1px; filter:drop-shadow(0 2px 0 #000); animation:execute-title 1.95s ease both; }
+.execute-title text+text { font-size:4px; letter-spacing:.45px; }
+.execute-letterbox { fill:#03020a; }
+@keyframes execute-pov { 0%{transform:perspective(700px) rotateX(16deg) scale(.68)} 18%{transform:perspective(700px) rotateX(8deg) scale(1.03)} 68%{transform:perspective(700px) rotateX(-3deg) scale(1.12)} 100%{transform:scale(1.45)} }
+@keyframes execute-camera { 0%{transform:translate3d(-18px,10px,0) skewX(-4deg)} 42%{transform:translate3d(0,0,45px)} 70%{transform:translate3d(8px,-2px,90px) skewX(3deg)} 100%{transform:translate3d(22px,-5px,160px) scale(1.16)} }
+@keyframes execute-title { 0%,8%{opacity:0;transform:translateY(-7px)} 16%,72%{opacity:1;transform:none} 100%{opacity:0;transform:scale(1.2)} }
 @media (prefers-reduced-motion:reduce) {
-  .clash-hud span i,.clash-key,.weapon-clash * { animation:none!important; }
+  .clash-hud span i,.clash-key,.weapon-clash *,.execution-cinematic * { animation:none!important; }
 }

@@ -24,6 +24,9 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
   const clash = myId ? arena?.clashes.find(c=>c.a===myId||c.b===myId) : undefined
   const clashMine = clash ? (clash.a===myId?clash.aHits:clash.bHits) : 0
   const clashTheirs = clash ? (clash.a===myId?clash.bHits:clash.aHits) : 0
+  const executing = clash?.phase === 'execute'
+  const canExecute = executing && clash?.winner === myId
+  const pressure = Math.max(0,Math.min(12,6+clashMine-clashTheirs))
   const ready = !!arena && status === 'online'
   const raiding = fighter?.mode === 'raid'
   const roaming = !fighter || fighter.mode === 'roam'
@@ -55,8 +58,10 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
         </div>
       </section>
     )
-  const hint = clash
-    ? 'CLASH · Mash U · ' + (clash.remainingMs/1000).toFixed(1) + 's'
+  const hint = executing
+    ? canExecute ? 'EXECUTION READY · Press L' : 'DEFEATED · Await execution'
+    : clash
+    ? clash.infinite ? 'INFINITE CLASH · Mash U · Round '+clash.round : 'CLASH · Mash U · ' + (clash.remainingMs/1000).toFixed(1) + 's'
     : down
     ? 'Respawning…'
     : stunned
@@ -81,10 +86,12 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
   return (
     <>
       {clash && <div className="clash-hud" role="status" aria-live="polite">
-        <strong>WEAPON CLASH</strong>
-        <span><b>{clashMine}</b><i> MASH U </i><b>{clashTheirs}</b></span>
-        <progress max={Math.max(12,clashMine+clashTheirs)} value={clashMine}/>
-        <small>No damage until one attack breaks through</small>
+        <strong>{executing ? canExecute ? 'FINISH THEM' : 'EXECUTION' : 'WEAPON CLASH · ROUND '+clash.round}</strong>
+        {executing ? <span><i>{canExecute?'PRESS EXECUTE':'YOU ARE DOWN'}</i></span> : <>
+          <span><b>{clashMine}</b><i> MASH U · ∞ </i><b>{clashTheirs}</b></span>
+          <progress max={12} value={pressure}/>
+        </>}
+        <small>{executing?'Ultimate cinematic ready':'Gain a 6-hit lead to break through · clash damage is zero'}</small>
       </div>}
       {roaming ? (
         <div className="battle-join">
@@ -144,15 +151,16 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
               ? 'Two dashes · recharge together after 0.5s'
               : m.description
           const clashing = !!clash
-          const clashButton = clashing && m.id === 'slap'
-          const disabled = !ready || down || stunned || (clashing ? !clashButton : cd > 0 || (!!fighter?.cast && !dash))
+          const clashButton = clashing && !executing && m.id === 'slap'
+          const executeButton = !!canExecute && m.id === 'ultimate'
+          const disabled = !ready || stunned || (down && !executeButton) || (clashing ? !(clashButton||executeButton) : cd > 0 || (!!fighter?.cast && !dash))
           return (
             <button
               key={m.id}
               type="button"
               title={hint}
               aria-label={title}
-              className={[ult?'ultimate-key':'',clashButton?'clash-key':''].filter(Boolean).join(' ')||undefined}
+              className={[ult?'ultimate-key':'',clashButton?'clash-key':'',executeButton?'execute-key':''].filter(Boolean).join(' ')||undefined}
               style={ult && !disabled ? { borderColor: kit.color, color: kit.color } : undefined}
               disabled={disabled}
               onPointerDown={(e) => {
@@ -171,9 +179,9 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
             >
               <span>{skill?.icon ?? m.icon}</span>
               <b className={ult && ultimate.kind === 'earth' ? 'earth-label' : undefined}>
-                {clashButton ? 'CLASH!' : ult && ultimate.kind !== 'earth' ? (ultimate.name === 'Kamehameha' ? 'Kame' : ultimate.name.split(' ')[0]) : title}
+                {executeButton ? 'EXECUTE' : clashButton ? 'CLASH!' : ult && ultimate.kind !== 'earth' ? (ultimate.name === 'Kamehameha' ? 'Kame' : ultimate.name.split(' ')[0]) : title}
               </b>
-              <small>{clashButton ? 'U · ∞' : cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
+              <small>{executeButton ? 'L' : clashButton ? 'U · ∞' : cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
             </button>
           )
         })}

@@ -239,7 +239,12 @@ export class Soundtrack {
       rush(900, 85, 1.42, 1.14, delay)
       for (let j = 0; j < 4; j++) rush(2300, 155, 0.38, 0.39, delay + j * 0.089)
     }
-    if (e.outcome === 'clash') {
+    if (e.outcome === 'execute') {
+      rush(180, 5600, .72, .76, 0, .46)
+      for(let i=0;i<7;i++) ring(root*(.5+i*.22),root*(1.4+i*.12),.74,.11,i*.07,'sawtooth',.18)
+      impact(.54,72)
+      explosion(.62)
+    } else if (e.outcome === 'clash') {
       impact(0, 340)
       rush(5100, 560, .2, .62)
       for (const f of [920, 1380, 2050]) ring(f, f*.82, .28, .1)

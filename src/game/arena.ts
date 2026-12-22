@@ -39,11 +39,14 @@ export type Fighter = {
   blockUntil: number; dodgeUntil: number; stunUntil: number; downUntil: number; shieldUntil: number
   cooldowns: Partial<Record<ArenaMove, number>>
 }
-export type ClashState = { id:string; a:string; b:string; aHits:number; bHits:number; remainingMs:number }
+export type ClashState = {
+  id:string; a:string; b:string; aHits:number; bHits:number; remainingMs:number
+  infinite:boolean; phase:'fight'|'execute'; winner?:string; loser?:string; round:number
+}
 export type ArenaState = { wave:number; nextMs:number; mobs:RaidMob[]; kits: boolean; revision: number; fighters: Record<string, Fighter>; boss: BossState | null; clashes:ClashState[]; raidLocked?: string[] }
 export type ArenaEffect = {
   id: number; attacker: string; target: string | null; move: ArenaMove | 'blast'; damage: number
-  origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash' | 'charge' | 'release' | 'heal' | 'windup' | 'clash' | 'recoil' | 'breakthrough'; ko: boolean
+  origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash' | 'charge' | 'release' | 'heal' | 'windup' | 'clash' | 'recoil' | 'breakthrough' | 'execute'; ko: boolean
   skin?: number; heal?: number; push?: Vec; dir?: Vec; stun?: boolean; radius?: number
   clashId?: string
 }
@@ -81,7 +84,10 @@ export function decodeArena(value: unknown): ArenaState | null {
     if (!raw || typeof raw !== 'object') return []
     const c = raw as Record<string,unknown>
     if (typeof c.id !== 'string' || typeof c.a !== 'string' || typeof c.b !== 'string') return []
-    return [{id:c.id,a:c.a,b:c.b,aHits:count(c.aHits),bHits:count(c.bHits),remainingMs:count(c.remainingMs)}]
+    return [{id:c.id,a:c.a,b:c.b,aHits:count(c.aHits),bHits:count(c.bHits),remainingMs:count(c.remainingMs),
+      infinite:c.infinite===true,phase:c.phase==='execute'?'execute' as const:'fight' as const,
+      winner:typeof c.winner==='string'?c.winner:undefined,loser:typeof c.loser==='string'?c.loser:undefined,
+      round:Math.max(1,count(c.round))}]
   }) : []
   return { mobs, wave:count(state.wave), nextMs:count(state.nextMs), kits: state.kits === true, revision: state.revision, fighters, boss: decodeBoss(state.boss), clashes, raidLocked }
 }
@@ -90,7 +96,7 @@ export function decodeArenaEffect(value: unknown): ArenaEffect | null {
   const e = value as ArenaEffect
   if (!Number.isSafeInteger(e.id) || typeof e.attacker !== 'string' || (e.target !== null && typeof e.target !== 'string') ||
     (e.move !== 'blast' && !ARENA_MOVES.some(m => m.id === e.move)) || !vec(e.origin) || !vec(e.destination) ||
-    !['miss', 'hit', 'blocked', 'dodged', 'shield', 'guard', 'dash', 'charge', 'release', 'heal', 'windup', 'clash', 'recoil', 'breakthrough'].includes(e.outcome)) return null
+    !['miss', 'hit', 'blocked', 'dodged', 'shield', 'guard', 'dash', 'charge', 'release', 'heal', 'windup', 'clash', 'recoil', 'breakthrough', 'execute'].includes(e.outcome)) return null
   return { ...e, skin: e.skin == null ? undefined : clampSkin(e.skin), heal: count(e.heal),
     dir: vec(e.dir) ? e.dir : undefined, push: vec(e.push) ? e.push : undefined,
     radius: Math.min(150, count(e.radius)), damage: count(e.damage), ko: e.ko === true }
