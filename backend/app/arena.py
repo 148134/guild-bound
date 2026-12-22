@@ -19,6 +19,8 @@ CLASH_WINDOW = .22
 CLASH_SECONDS = 2.6
 CLASH_BREAK_DAMAGE = 30
 CLASH_PRESSURE = 6
+EXECUTE_WINDOW = 15.0
+FINISH_SECONDS = 2.8
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 
@@ -117,15 +119,19 @@ class Arena:
         return left <= x <= right and top <= y <= bottom
 
     def pair(self, players):
+        self.clear_orphaned_clashes(players)
         waiting = None
         for gid, p in players.items():
             f = p.fighter
             if not f or f.mode != "pvp":
                 continue
             rival = players.get(f.rival)
-            if rival and rival.fighter and rival.fighter.rival == gid:
+            if rival and rival.fighter and rival.fighter.mode == "pvp" and rival.fighter.rival == gid:
                 continue
             f.rival = None
+            f.pending = None
+            if not f.hp:
+                continue
             if waiting:
                 f.rival = waiting
                 players[waiting].fighter.rival = gid
@@ -197,7 +203,7 @@ class Arena:
             hits[self.boss_id] = min(11, int((now - clash["started"]) / .24))
         return {"id": clash["id"], "a": clash["a"], "b": clash["b"],
                 "aHits": hits.get(clash["a"], 0), "bHits": hits.get(clash["b"], 0),
-                "remainingMs": _remaining(clash["deadline"], now) if clash["b"] == self.boss_id else 0,
+                "remainingMs": _remaining(clash["deadline"], now),
                 "infinite": clash["b"] != self.boss_id, "phase": clash.get("phase", "fight"),
                 "winner": clash.get("winner"), "loser": clash.get("loser"),
                 "round": clash.get("round", 1)}
@@ -205,23 +211,59 @@ class Arena:
     def clash_for(self, gid):
         return next((c for c in self.clashes.values() if gid in (c["a"], c["b"])), None)
 
-    def begin_clash(self, players, a, b, now):
+    def clear_orphaned_clashes(self, players):
+        """An opponent can disconnect or change modes between any two inputs."""
+        for key, clash in list(self.clashes.items()):
+            a, b = clash["a"], clash["b"]
+            first = players[a].fighter if a in players else None
+            if b == self.boss_id:
+                if first and first.in_raid and first.hp and self.boss and self.boss.stage == "clashing":
+                    continue
+                if self.boss and self.boss.stage == "clashing":
+                    self.boss.stage, self.boss.deadline = "idle", time.monotonic() + .65
+            else:
+                second = players[b].fighter if b in players else None
+                if (first and second and first.mode == second.mode == "pvp"
+                        and first.rival == b and second.rival == a):
+                    continue
+                # Before the KO there is no scheduled respawn to release a downed player.
+                loser = players.get(clash.get("loser"))
+                if loser and loser.fighter and loser.fighter.mode == "pvp":
+                    loser.fighter.hp = loser.fighter.max_hp
+            del self.clashes[key]
+            self.changed()
+
+    def lock_pair(self, players, a, b, now):
         key = ":".join(sorted((a, b)))
         clash = {"id": key, "a": a, "b": b, "started": now,
-                 "deadline": now + CLASH_SECONDS, "hits": {a: 1, b: 1 if b != self.boss_id else 0},
+                 "deadline": now + CLASH_SECONDS if b == self.boss_id else 0,
+                 "hits": {a: 1, b: 1 if b != self.boss_id else 0},
                  "phase": "fight", "round": 1}
         self.clashes[key] = clash
         for gid in (a, b):
             if gid in players and players[gid].fighter:
                 players[gid].fighter.pending = None
+                players[gid].fighter.cast = None
                 players[gid].fighter.cooldowns.pop("slap", None)
+        return clash
+
+    def begin_clash(self, players, a, b, now):
+        clash = self.lock_pair(players, a, b, now)
         if b == self.boss_id and self.boss:
             self.boss.stage = "clashing"
             self.boss.deadline = clash["deadline"]
             self.boss.orbs.clear()
         pa = point(players[a].state)
         pb = {"x": self.boss.x, "y": self.boss.y} if b == self.boss_id else point(players[b].state)
-        return self.effect(a, "slap", pa, pb, "clash", b, clashId=key)
+        return self.effect(a, "slap", pa, pb, "clash", b, clashId=clash["id"], skin=players[a].fighter.skin)
+
+    def await_execution(self, players, winner, loser, now):
+        clash = self.clash_for(winner) or self.lock_pair(players, winner, loser, now)
+        clash.update(phase="execute", winner=winner, loser=loser, deadline=now + EXECUTE_WINDOW)
+        for gid in (winner, loser):
+            f = players[gid].fighter
+            f.stun_until = f.block_until = f.dodge_until = 0
+            f.cast = f.pending = None
 
     def duel_breakthrough(self, players, clash, winner, loser, now):
         """Land one duel hit without ending the infinite lock or auto-respawning."""
@@ -234,14 +276,19 @@ class Arena:
         event = self.effect(winner, "slap", origin, destination, "breakthrough", loser,
                             skin=attacker.skin, clashId=clash["id"], damage=damage)
         if target.hp == 0:
-            clash.update(phase="execute", winner=winner, loser=loser)
-            target.stun_until = target.block_until = target.dodge_until = 0
-            target.cast = target.pending = None
+            self.await_execution(players, winner, loser, now)
         return event
 
     def execute_duelist(self, players, clash, gid, now):
-        if clash.get("phase") != "execute" or clash.get("winner") != gid:
+        if clash["phase"] != "execute" or clash["winner"] != gid or now >= clash["deadline"]:
             return None
+        clash.update(phase="finishing", deadline=now + FINISH_SECONDS)
+        loser = clash["loser"]
+        return self.effect(gid, "ultimate", point(players[gid].state), point(players[loser].state),
+                           "execute", loser, skin=players[gid].fighter.skin, clashId=clash["id"])
+
+    def finish_duel(self, players, clash, now):
+        gid = clash["winner"]
         loser = clash["loser"]
         attacker, target = players[gid].fighter, players[loser].fighter
         origin, destination = point(players[gid].state), point(players[loser].state)
@@ -249,7 +296,7 @@ class Arena:
         target.losses += 1
         attacker.wins += 1
         del self.clashes[clash["id"]]
-        return self.effect(gid, "ultimate", origin, destination, "execute", loser,
+        return self.effect(gid, "ultimate", origin, destination, "hit", loser,
                            skin=attacker.skin, clashId=clash["id"], ko=True)
 
     def effect(self, gid, move, origin, destination, outcome="miss", target=None, **extra):
@@ -292,6 +339,9 @@ class Arena:
     def strike(self, players, gid, target, move, skill, origin, dest, now):
         attacker = players[gid].fighter if gid in players else None
         e = self.effect(gid, move, origin, dest, "hit", target, skin=attacker.skin if attacker else None)
+        if self.clash_for(target):
+            e["outcome"] = "shield"
+            return e
         damage = skill["power"]
         if self.meadow and target.startswith("wild-"):
             i = int(target[5:])
@@ -333,7 +383,10 @@ class Arena:
         e["damage"] = min(f.hp, damage)
         f.hp -= e["damage"]
         if not f.hp:
-            f.down_until = now + RESPAWN_SECONDS if f.mode == "pvp" else 0
+            if f.mode == "pvp" and attacker and attacker.rival == target:
+                self.await_execution(players, gid, target, now)
+                return e
+            f.down_until = 0
             f.stun_until = f.block_until = f.dodge_until = 0
             f.cast = None
             f.losses += 1
@@ -375,11 +428,12 @@ class Arena:
         now = time.monotonic()
         if not f or f.raid_result or f.stun_until > now:
             return None
+        self.clear_orphaned_clashes(players)
         clash = self.clash_for(gid)
         if not f.hp and not clash:
             return None
         if clash:
-            if clash.get("phase") == "execute":
+            if clash["phase"] != "fight":
                 return self.execute_duelist(players, clash, gid, now) if move == "ultimate" else None
             if not f.hp or move != "slap":
                 return None
@@ -396,6 +450,7 @@ class Arena:
             return self.effect(gid, move, origin, dest, "clash", other,
                                skin=f.skin, clashId=clash["id"])
         if (f.cooldowns.get(move, 0) > now
+                or (f.pending and move == "slap")
                 or (f.cast and move != "dodge")
                 or (f.mode == "raid" and not self.wave)):
             return None
@@ -458,19 +513,15 @@ class Arena:
         """Release unmatched strikes and resolve server-owned clash damage."""
         now = time.monotonic()
         events = []
-        for key, clash in list(self.clashes.items()):
-            missing = clash["a"] not in players or (clash["b"] != self.boss_id and clash["b"] not in players)
-            if missing:
-                del self.clashes[key]
-                if clash["b"] == self.boss_id and self.boss and self.boss.stage == "clashing":
-                    self.boss.stage, self.boss.deadline = "idle", now + .65
+        self.clear_orphaned_clashes(players)
         for gid, p in list(players.items()):
             f = p.fighter
             if not f or not f.pending or now < f.pending["deadline"]:
                 continue
             pending, f.pending = f.pending, None
             target = players.get(pending["target"])
-            if (target and target.fighter and target.fighter.hp and f.hp
+            if (target and target.fighter and target.fighter.hp and f.hp and f.stun_until <= now
+                    and f.rival == pending["target"] and target.fighter.rival == gid
                     and distance(p.state, target.state) <= KITS[f.skin]["slap"]["range"] + 8):
                 events.append(self.strike(players, gid, pending["target"], "slap",
                                            KITS[f.skin]["slap"], pending["origin"],
@@ -480,23 +531,16 @@ class Arena:
                                           pending["destination"], skin=f.skin))
         for key, clash in list(self.clashes.items()):
             if clash["b"] != self.boss_id:
+                if clash["phase"] != "fight" and now >= clash["deadline"]:
+                    events.append(self.finish_duel(players, clash, now))
                 continue
             if now < clash["deadline"]:
                 continue
             del self.clashes[key]
             a, b = clash["a"], clash["b"]
             a_hits = clash["hits"].get(a, 0)
-            b_hits = (min(11, int((now - clash["started"]) / .24)) if b == self.boss_id
-                      else clash["hits"].get(b, 0))
-            if b == self.boss_id:
-                winner, loser = (a, b) if a_hits > b_hits else (b, a)
-            elif a_hits == b_hits:
-                pa, pb = point(players[a].state), point(players[b].state)
-                events.append(self.effect(a, "slap", pa, pb, "recoil", None,
-                                          skin=players[a].fighter.skin, clashId=key))
-                continue
-            else:
-                winner, loser = (a, b) if a_hits > b_hits else (b, a)
+            b_hits = min(11, int((now - clash["started"]) / .24))
+            winner, loser = (a, b) if a_hits > b_hits else (b, a)
             origin = ({"x": self.boss.x, "y": self.boss.y} if winner == self.boss_id
                       else point(players[winner].state))
             destination = ({"x": self.boss.x, "y": self.boss.y} if loser == self.boss_id

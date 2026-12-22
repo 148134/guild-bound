@@ -245,6 +245,8 @@ async def combat(room_id, guest_id, player, packet):
         else:
             await websocket.send_json({"type": "arena_state", "arena": arena.snapshot(manager.rooms.get(room_id, {}))})
     elif (now - player.last_arena_action >= 0.09 or
+          (packet.get("move") == "ultimate" and (lock := arena.clash_for(guest_id))
+           and lock["phase"] == "execute" and lock["winner"] == guest_id) or
           (packet.get("move") == "dodge" and player.fighter and player.fighter.dash_spent)):
         direction = packet.get("dir") if packet.get("move") == "dodge" else None
         if direction is not None:
@@ -262,7 +264,7 @@ async def combat(room_id, guest_id, player, packet):
         if effect is not None:
             if effect["outcome"] == "dash" and direction is not None:
                 player.dash_id = effect["id"]
-            if effect["move"] == "ultimate":
+            if effect["outcome"] == "charge":
                 player.ultimate_until = player.fighter.cooldowns["ultimate"]
             if effect["ko"]:
                 target = players.get(effect["target"])

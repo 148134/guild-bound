@@ -34,7 +34,9 @@ Tuxedo and Patch have 160 base HP and lighter attacks. **Earth Strike** raises t
 
 Use the six action buttons or **U** for primary, **I** for ranged, **O** for the class skill, **J** to guard, **Space** to blink and **L** for the ultimate. Two blinks recharge together after half a second. A blink cancels an ultimate during windup. The ultimate stays on cooldown. Skill tuning lives in `backend/app/kits.json`.
 
-- **Duel** pairs two volunteers in the same lobby. Other players are safe. Knocked-out duelists respawn after three seconds.
+- **Duel** pairs two volunteers in the same lobby. Other players are safe. Land basic attacks within 220 ms of each other to lock weapons. Tap **Clash** or press **U** repeatedly. A six-input lead lands one 30 HP breakthrough and resets pressure. The clash has no time limit, and tied exchanges deal no damage.
+- At 0 HP, the winner has 15 seconds to tap **Execute** or press **L**. Both duelists see the winner’s signature ultimate from behind their cat. This works even if the ultimate is cooling down. The KO resolves after the scene, or automatically if the winner skips it. The defeated player respawns three seconds later.
+- In raids, counter a guardian’s sweep with a basic attack during its last 450 ms of windup. Beat its score before the 2.6-second clash ends to knock it down.
 - **Boss raid** enters the shared raid in that lobby. Wave 1 starts with two monsters. Each wave adds one more, up to 16. Defeat all monsters and any guardian to advance. Survivors recover 20 HP between waves.
 - Guardians join on waves 5, 10 and 15 with 950, 1,400 and 1,950 HP. They move faster and hit harder at each tier. Dodge the red warnings and the blast after three seconds of exhaustion.
 - You have one raid life. Fallen teammates can spectate or leave. The anonymous browser key locks re-entry until victory, a wipe or the last survivor leaving. Players sharing a browser profile share an entry.

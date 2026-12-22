@@ -15,7 +15,7 @@ import { RoomView } from './components/RoomView'
 import { EmoteMenu } from './components/EmoteMenu'
 import { QuestBoard } from './components/QuestBoard'
 import { ArenaPanel } from './components/ArenaPanel'
-import { ARENA_KEYS, KITS, isArena, isBoss } from './game/arena'
+import { activeClash, ARENA_KEYS, KITS, isArena, isBoss } from './game/arena'
 import type { ArenaEffect, ArenaMode, ArenaMove } from './game/arena'
 import { useSoundtrack } from './game/sound'
 import type { Soundtrack } from './game/sound'
@@ -108,6 +108,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
   const voice = useVoice({ myId, others, posRef, sendSignal, signalRef })
   const combatant = myId ? arena?.fighters[myId] : undefined
   const fighter = combatant?.mode === 'roam' ? undefined : combatant
+  const clashing = !!activeClash(arena, myId)
   const outOfPlay = fighter?.hp === 0 || !!fighter?.raidResult
   const [, setArenaClock] = useState(0)
   const hasFighters = !!arena && Object.keys(arena.fighters).length > 0
@@ -277,7 +278,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
   }
 
   const interact = () => {
-    if (modal || wardrobeRef.current || transitionRef.current || combatant?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) return
+    if (clashing || modal || wardrobeRef.current || transitionRef.current || combatant?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) return
     if (phase === 'free' && !fighter) {
       const marker = neighborhood.nearby()
       if (marker) {
@@ -299,7 +300,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
 
 
   const moveTo = (p: Vec) => {
-    if (modal || wardrobeRef.current || transitionRef.current || combatant?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) return
+    if (clashing || modal || wardrobeRef.current || transitionRef.current || combatant?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) return
     targetRef.current = clampToBounds(p, rooms[roomIdRef.current])
   }
 
@@ -359,7 +360,8 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
 
   useGameLoop((dt) => {
     if (!wardrobeRef.current && !transitionRef.current) field.tick(combatant)
-    if (modal || wardrobeRef.current || transitionRef.current || combatant?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) { neighborhood.tick(dt, false, false); return }
+    if (clashing) targetRef.current = null
+    if (clashing || modal || wardrobeRef.current || transitionRef.current || combatant?.cast || outOfPlay || (fighter?.stunUntil ?? 0) > performance.now()) { neighborhood.tick(dt, false, false); return }
     const current = roomFor(roomIdRef.current)
     let { x: ix, y: iy } = movementInput(keysRef.current, joyRef.current)
     const keyboard = ix !== 0 || iy !== 0
@@ -523,7 +525,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
         />
         <Hud roomName={room.name} online={online} status={status} />
         {phase === 'free' && isArena(roomId) && !wardrobe && !transitioning && (
-          <ArenaPanel key={skin} arena={arena} fighter={combatant} myId={myId} status={status} now={arenaNow} skin={skin} onJoin={enterArena} onLeave={exitArena} onMove={combatAction} />
+          <ArenaPanel key={skin} arena={arena} fighter={combatant} myId={myId} status={status} now={arenaNow} skin={skin} onJoin={enterArena} onLeave={exitArena} onMove={combatAction} look={profile} />
         )}
         {phase === 'free' && !wardrobe && !transitioning && !fighter && (
           <QuestBoard game={neighborhood} room={roomId} hidden={objectivesHidden} onToggleVisibility={toggleObjectives} onShoot={interact} onHunt={startHunt} onOpen={clearInput} />

@@ -2,7 +2,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from app.arena import Arena, Fighter
+from app.arena import Arena, Fighter, EXECUTE_WINDOW, FINISH_SECONDS
 from app.boss import BOSS_ID
 from app.waves import guardian
 
@@ -38,7 +38,7 @@ class ClashTest(unittest.TestCase):
         self.assertEqual((players["a"].fighter.hp, players["b"].fighter.hp), (100, 70))
         self.assertTrue(self.arena.snapshot(players)["clashes"][0]["infinite"])
         self.assertEqual(self.arena.snapshot(players)["clashes"][0]["round"], 2)
-        self.now.return_value += 2.7
+        self.now.return_value += 600
         self.assertEqual(self.arena.tick_clashes(players), [])
         self.assertTrue(self.arena.clash_for("a"))
 
@@ -59,11 +59,52 @@ class ClashTest(unittest.TestCase):
         self.assertEqual((clash["phase"], clash["winner"], clash["loser"]), ("execute", "a", "b"))
         self.assertEqual(players["a"].fighter.wins, 0)
         self.assertIsNone(self.arena.act(players, "b", "ultimate"))
+        players["a"].fighter.cooldowns["ultimate"] = 123
         execution = self.arena.act(players, "a", "ultimate")
         self.assertEqual((execution["outcome"], execution["move"], execution["ko"]),
-                         ("execute", "ultimate", True))
+                         ("execute", "ultimate", False))
+        self.assertEqual(players["a"].fighter.cooldowns["ultimate"], 123)
+        self.assertEqual(self.arena.snapshot(players)["clashes"][0]["phase"], "finishing")
+        for gid in players:
+            for move in ("slap", "dodge", "ultimate"):
+                self.assertIsNone(self.arena.act(players, gid, move))
+        self.assertEqual(self.arena.tick_clashes(players), [])
+        self.now.return_value += FINISH_SECONDS + .01
+        ko, = self.arena.tick_clashes(players)
+        self.assertTrue(ko["ko"])
+        self.assertEqual(self.arena.tick_clashes(players), [])
         self.assertIsNone(self.arena.clash_for("a"))
         self.assertEqual((players["a"].fighter.wins, players["b"].fighter.losses), (1, 1))
+
+    def test_regular_duel_hit_can_finish_and_idle_winner_does_not_trap_loser(self):
+        players = {"a": player("pvp", 390, 310), "b": player("pvp", 430, 310)}
+        players["b"].fighter.hp = 1
+        self.arena.act(players, "a", "slap")
+        self.now.return_value += .21
+        self.assertIsNone(self.arena.act(players, "a", "slap"))
+        self.now.return_value += .1
+        hit, = self.arena.tick_clashes(players)
+        self.assertEqual((hit["damage"], hit["ko"]), (1, False))
+        self.assertEqual(self.arena.clash_for("b")["phase"], "execute")
+        self.now.return_value += EXECUTE_WINDOW
+        ko, = self.arena.tick_clashes(players)
+        self.assertTrue(ko["ko"])
+        self.assertIsNotNone(self.arena.respawn(players["b"], players["b"].fighter))
+
+    def test_leaving_and_disconnect_release_both_sides(self):
+        players = {"a": player("pvp", 390, 310), "b": player("pvp", 430, 310)}
+        self.arena.act(players, "a", "slap")
+        self.arena.act(players, "b", "slap")
+        players["b"].fighter = Fighter(mode="roam")
+        self.assertFalse(self.arena.snapshot(players)["clashes"])
+        players["c"] = player("pvp", 430, 310)
+        players["a"].fighter.hp = 1
+        self.arena.act(players, "c", "slipper")
+        self.assertEqual(self.arena.clash_for("a")["winner"], "c")
+        del players["c"]
+        self.assertFalse(self.arena.snapshot(players)["clashes"])
+        self.assertEqual(players["a"].fighter.hp, 100)
+        self.assertIsNone(players["a"].fighter.rival)
 
     def test_boss_sweep_can_be_locked_and_overpowered(self):
         players = {"cat": player("raid", 420, 310)}

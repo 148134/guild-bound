@@ -8,7 +8,7 @@ import type { EmoteId } from './emotes'
 import { useEmotes } from './useEmotes'
 import { decodeEvent } from './neighborhood'
 import type { EventClaim, EventState } from './neighborhood'
-import { isArena, decodeArena, decodeArenaEffect } from './arena'
+import { activeClash, clashAction, isArena, decodeArena, decodeArenaEffect } from './arena'
 import type { ArenaEffect, ArenaMode, ArenaMove, ArenaState } from './arena'
 
 export interface RemotePlayer {
@@ -390,7 +390,9 @@ export function useMultiplayer(
     const fighter = myId ? arena?.fighters[myId] : undefined
     if (!isArena(roomId) || scope !== roomId || !w || w.readyState !== WebSocket.OPEN || !fighter || fighter.hp <= 0 || fighter.raidResult) return false
     const now = performance.now()
-    if ((fighter.cast && move !== 'dodge') || fighter.stunUntil > now || (fighter.cooldowns[move] ?? 0) > now) return false
+    const clash = activeClash(arena, myId)
+    if (clash ? clashAction(clash, myId) !== move
+      : (fighter.cast && move !== 'dodge') || fighter.stunUntil > now || (fighter.cooldowns[move] ?? 0) > now) return false
     w.send(JSON.stringify({ type: 'arena_action', move, dir }))
     return true
   }, [roomId, scope, arena, myId])

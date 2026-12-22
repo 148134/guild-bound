@@ -1,8 +1,12 @@
-import { ARENA_MOVES, KITS } from '../game/arena'
+import { ExecutionCinematic } from './ExecutionCinematic'
+import { activeClash, ARENA_MOVES, clashAction, KITS, roleLight } from '../game/arena'
 import type { Skill, ArenaMode, ArenaMove, ArenaState, Fighter } from '../game/arena'
 import type { MultiplayerStatus } from '../game/useMultiplayer'
 
+type Look = { hair?: number; accessory?: number }
 type Props = {
+  look?: Look
+  peers?: (Look & { id: string })[]
   arena: ArenaState | null
   fighter?: Fighter
   myId: string | null
@@ -14,14 +18,28 @@ type Props = {
   onMove: (move: ArenaMove) => void
 }
 
-export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, onLeave, onMove }: Props) {
+export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, onLeave, onMove, look, peers }: Props) {
   const kit = KITS[fighter?.skin ?? skin]
   const ultimate = kit.ultimate
   const all = Object.values(arena?.fighters ?? {})
   const alive = all.filter((f) => f.mode === 'raid' && !f.raidResult && f.hp > 0).length
   const locked = !!myId && arena?.raidLocked?.includes(myId)
   const boss = arena?.boss
-  const clash = myId ? arena?.clashes.find(c=>c.a===myId||c.b===myId) : undefined
+  const clash = activeClash(arena, myId)
+  const action = clash && clashAction(clash, myId)
+  const other = clash && (clash.a === myId ? clash.b : clash.a)
+  const rival = other && arena?.fighters[other]
+  const rivalRole = rival ? KITS[rival.skin ?? 0].role : 'Guardian'
+  const color = roleLight[kit.role]
+  const rivalColor = roleLight[rivalRole]
+  if (clash?.phase === 'finishing' && clash.winner && clash.loser && arena) {
+    const actor = (id: string) => {
+      const style = id === myId ? look : peers?.find(p => p.id === id)
+      return { skin: arena.fighters[id]?.skin ?? 0, hair: style?.hair, accessory: style?.accessory }
+    }
+    return <ExecutionCinematic key={clash.id} winner={actor(clash.winner)} loser={actor(clash.loser)}
+      remainingMs={clash.remainingMs} />
+  }
   const clashMine = clash ? (clash.a===myId?clash.aHits:clash.bHits) : 0
   const clashTheirs = clash ? (clash.a===myId?clash.bHits:clash.aHits) : 0
   const executing = clash?.phase === 'execute'
@@ -58,11 +76,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
         </div>
       </section>
     )
-  const hint = executing
-    ? canExecute ? 'EXECUTION READY · Press L' : 'DEFEATED · Await execution'
-    : clash
-    ? clash.infinite ? 'INFINITE CLASH · Mash U · Round '+clash.round : 'CLASH · Mash U · ' + (clash.remainingMs/1000).toFixed(1) + 's'
-    : down
+  const hint = down
     ? 'Respawning…'
     : stunned
       ? 'Stunned'
@@ -85,15 +99,31 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
                   : (arena?.mobs.length ?? 0) + ' mobs · ' + alive + ' alive'
   return (
     <>
-      {clash && <div className="clash-hud" role="status" aria-live="polite">
-        <strong>{executing ? canExecute ? 'FINISH THEM' : 'EXECUTION' : 'WEAPON CLASH · ROUND '+clash.round}</strong>
-        {executing ? <span><i>{canExecute?'PRESS EXECUTE':'YOU ARE DOWN'}</i></span> : <>
-          <span><b>{clashMine}</b><i> MASH U · ∞ </i><b>{clashTheirs}</b></span>
-          <progress max={12} value={pressure}/>
-        </>}
-        <small>{executing?'Ultimate cinematic ready':'Gain a 6-hit lead to break through · clash damage is zero'}</small>
-      </div>}
-      {roaming ? (
+      {clash ? (
+        <div className="battle-head">
+          <div className="clash-hud" style={{ borderColor: color }}>
+            {executing ? (
+              <div role="status">
+                <strong>{canExecute ? 'FINISH THEM' : 'DEFEATED'}</strong>
+                <small>{canExecute ? 'Tap Execute or press L' : 'Awaiting finisher'} · {Math.ceil(clash.remainingMs/1000)}s</small>
+              </div>
+            ) : (
+              <>
+                <div className="clash-score">
+                  <b style={{ color }}>YOU · {fighter?.hp}</b>
+                  <strong>CLASH {clash.infinite ? '×' + clash.round : (clash.remainingMs/1000).toFixed(1) + 's'}</strong>
+                  <b style={{ color: rivalColor }}>{rival ? rival.hp + ' · FOE' : boss?.hp + ' · BOSS'}</b>
+                </div>
+                <div className="clash-track" style={{ background: rivalColor }}>
+                  <div style={{ width: (pressure / 12 * 100) + '%', background: color }} />
+                </div>
+                <small>{clashMine} ◆ Mash U · {clash.infinite ? 'Lead by 6' : 'Beat the boss'} ◆ {clashTheirs}</small>
+              </>
+            )}
+          </div>
+          <button type="button" onClick={onLeave}>Leave</button>
+        </div>
+      ) : roaming ? (
         <div className="battle-join">
           <button
             type="button"
@@ -151,17 +181,17 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
               ? 'Two dashes · recharge together after 0.5s'
               : m.description
           const clashing = !!clash
-          const clashButton = clashing && !executing && m.id === 'slap'
+          const clashButton = action === 'slap' && m.id === 'slap'
           const executeButton = !!canExecute && m.id === 'ultimate'
           const disabled = !ready || stunned || (down && !executeButton) || (clashing ? !(clashButton||executeButton) : cd > 0 || (!!fighter?.cast && !dash))
           return (
             <button
               key={m.id}
               type="button"
-              title={hint}
-              aria-label={title}
+              title={executeButton ? 'Execute · ' + ultimate.name + ' (L)' : clashButton ? 'Clash · Mash U' : hint}
+              aria-label={executeButton ? 'Execute' : clashButton ? 'Clash' : title}
               className={[ult?'ultimate-key':'',clashButton?'clash-key':'',executeButton?'execute-key':''].filter(Boolean).join(' ')||undefined}
-              style={ult && !disabled ? { borderColor: kit.color, color: kit.color } : undefined}
+              style={clashButton || executeButton ? { borderColor: color, boxShadow: '0 0 0 2px #141023, 0 0 20px ' + color } : ult && !disabled ? { borderColor: kit.color, color: kit.color } : undefined}
               disabled={disabled}
               onPointerDown={(e) => {
                 // A second finger often produces no click while the stick is captured.

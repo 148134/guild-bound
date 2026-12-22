@@ -216,7 +216,7 @@ export class Soundtrack {
     const boss = isBoss(e.attacker)
     if (!local && distance > 245) return
     // The server sends a second event per target for area damage.
-    if (e.target && (e.move === 'ultimate' || e.move === 'blast')) return
+    if (e.outcome === 'execute' ? !local : e.target && (e.move === 'ultimate' || e.move === 'blast')) return
     const at = performance.now()
     if (!local && !boss && at - this.lastNearby < 90) return
     if (!local && !boss) this.lastNearby = at
@@ -242,8 +242,11 @@ export class Soundtrack {
     if (e.outcome === 'execute') {
       rush(180, 5600, .72, .76, 0, .46)
       for(let i=0;i<7;i++) ring(root*(.5+i*.22),root*(1.4+i*.12),.74,.11,i*.07,'sawtooth',.18)
-      impact(.54,72)
-      explosion(.62)
+      if (role === 'Tank') for (const delay of [.92, 1.13, 1.34]) impact(delay, 92)
+      if (role === 'Healer') chimes(.86)
+      if (role === 'Mage') rush(5800, 180, .57, .63, .8)
+      if (role === 'Fighter') ring(280, 1120, .52, .16, .83, 'triangle')
+      explosion(1.36)
     } else if (e.outcome === 'clash') {
       impact(0, 340)
       rush(5100, 560, .2, .62)

@@ -2,11 +2,10 @@ import { ArenaPanel } from '../components/ArenaPanel'
 import { RaidPack, BossLayer, BossWarning, GuardianOrbs } from '../components/BossLayer'
 import { FightEffect } from '../components/FightEffect'
 import { WeaponClash } from '../components/WeaponClash'
-import { ExecutionCinematic } from '../components/ExecutionCinematic'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import { AimMark, ChargePose, FallingStar } from '../components/Ultimate'
-import { ARENA_KEYS, KITS } from '../game/arena'
+import { activeClash, clashAction, ARENA_KEYS, KITS } from '../game/arena'
 import type { ArenaMove, ArenaEffect } from '../game/arena'
 import { cameraSize } from '../game/camera'
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
@@ -153,6 +152,7 @@ export function World({
     setPose((old) => ({ ...old, ...onFloor(wire.receive(p), floor) }))
   })
   const fighter = myId ? arena?.fighters[myId] : undefined
+  const clash = activeClash(arena, myId)
   const fighting = !!fighter && fighter.mode !== 'roam'
   const raiding = fighter?.mode === 'raid' && !fighter.raidResult
   const boss = raiding ? arena?.boss : null
@@ -164,7 +164,7 @@ export function World({
         })
       : undefined
   const act = (move: ArenaMove) => {
-    if (garden || blocked) return
+    if (garden || blocked || (clash && clashAction(clash, myId) !== move)) return
     if (move === 'dodge') goal.current = null
     const origin = wire.send(pose)
     let aimAt
@@ -343,6 +343,10 @@ export function World({
     if (canvas.current)
       paintSkills(canvas.current, flashes.current, { x: 0, y: 0, w: 800, h: 500 }, performance.now(), 0)
     if (!garden && !blocked && performance.now() - time > 65) setTime(performance.now())
+    if (clash) {
+      goal.current = null
+      return
+    }
     if (
       blocked ||
       fighter?.cast ||
@@ -562,11 +566,7 @@ export function World({
                   const a = clash.a === myId ? wire.send(pose) : clash.a === boss?.id ? boss : others.find(p => p.id === clash.a)
                   const b = clash.b === myId ? wire.send(pose) : clash.b === boss?.id ? boss : others.find(p => p.id === clash.b)
                   if (!a || !b) return null
-                  return <WeaponClash key={clash.id} clash={clash} a={a} b={b}
-                    aColor={KITS[arena.fighters[clash.a]?.skin ?? self.skin].color}
-                    bColor={clash.b === boss?.id ? '#ff642e' : KITS[arena.fighters[clash.b]?.skin ?? 0].color}
-                    aRole={KITS[arena.fighters[clash.a]?.skin ?? self.skin].role}
-                    bRole={clash.b === boss?.id ? 'Fighter' : KITS[arena.fighters[clash.b]?.skin ?? 0].role} />
+                  return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters} />
                 })}
                 {raiding && arena && <RaidPack mobs={arena.mobs} />}
                 {boss && (
@@ -629,8 +629,6 @@ export function World({
           </g>
         </svg>
       )}
-      {!garden && <ExecutionCinematic effect={[...effects].reverse().find(e=>e.outcome==='execute')}
-        outfit={[...effects].reverse().find(e=>e.outcome==='execute')?.attacker===myId?self.outfit:undefined}/>} 
       {toast && (
         <strong role="status" className="gb-reward">
           {toast}
@@ -638,6 +636,8 @@ export function World({
       )}
       {!garden && !blocked && (
         <ArenaPanel
+          look={self}
+          peers={others}
           arena={arena}
           fighter={fighter}
           myId={myId}

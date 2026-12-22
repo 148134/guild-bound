@@ -17,7 +17,6 @@ import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape } from './Ski
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import { WeaponClash } from './WeaponClash'
-import { ExecutionCinematic } from './ExecutionCinematic'
 import { BossLayer, BossWarning, GuardianOrbs, RaidPack } from './BossLayer'
 import type { Monster } from '../game/field'
 import { Critter, Plant, Shadows, plants } from './Meadow'
@@ -718,11 +717,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
           const a=clash.a===(myId??ME)?lookup(ME):clash.a===boss?.id?boss:lookup(clash.a)
           const b=clash.b===(myId??ME)?lookup(ME):clash.b===boss?.id?boss:lookup(clash.b)
           if(!a||!b)return null
-          const aColor=KITS[arena.fighters[clash.a]?.skin??skin].color
-          const bColor=clash.b===boss?.id?'#ff642e':KITS[arena.fighters[clash.b]?.skin??0].color
-          return <WeaponClash key={clash.id} clash={clash} a={a} b={b} aColor={aColor} bColor={bColor}
-            aRole={KITS[arena.fighters[clash.a]?.skin??skin].role}
-            bRole={clash.b===boss?.id?'Fighter':KITS[arena.fighters[clash.b]?.skin??0].role}/>
+          return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters} />
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}
@@ -730,7 +725,5 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
         {boss && <GuardianOrbs boss={boss} />}
       </svg>
     </>
-    <ExecutionCinematic effect={[...arenaEffects].reverse().find(e=>e.outcome==='execute')}
-      outfit={[...arenaEffects].reverse().find(e=>e.outcome==='execute')?.attacker===(myId??ME)?outfit:undefined}/>
   </>
 }

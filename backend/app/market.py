@@ -87,7 +87,7 @@ async def plaza(ws: WebSocket, zone: str):
                 first = False
             if arena:
                 f = player.fighter
-                if not f.hp or f.cast or f.raid_result or f.stun_until > now:
+                if not f.hp or f.cast or f.raid_result or f.stun_until > now or arena.clash_for(uid):
                     continue
                 if f.mode == "roam" and player.skin != state["skin"]:
                     player.skin = state["skin"]

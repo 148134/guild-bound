@@ -41,8 +41,21 @@ export type Fighter = {
 }
 export type ClashState = {
   id:string; a:string; b:string; aHits:number; bHits:number; remainingMs:number
-  infinite:boolean; phase:'fight'|'execute'; winner?:string; loser?:string; round:number
+  infinite:boolean; phase:'fight'|'execute'|'finishing'; winner?:string; loser?:string; round:number
 }
+export function activeClash(arena: ArenaState | null, id: string | null) {
+  return arena?.clashes.find(c => c.a === id || c.b === id)
+}
+
+export function clashAction(clash: ClashState, id: string | null): ArenaMove | undefined {
+  if (clash.phase === 'fight') return 'slap'
+  if (clash.phase === 'execute' && clash.winner === id) return 'ultimate'
+}
+
+export const roleLight: Record<string, string> = {
+  Fighter: '#49deff', Tank: '#ffb334', Mage: '#c885ff', Healer: '#57ffd1', Guardian: '#ff5345',
+}
+
 export type ArenaState = { wave:number; nextMs:number; mobs:RaidMob[]; kits: boolean; revision: number; fighters: Record<string, Fighter>; boss: BossState | null; clashes:ClashState[]; raidLocked?: string[] }
 export type ArenaEffect = {
   id: number; attacker: string; target: string | null; move: ArenaMove | 'blast'; damage: number
@@ -85,7 +98,7 @@ export function decodeArena(value: unknown): ArenaState | null {
     const c = raw as Record<string,unknown>
     if (typeof c.id !== 'string' || typeof c.a !== 'string' || typeof c.b !== 'string') return []
     return [{id:c.id,a:c.a,b:c.b,aHits:count(c.aHits),bHits:count(c.bHits),remainingMs:count(c.remainingMs),
-      infinite:c.infinite===true,phase:c.phase==='execute'?'execute' as const:'fight' as const,
+      infinite:c.infinite===true,phase:c.phase==='finishing'?'finishing' as const:c.phase==='execute'?'execute' as const:'fight' as const,
       winner:typeof c.winner==='string'?c.winner:undefined,loser:typeof c.loser==='string'?c.loser:undefined,
       round:Math.max(1,count(c.round))}]
   }) : []

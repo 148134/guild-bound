@@ -311,7 +311,7 @@ function BlinkTrail({effect: e,outfit}: {effect: ArenaEffect;outfit?:Outfit}) {
 /** Cosmetic layers only; attack, damage, stun, and KO come from the existing server event. */
 export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?:Outfit }) {
   const reduced = useReducedMotion()
-  if (e.outcome === 'charge') return null // Fighter.cast owns the interruptible windup.
+  if (e.outcome === 'charge' || e.outcome === 'execute') return null
   const kit = e.skin == null ? undefined : KITS[e.skin]
   const release = e.outcome === 'release' || (e.move === 'blast' && !e.target)
   const bursts: Burst[] = []
