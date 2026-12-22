@@ -1,17 +1,20 @@
-import { memo, useId, useLayoutEffect, useState } from 'react'
+import { memo, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
-import { clashMotion, RETURN_MS, RUSH_MS } from '../game/clashMotion'
-import type { ClashLens, ClashMotion } from '../game/clashMotion'
+import { clashFrame, RETURN_MS } from '../game/clashMotion'
+import type { Approach, ClashLens, ClashMotion, ClashPose } from '../game/clashMotion'
 import type { Soundtrack } from '../game/sound'
 import { isBoss, KITS, roleLight } from '../game/arena'
 import type { ArenaState, ClashState } from '../game/arena'
 import type { Vec } from '../game/types'
+import { GuardianFigure } from './BossLayer'
 import { SkinShape } from './SkinShape'
 
 type Look = { hair?: number; accessory?: number }
 type Props = {
   clash: ClashState; a: Vec; b: Vec; fighters: ArenaState['fighters']
+  boss?: ArenaState['boss']; bossHit?: number
+  width: number; height: number
   lens: RefObject<ClashLens | null>; audio: Soundtrack
   myId: string | null; look: Look; peers?: (Look & { id: string })[]
 }
@@ -24,7 +27,7 @@ function paired(c: ClashState) {
   return c.infinite && (c.phase === 'fight' || (c.phase === 'execute' && c.round > 1))
 }
 export function posedFighters(arena: ArenaState | null, showBoss: boolean) {
-  return new Set(arena?.clashes.flatMap(c => paired(c) ? [c.a, c.b] : !c.infinite && showBoss ? [c.a] : []))
+  return new Set(arena?.clashes.flatMap(c => paired(c) ? [c.a, c.b] : !c.infinite && showBoss ? [c.a, c.b] : []))
 }
 
 // Draw each combatant's half independently so both role signatures stay visible.
@@ -107,108 +110,157 @@ function Impact({ motion: m, ac, bc }: { motion: ClashMotion; ac: string; bc: st
   </g>
 }
 
-function CombatCat({ skin, side, mine, style, motion: m, down }: {
-  skin: number; side: number; mine: boolean; style?: Look; motion?: ClashMotion; down: boolean
+type Track = { round: number; start: number; side: number; from?: Approach }
+function sample(track: Track, duel: boolean, now: number) {
+  const at = (ago: number) => clashFrame(now - track.start - ago, duel, track.side, track.round, track.from)
+  const frame = at(0)
+  // Reconstruct the last 144 ms rather than sampling once per display frame.
+  const trail = frame.motion.run > .02 || frame.motion.closing
+    ? Array.from({ length: 9 }, (_, i) => at((i + 1)*16)) : []
+  return { ...frame, trail }
+}
+
+// Draw the wake through actual positions on the bend. Shortening the
+// brighter strokes toward the head keeps the direction of travel readable.
+function Wake({ path, color, intensity }: { path: ClashPose[]; color: string; intensity: number }) {
+  if (!path.length || intensity < .03) return null
+  const points = path.map(p => p.x.toFixed(1) + ',' + (p.y-p.height-4).toFixed(1))
+  const line = points.join(' ')
+  return <g opacity={intensity} fill="none" stroke={color} strokeLinejoin="round">
+    <polyline points={line} strokeWidth="13" opacity=".21"/>
+    <polyline points={line} strokeWidth="3.5" />
+    <polyline points={points.slice(0, 6).join(' ')} stroke="white" strokeWidth="1.7"/>
+    <polyline points={line} transform="translate(0 9)" strokeWidth="1.6" strokeDasharray="18 3 4 6"/>
+    <polyline points={line} transform="translate(0 -8)" stroke="#fff" opacity=".7" strokeDasharray="5 7 12 4"/>
+    {path.slice(2,8).map((p,i) => <path key={i} fill={i%2 ? color : 'white'} stroke="none"
+      transform={`translate(${p.x} ${p.y-p.height+(i%2 ? 9 : -14)}) scale(${1-i*.11})`}
+      d="M-5 0-1-1 0-4 1-1 5 0 1 1 0 4-1 1Z"/>)}
+  </g>
+}
+
+const forward = { x: 1, y: 0 }, near = { x: 1, y: 1 }, far = { x: 1, y: -1 }
+function CombatCat({ skin, sign, mine, style, path, motion: m, down }: {
+  skin: number; sign: number; mine: boolean; style?: Look; path: ClashPose[]; motion: ClashMotion; down: boolean
 }) {
   const color = roleLight[KITS[skin].role]
   const spriteId = useId()
-  const flying = m && m.side === side ? m : null
-  const x = side * (33 + (flying ? flying.distance : m ? -m.brace*9 : 0))
-  const h = flying?.height ?? 0
-  const squash = flying?.landing ?? 0
-  const swing = m ? m.contact > .98 : false
-  const drop = down ? -69 : flying ? -flying.spin + 24*Math.sin(Math.PI*flying.rush) : (m?.brace ?? 0)*16
-  const stretch = flying ? .16*flying.trail : 0
-  return <g transform={`translate(${x} 13) scale(${-side} 1)`}>
-    <ellipse cy="12" rx={21-h*.22} ry={5-h*.04} fill="#110b2c" opacity={.52-h*.006} stroke={color}/>
-    {squash > 0 && <g opacity={squash} transform="translate(0 12)">
-      <path d="M-43 0-27-5-31-11-12-4-10-12 1-2 10-6 25 0Z" fill="#ffedc3"/>
-      <path d="M-32-13l5-1 3 4-5 1ZM-21-10l-4-6 4-4 4 6ZM17-5l6-6 3 4-5 3Z" fill="#753f48"/>
-    </g>}
-    <g transform={`translate(0 ${-h})`}>
-      {flying && flying.trail > .02 && <g opacity={flying.trail}>
-        <g transform={`scale(${flying.rush > 0 ? -1 : 1} 1)`}>
-          {[0,1,2,3,4,5].map(i => <path key={i} fill={i%2 ? color : 'white'}
-            d={`M4 ${-23+i*5}l${34+i%3*19} -2 -${27+i%3*19} 4Z`}/>)}
-        </g>
-        {[1,2].map(i => <use key={i} href={`#${spriteId}`} x={i*(flying.rush > 0 ? -16 : 11)} opacity={.45/i} />)}
+  const [p, prev = p] = path
+  const dx = p.x - prev.x, dy = p.y - prev.y
+  const running = m.run > .05 && (sign !== m.side || m.sweep > 0)
+  const flying = m.side === sign && m.sweep === 0
+  const inward = m.across * sign < 0 ? 1 : -1
+  const facing = running && Math.abs(dx) > 1.2 ? Math.sign(dx) : inward
+  const dir = running && Math.abs(dy) > .48*Math.abs(dx) ? dy > 0 ? near : far : forward
+  const squash = flying ? m.landing : 0
+  const swing = !down && m.contact > .98
+  const drop = down ? -69 : running ? 12*m.run : flying ? -m.spin + 24*Math.sin(Math.PI*m.rush) : m.brace*16
+  const speed = Math.min(1, Math.hypot(dx, dy)/9)
+  const stretch = .14*speed
+  const step = running ? 1 + Math.floor(m.t/44)%8 : swing ? 2 : flying ? 5 : 0
+  const place = (v: ClashPose) => `translate(${v.x} ${v.y+13-v.height}) scale(${facing*v.scale} ${v.scale})`
+  return <g>
+    <g transform={`translate(${p.x} ${p.y+25}) scale(${facing*p.scale} ${p.scale})`}>
+      <ellipse rx={21-p.height*.22} ry={5-p.height*.04} fill="#110b2c" opacity={.52-p.height*.006} stroke={color}/>
+      {squash > 0 && <g opacity={squash}>
+        <path d="M-43 0-27-5-31-11-12-4-10-12 1-2 10-6 25 0Z" fill="#ffedc3"/>
+        <path d="M-32-13l5-1 3 4-5 1ZM-21-10l-4-6 4-4 4 6ZM17-5l6-6 3 4-5 3Z" fill="#753f48"/>
       </g>}
+    </g>
+    <Wake path={path} color={color} intensity={speed*(.72+.28*m.trail)}/>
+    {speed > .3 && [5, 2].map(i => path[i] && <use key={i} href={`#${spriteId}`}
+      transform={place(path[i])} opacity={speed*(i===5 ? .17 : .34)}/>)}
+    <g transform={place(p)}>
       <g id={spriteId} transform={`rotate(${drop} 0 9) translate(0 ${squash*3}) scale(${1+stretch+squash*.12} ${1-stretch*.65-squash*.22})`}>
         <g className={swing ? 'duel-lunge' : undefined} opacity={down ? .68 : 1}>
-          <Cat skin={skin} hair={style?.hair} accessory={style?.accessory} dir={facing} frame={swing ? 2 : flying ? 5 : 0}/>
+          <Cat skin={skin} hair={style?.hair} accessory={style?.accessory} dir={dir} frame={step}/>
         </g>
       </g>
       {mine && <path fill={color} stroke="#120b20" d="M-5-47H5L0-41Z"/>}
     </g>
   </g>
 }
-const facing = { x: 1, y: 0 }
 
-// Only a new round changes the time origin. Input packets and latency jitter
-// must never keep the fighters suspended in the first part of their flight.
 export function WeaponClash(props: Props) {
   const { clash } = props
   if (clash.phase !== 'fight' && !paired(clash)) return null
-  return <Exchange key={clash.round + clash.phase} {...props} />
+  return <Exchange {...props} />
 }
 
-function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio }: Props) {
+function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio, boss, bossHit, width, height }: Props) {
   const vignette = useId()
   const duel = clash.infinite
   const left = a.x <= b.x ? clash.a : clash.b
   const right = left === clash.a ? clash.b : clash.a
   const side = clash.launched === left ? -1 : 1
-  // Keep the guardian on its real tile. Bring the cat to the weapon side.
-  const x = duel ? (a.x+b.x)/2 : b.x + side * 34
-  const y = (duel ? (a.y+b.y)/2 : b.y) - 17
+  // Give the runners room to turn even when a duel starts at a wall.
+  const x = duel ? Math.max(179, Math.min(width-179, (a.x+b.x)/2)) : b.x
+  const y = duel ? Math.max(104, Math.min(height-80, (a.y+b.y)/2-17)) : b.y-17
   const local = myId === clash.a || myId === clash.b
-  const round = clash.round
+  const { round, flightAt } = clash
   const reduced = useReducedMotion()
   const playing = clash.phase === 'fight' && !reduced
-  const [start] = useState(clash.flightAt)
-  const [frame, paint] = useState(() => clashMotion(performance.now()-start, duel, side, round))
-  const m = playing ? frame : clashMotion(1200, duel, side, round)
+  const track = useRef<Track>({ round, start: flightAt, side })
+  const [frame, paint] = useState(() => sample({ round, start: flightAt, side }, duel, performance.now()))
+  const scene = playing ? frame : sample({ round, start: 0, side }, duel, 0)
+  const m = scene.motion
+
+  // Only a new breakthrough can reset the animation. Incoming pressure
+  // packets carry slightly different clock estimates even during one lap.
+  useLayoutEffect(() => {
+    const old = track.current
+    if (old.round === round) return
+    const now = performance.now()
+    const { left, right } = clashFrame(now-old.start, duel, old.side, old.round, old.from)
+    track.current = { round, start: flightAt, side, from: { left, right } }
+  }, [round, flightAt, side, duel])
 
   useLayoutEffect(() => {
     if (!playing) return
     let raf = 0
-    let previous = -1
-    let lastCue = -1
+    let lastCue = ''
     const draw = (now: number) => {
-      const sample = clashMotion(now - start, duel, side, round)
-      // CSS keeps the weapon exchange alive during the pause between flights.
-      if (sample.t < 1060 || previous < 1060) {
-        paint(sample)
-        if (local) {
-          lens.current = {
-            x: x + sample.distance * sample.side * .26, y: y - sample.height*.22,
-            zoom: sample.zoom, kickX: sample.kickX, kickY: sample.kickY,
-          }
-          const phase = sample.t < RUSH_MS ? 0 : sample.t < RETURN_MS ? 1 : 2
-          const cue = sample.beat*3 + phase
-          if (cue !== lastCue) {
-            if (sample.t - [0, RUSH_MS, RETURN_MS][phase] < 120) audio.clashCue(phase)
-            lastCue = cue
-          }
-        }
+      const next = sample(track.current, duel, now)
+      paint(next)
+      const s = next.motion
+      const cue = s.beat + ':' + s.cueAt
+      if (local && !s.closing && cue !== lastCue) {
+        if (s.t-s.cueAt < 120) audio.clashCue(s.cue)
+        lastCue = cue
       }
-      previous = sample.t
       raf = requestAnimationFrame(draw)
     }
-    raf = requestAnimationFrame(draw)
-    return () => {
-      cancelAnimationFrame(raf)
-      if (local) lens.current = null
+    draw(performance.now())
+    return () => cancelAnimationFrame(raf)
+  }, [playing, duel, round, local, audio])
+
+  useLayoutEffect(() => {
+    if (!playing || !local) return
+    lens.current = {
+      x: x + (duel ? (scene.left.x+scene.right.x)*.42 : m.contactX*.65),
+      y: y - m.height*.28, zoom: m.zoom, kickX: m.kickX, kickY: m.kickY,
     }
-  }, [playing, start, duel, side, round, local, lens, audio, x, y])
+    return () => { lens.current = null }
+  }, [playing, local, scene, lens, m, x, y])
 
   const role = (id: string) => isBoss(id) ? 'Guardian' : KITS[fighters[id]?.skin ?? 0].role
-  const stance = (id: string, sign: number) => isBoss(id) ? null :
-    <CombatCat skin={fighters[id]?.skin ?? 0} side={sign} mine={id === myId} down={id === clash.loser}
-      style={id === myId ? look : peers?.find(p => p.id === id)} motion={clash.phase === 'fight' ? m : undefined} />
+  const stance = (id: string, sign: number) => {
+    if (isBoss(id)) return boss && <g key={id} transform="translate(0 17)">
+      <GuardianFigure boss={boss} hitId={bossHit} facing={m.across * sign < 0 ? 1 : -1}/>
+    </g>
+    const key = sign < 0 ? 'left' : 'right'
+    return <CombatCat key={id} skin={fighters[id]?.skin ?? 0} sign={sign} mine={id === myId}
+      path={[scene[key], ...scene.trail.map(f => f[key])]} down={id === clash.loser}
+      style={id === myId ? look : peers?.find(p => p.id === id)} motion={m}/>
+  }
   const pressure = Math.max(-5, Math.min(5, clash.aHits - clash.bHits)) * (left === clash.a ? 1 : -1)
+  const actors = [stance(left,-1), stance(right,1)]
+  if (scene.left.y > scene.right.y) actors.reverse()
+  const swapped = m.across < 0
+  const screenPressure = swapped ? -pressure : pressure
+  const first = role(swapped ? right : left), second = role(swapped ? left : right)
+  const point = `translate(${m.contactX} 0)`
   return <g transform={`translate(${x} ${y})`} pointerEvents="none" aria-hidden="true" className="weapon-clash">
-    {playing && local && m.zoom > 1.01 && <g opacity={(m.zoom-1)*2.3}>
+    {playing && local && m.zoom > 1.01 && <g transform={point} opacity={(m.zoom-1)*2.3}>
       <defs>
         <radialGradient id={vignette} gradientUnits="userSpaceOnUse" cx="0" cy="0" r="198" gradientTransform="scale(1 .74)">
           <stop offset=".22" stopColor="#100824" stopOpacity="0"/>
@@ -217,17 +269,16 @@ function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio }: Pro
       </defs>
       <rect x="-800" y="-500" width="1600" height="1000" fill={`url(#${vignette})`}/>
       {shots.map(i => <path key={i} transform={`rotate(${i*15})`}
-        fill={i%3 ? '#fff' : roleLight[role(left)]} opacity=".66"
+        fill={i%3 ? '#fff' : roleLight[first]} opacity=".66"
         d={`M${88+(i%4)*13} 0L333 -5L333 3Z`} />)}
     </g>}
-    <g transform={`translate(${duel ? pressure * 2 : 0} 0)`}>
-      {clash.phase === 'fight' && <g opacity={m.contact}>
-        <Blade role={role(left)} side={-1} pressure={pressure}/>
-        <Blade role={role(right)} side={1} pressure={-pressure}/>
+    <g transform={`translate(${duel ? pressure * 2 * m.across * m.contact : 0} 0)`}>
+      {clash.phase === 'fight' && <g transform={point} opacity={m.contact}>
+        <Blade role={first} side={-1} pressure={screenPressure}/>
+        <Blade role={second} side={1} pressure={-screenPressure}/>
       </g>}
-      {stance(left, -1)}
-      {stance(right, 1)}
-      {clash.phase === 'fight' && <>
+      {actors}
+      {clash.phase === 'fight' && <g transform={point}>
         <g opacity={m.contact}>
           <circle r="9" fill="#fffad2" className="clash-core"/>
           <path className="clash-star" fill="white" d="M0-36 4-6 34 0 5 4 0 36-5 5-34 0-5-5Z"/>
@@ -235,8 +286,8 @@ function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio }: Pro
             <ellipse rx="48" ry="34" stroke="white" strokeWidth="2" fill="none" className="clash-ripple" />
           </g>
         </g>
-        {playing && <Impact motion={m} ac={roleLight[role(left)]} bc={roleLight[role(right)]} />}
-      </>}
+        {playing && <Impact motion={m} ac={roleLight[first]} bc={roleLight[second]} />}
+      </g>}
     </g>
   </g>
 }

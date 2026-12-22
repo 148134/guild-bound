@@ -652,10 +652,8 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
   const casts = Object.entries(arena?.fighters ?? {}).flatMap(([key, f]) =>
     f.cast ? [{key, cast:f.cast, skin:f.skin ?? 0}] : [])
   const boss = raiding ? arena?.boss : null
-  if (boss) {
-    const hit = [...arenaEffects].reverse().find(e => e.target === boss.id && e.damage > 0)
-    byKey.set(boss.id, <BossLayer key={boss.id} boss={boss} hitId={hit?.id} />)
-  }
+  const bossHit = boss ? [...arenaEffects].reverse().find(e => e.target === boss.id && e.damage > 0)?.id : undefined
+  if (boss) byKey.set(boss.id, <BossLayer key={boss.id} boss={boss} hitId={bossHit} />)
   // The prompt takes over from the sign at close range so neither covers the other.
   const doors = outside && nearby?.kind === 'door' ? room.doors.filter(d => d.id !== nearby.id) : room.doors
   const order = computeOrder()
@@ -723,9 +721,9 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         {arena?.clashes.map(clash=>{
           const a=clash.a===(myId??ME)?lookup(ME):clash.a===boss?.id?boss:lookup(clash.a)
           const b=clash.b===(myId??ME)?lookup(ME):clash.b===boss?.id?boss:lookup(clash.b)
-          if(!a||!b)return null
+          if(!a||!b)return boss && clash.b===boss.id ? <BossLayer key={boss.id} boss={boss} hitId={bossHit}/> : null
           return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters}
-            myId={myId} look={{hair, accessory}} lens={clashLens} audio={audio} />
+            myId={myId} look={{hair, accessory}} lens={clashLens} audio={audio} boss={boss} bossHit={bossHit} width={worldWidth} height={worldHeight} />
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}

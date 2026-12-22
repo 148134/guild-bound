@@ -25,16 +25,22 @@ export function RaidPack({ mobs }: { mobs: RaidMob[] }) {
   )
 }
 
-export function BossLayer({ boss, hitId }: { boss: BossState; hitId?: number }) {
+type GuardianProps = { boss: BossState; hitId?: number }
+export function GuardianFigure({ boss, hitId, facing = boss.facing ?? 1 }: GuardianProps & { facing?: number }) {
+  return (
+    <g transform={`scale(${facing * weaponSide(rigs[boss.art])} 1)`}>
+      <Guardian key={boss.art} boss={boss} size={72 + (boss.art % 3) * 10} hitId={hitId} />
+    </g>
+  )
+}
+
+export function BossLayer({ boss, hitId }: GuardianProps) {
   const tired = boss.stage === 'exhausted',
     warning = boss.stage === 'warning'
-  const lead = weaponSide(rigs[boss.art])
   const size = 72 + (boss.art % 3) * 10
   return (
     <motion.g initial={false} animate={{ x: boss.x, y: boss.y }} transition={travel} pointerEvents="none">
-      <g transform={`scale(${(boss.facing ?? 1) * lead} 1)`}>
-        <Guardian key={boss.art} boss={boss} size={size} hitId={hitId} />
-      </g>
+      <GuardianFigure boss={boss} hitId={hitId} />
       {boss.stage === 'knocked' && (
         <g transform={`translate(0 ${-size * 0.66})`} className="guardian-down">
           <rect x="-30" y="-10" width="60" height="13" fill="#261634" stroke="#ffcd6f" strokeWidth="1" />

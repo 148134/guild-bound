@@ -159,6 +159,7 @@ export function World({
   const raiding = fighter?.mode === 'raid' && !fighter.raidResult
   const boss = raiding ? arena?.boss : null
   const posed = posedFighters(arena, !!boss)
+  const bossHit = boss ? [...effects].reverse().find(e => e.target === boss.id && e.damage > 0)?.id : undefined
   const watching =
     raiding && !fighter.hp
       ? others.find((p) => {
@@ -348,6 +349,10 @@ export function World({
     if (view && scene.current && lens) {
       // Transform the clipped world, leaving the HUD and touch targets stationary.
       const px = scene.current.clientWidth / 800
+      // Pan with the duel rather than following the stationary network position.
+      const follow = 1 - Math.exp(-dt * 14)
+      view.scrollLeft += (lens.x * px - view.clientWidth * .5 - view.scrollLeft) * follow
+      view.scrollTop += (lens.y * px - view.clientHeight * .54 - view.scrollTop) * follow
       const x = lens.x * px - view.scrollLeft
       const y = lens.y * px - view.scrollTop
       view.style.transformOrigin = x + 'px ' + y + 'px'
@@ -355,6 +360,7 @@ export function World({
     } else if (view?.style.transform) {
       view.style.removeProperty('transform')
       view.style.removeProperty('transform-origin')
+      center()
     }
     if (canvas.current)
       paintSkills(canvas.current, flashes.current, { x: 0, y: 0, w: 800, h: 500 }, performance.now(), 0)
@@ -581,18 +587,15 @@ export function World({
                 {arena?.clashes.map((clash) => {
                   const a = clash.a === myId ? wire.send(pose) : clash.a === boss?.id ? boss : others.find(p => p.id === clash.a)
                   const b = clash.b === myId ? wire.send(pose) : clash.b === boss?.id ? boss : others.find(p => p.id === clash.b)
-                  if (!a || !b) return null
+                  if (!a || !b) return boss && clash.b === boss.id ? <BossLayer key={boss.id} boss={boss} hitId={bossHit}/> : null
                   return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters}
-                    myId={myId} look={self} peers={others} lens={clashLens} audio={audio} />
+                    myId={myId} look={self} peers={others} lens={clashLens} audio={audio} boss={boss} bossHit={bossHit} width={800} height={500} />
                 })}
                 {raiding && arena && <RaidPack mobs={arena.mobs} />}
                 {boss && (
                   <>
                     <BossWarning boss={boss} />
-                    <BossLayer
-                      boss={boss}
-                      hitId={[...effects].reverse().find((e) => e.target === boss.id && e.damage > 0)?.id}
-                    />
+                    {!posed.has(boss.id) && <BossLayer boss={boss} hitId={bossHit} />}
                     <GuardianOrbs boss={boss} />
                   </>
                 )}
