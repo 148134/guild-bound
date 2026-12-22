@@ -47,6 +47,8 @@ class BossTest(unittest.TestCase):
         e=a.act(p,"p1","slap")
         self.assertEqual(e["target"],"p2")
         self.assertEqual(p["r1"].fighter.hp,100)
+        p["p1"].fighter.pending["deadline"] = 0
+        a.tick_clashes(p)
         self.assertEqual(p["p2"].fighter.hp,82)
         p["r1"].fighter.cooldowns.clear()
         a.boss.hp=5

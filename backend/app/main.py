@@ -282,9 +282,10 @@ async def boss_loop(arena: Arena):
         arena.sync_boss(players)
         active = bool(arena.wave)
         # Free casts and duels continue while no raid is active.
-        events = arena.tick_casts(players)
-        charging = any(p.fighter and p.fighter.cast for p in players.values())
-        if not (active or events or charging or (was_active and not active)):
+        events = arena.tick_clashes(players)
+        events.extend(arena.tick_casts(players))
+        charging = any(p.fighter and (p.fighter.cast or p.fighter.pending) for p in players.values())
+        if not (active or events or charging or arena.clashes or (was_active and not active)):
             continue
         events.extend(arena.tick_boss(players))
         for effect in events:
@@ -465,7 +466,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
             # Discard coordinates already in flight when the server moved the cat.
             if player.dash_id is not None and packet.get("dashId") != player.dash_id:
                 continue
-            if player.fighter is not None and (player.fighter.hp <= 0 or player.fighter.raid_result or player.fighter.stun_until > now or player.fighter.cast):
+            if player.fighter is not None and (player.fighter.hp <= 0 or player.fighter.raid_result or player.fighter.stun_until > now or player.fighter.cast or arena.clash_for(guest_id)):
                 continue  # locked while down, stunned or charging
             if arena and not arena.in_bounds(state):
                 continue

@@ -692,3 +692,42 @@
   background: transparent;
   color: #214739;
 }
+
+/* Server-owned zero-damage weapon lock. The oversized arcs intentionally crowd
+   both fighters while the HUD keeps the rule clear. */
+.clash-hud {
+  position:absolute; z-index:17; left:50%; top:13%; transform:translateX(-50%);
+  width:min(310px,48%); padding:8px 12px; text-align:center; pointer-events:none;
+  color:#fff8d1; background:linear-gradient(135deg,#16091fe8,#4b1226e8);
+  border:3px solid #ffca55; border-radius:7px; box-shadow:0 0 0 3px #29102c,0 0 32px #ff552da8;
+  text-shadow:2px 2px 0 #16091f; font-family:var(--pixel-font,inherit);
+}
+.clash-hud strong { display:block; color:#fff; letter-spacing:.08em; font-size:1.08rem; }
+.clash-hud span { display:flex; justify-content:center; align-items:center; gap:12px; font-size:1.05rem; }
+.clash-hud span b { min-width:32px; color:#ffe264; font-size:1.32rem; }
+.clash-hud span i { color:#ff7952; font-style:normal; animation:clash-command .32s steps(2,end) infinite; }
+.clash-hud progress { width:100%; height:8px; accent-color:#ff6238; }
+.clash-hud small { display:block; font-size:.62rem; }
+:is(.stage,.gb-world) .arena-actions button.clash-key {
+  background:#fff1a8; color:#8b1427; border-color:#ff5a36;
+  box-shadow:0 0 0 3px #fff,0 0 28px #ff542d; animation:clash-key .28s steps(2,end) infinite;
+}
+.weapon-clash { filter:drop-shadow(0 0 9px #ff5329) drop-shadow(0 0 4px #fff); }
+.clash-core { animation:clash-core .18s steps(2,end) infinite alternate; }
+.clash-star { transform-origin:center; animation:clash-spin .72s linear infinite; }
+.clash-blade { mix-blend-mode:screen; }
+.clash-blade-a { transform-origin:center; animation:clash-a .24s ease-in-out infinite alternate; }
+.clash-blade-b { transform-origin:center; animation:clash-b .21s ease-in-out infinite alternate; }
+.clash-ring { transform-box:fill-box; transform-origin:center; animation:clash-ring .58s linear infinite; }
+.clash-shard { animation:clash-shard .36s ease-out infinite; }
+@keyframes clash-command { to{opacity:.45;transform:scale(.94)} }
+@keyframes clash-key { to{transform:translateY(1px) scale(.96);filter:brightness(1.24)} }
+@keyframes clash-core { to{transform:scale(1.35);opacity:.35} }
+@keyframes clash-spin { to{transform:rotate(360deg) scale(1.12)} }
+@keyframes clash-a { to{transform:rotate(7deg) scaleX(1.14)} }
+@keyframes clash-b { to{transform:rotate(-8deg) scaleX(1.1)} }
+@keyframes clash-ring { to{rotate:360deg;scale:1.18;opacity:.1} }
+@keyframes clash-shard { to{translate:10px -8px;opacity:.08} }
+@media (prefers-reduced-motion:reduce) {
+  .clash-hud span i,.clash-key,.weapon-clash * { animation:none!important; }
+}

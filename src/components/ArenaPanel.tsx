@@ -21,6 +21,9 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
   const alive = all.filter((f) => f.mode === 'raid' && !f.raidResult && f.hp > 0).length
   const locked = !!myId && arena?.raidLocked?.includes(myId)
   const boss = arena?.boss
+  const clash = myId ? arena?.clashes.find(c=>c.a===myId||c.b===myId) : undefined
+  const clashMine = clash ? (clash.a===myId?clash.aHits:clash.bHits) : 0
+  const clashTheirs = clash ? (clash.a===myId?clash.bHits:clash.aHits) : 0
   const ready = !!arena && status === 'online'
   const raiding = fighter?.mode === 'raid'
   const roaming = !fighter || fighter.mode === 'roam'
@@ -52,7 +55,9 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
         </div>
       </section>
     )
-  const hint = down
+  const hint = clash
+    ? 'CLASH · Mash U · ' + (clash.remainingMs/1000).toFixed(1) + 's'
+    : down
     ? 'Respawning…'
     : stunned
       ? 'Stunned'
@@ -75,6 +80,12 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
                   : (arena?.mobs.length ?? 0) + ' mobs · ' + alive + ' alive'
   return (
     <>
+      {clash && <div className="clash-hud" role="status" aria-live="polite">
+        <strong>WEAPON CLASH</strong>
+        <span><b>{clashMine}</b><i> MASH U </i><b>{clashTheirs}</b></span>
+        <progress max={Math.max(12,clashMine+clashTheirs)} value={clashMine}/>
+        <small>No damage until one attack breaks through</small>
+      </div>}
       {roaming ? (
         <div className="battle-join">
           <button
@@ -132,14 +143,16 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
             : dash
               ? 'Two dashes · recharge together after 0.5s'
               : m.description
-          const disabled = !ready || down || stunned || cd > 0 || (!!fighter?.cast && !dash)
+          const clashing = !!clash
+          const clashButton = clashing && m.id === 'slap'
+          const disabled = !ready || down || stunned || (clashing ? !clashButton : cd > 0 || (!!fighter?.cast && !dash))
           return (
             <button
               key={m.id}
               type="button"
               title={hint}
               aria-label={title}
-              className={ult ? 'ultimate-key' : undefined}
+              className={[ult?'ultimate-key':'',clashButton?'clash-key':''].filter(Boolean).join(' ')||undefined}
               style={ult && !disabled ? { borderColor: kit.color, color: kit.color } : undefined}
               disabled={disabled}
               onPointerDown={(e) => {
@@ -158,9 +171,9 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
             >
               <span>{skill?.icon ?? m.icon}</span>
               <b className={ult && ultimate.kind === 'earth' ? 'earth-label' : undefined}>
-                {ult && ultimate.kind !== 'earth' ? (ultimate.name === 'Kamehameha' ? 'Kame' : ultimate.name.split(' ')[0]) : title}
+                {clashButton ? 'CLASH!' : ult && ultimate.kind !== 'earth' ? (ultimate.name === 'Kamehameha' ? 'Kame' : ultimate.name.split(' ')[0]) : title}
               </b>
-              <small>{cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
+              <small>{clashButton ? 'U · ∞' : cd > 0 ? (cd / 1000).toFixed(1) + 's' : m.key}</small>
             </button>
           )
         })}

@@ -239,7 +239,20 @@ export class Soundtrack {
       rush(900, 85, 1.42, 1.14, delay)
       for (let j = 0; j < 4; j++) rush(2300, 155, 0.38, 0.39, delay + j * 0.089)
     }
-    if (e.outcome === 'blocked' || e.outcome === 'guard' || e.outcome === 'shield') {
+    if (e.outcome === 'clash') {
+      impact(0, 340)
+      rush(5100, 560, .2, .62)
+      for (const f of [920, 1380, 2050]) ring(f, f*.82, .28, .1)
+    } else if (e.outcome === 'breakthrough') {
+      rush(6200, 120, .52, .92)
+      impact(.04, 92)
+      explosion(.11)
+    } else if (e.outcome === 'recoil') {
+      impact(0, 220)
+      rush(900, 90, .65, .7)
+    } else if (e.outcome === 'windup') {
+      rush(500, 3200, .2, .34)
+    } else if (e.outcome === 'blocked' || e.outcome === 'guard' || e.outcome === 'shield') {
       impact(0, 275)
       for (const f of [740, 1109, 1793]) ring(f, f * 0.98, 0.48, 0.12)
     } else if (e.outcome === 'dash' || e.outcome === 'dodged') {

@@ -16,6 +16,7 @@ import { advanceShake, cameraSize, combatImpulse, REVEAL_MS, ultimatePortrait } 
 import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
+import { WeaponClash } from './WeaponClash'
 import { BossLayer, BossWarning, GuardianOrbs, RaidPack } from './BossLayer'
 import type { Monster } from '../game/field'
 import { Critter, Plant, Shadows, plants } from './Meadow'
@@ -712,6 +713,14 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
     <>
       <canvas ref={canvasRef} style={layer} aria-hidden="true" />
       <svg ref={overlayRef} style={layer} aria-hidden="true" viewBox={`0 0 ${viewW} ${viewH}`}>
+        {arena?.clashes.map(clash=>{
+          const a=clash.a===(myId??ME)?lookup(ME):clash.a===boss?.id?boss:lookup(clash.a)
+          const b=clash.b===(myId??ME)?lookup(ME):clash.b===boss?.id?boss:lookup(clash.b)
+          if(!a||!b)return null
+          const aColor=KITS[arena.fighters[clash.a]?.skin??skin].color
+          const bColor=clash.b===boss?.id?'#ff642e':KITS[arena.fighters[clash.b]?.skin??0].color
+          return <WeaponClash key={clash.id} clash={clash} a={a} b={b} aColor={aColor} bColor={bColor}/>
+        })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}
         {arenaEffects.map(e => <FightEffect key={e.id} effect={e} outfit={e.attacker===(myId??ME)?outfit:others.find(o=>o.id===e.attacker)?.outfit}/>)}

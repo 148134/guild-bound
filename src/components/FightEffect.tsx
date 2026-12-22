@@ -320,7 +320,21 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   const add = (name: FxName, at: Vec, size = 112, delay = 0, directional = false, duration?: number) => {
     bursts.push({ name, at, size, delay, flip: directional && flip, duration })
   }
-  if (e.outcome === 'heal') {
+  if (e.outcome === 'clash') {
+    add('parry',impact,150,0,true,300)
+    add('hit-spark',impact,135,12,true,260)
+    add('firework-burst',impact,118,35,false,310)
+  } else if (e.outcome === 'breakthrough') {
+    add('double-slash',origin,210,0,true,430)
+    add('crit-hit',impact,185,45,true,440)
+    add('plasma-explosion',target,225,90,false,620)
+    add('thunderclap',target,190,125,false,650)
+  } else if (e.outcome === 'recoil') {
+    add('emp-blast',impact,190,0,false,520)
+    add('smoke-bomb',impact,140,90,false,620)
+  } else if (e.outcome === 'windup') {
+    add('charge-up',origin,72,0,true,270)
+  } else if (e.outcome === 'heal') {
     add(e.heal ? 'respawn-beam' : 'divine-shield',target,110,0,false,780)
     add('spark-arc',impact,75,75,false,460)
   } else if (release) {
@@ -418,7 +432,7 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
     {bursts.map((b,i) => <PixelBurst key={i} {...b} />)}
     {!kit && !isBoss(e.attacker) && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>{'🩴'}</text></motion.g>}
     {!kit && !isBoss(e.attacker) && e.outcome !== 'heal' && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>{'😹'}</text></motion.g>}
-    {e.target && <motion.g initial={{ x:e.destination.x,y:e.destination.y-52, opacity:1,scale:.8 }} animate={{ y:e.destination.y-88,opacity:[1,1,0],scale:[.8,1.25,1] }} transition={{duration:.95}}>
+    {e.target && !['clash','windup'].includes(e.outcome) && <motion.g initial={{ x:e.destination.x,y:e.destination.y-52, opacity:1,scale:.8 }} animate={{ y:e.destination.y-88,opacity:[1,1,0],scale:[.8,1.25,1] }} transition={{duration:.95}}>
       <text textAnchor="middle" fontSize={e.ko?20:15} fontWeight={950} fill={e.outcome==='heal'?'#80ffd1':e.ko?'#ffe66d':e.damage?'#ff9ba2':'#a3edff'} stroke="#29354d" strokeWidth={3.2} paintOrder="stroke">
         {e.outcome==='heal' ? e.heal ? '+' + e.heal : 'WARD' : e.ko?(isBoss(e.target) ? 'CLEAR!' : 'KO!'):e.damage>0?(e.outcome==='blocked'?'BLOCK -':'-')+e.damage:e.outcome==='dodged'?'DODGE':'SAFE'}
       </text>

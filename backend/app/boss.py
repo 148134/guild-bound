@@ -77,7 +77,7 @@ class Boss:
     def tick(self, players, now, on_hit, on_cast):
         dt = min(.18, max(0, now-self.last_tick))
         self.last_tick = now
-        if self.stage == "cleared":
+        if self.stage in ("cleared", "clashing"):
             return
         if self.stage == "knocked":
             if now < self.deadline:

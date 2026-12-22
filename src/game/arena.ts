@@ -9,7 +9,7 @@ export type RaidMob = Vec & { id:string; kind:number; hp:number; maxHp:number; d
 export type ArenaMode = 'pvp' | 'raid'
 export type BossState = Vec & {
   id: string; art: number; name: string
-  facing?: -1 | 1; hp: number; maxHp: number; phase: 1 | 2; stage: 'idle' | 'warning' | 'recover' | 'exhausted' | 'knocked' | 'cleared'
+  facing?: -1 | 1; hp: number; maxHp: number; phase: 1 | 2; stage: 'idle' | 'warning' | 'recover' | 'exhausted' | 'knocked' | 'clashing' | 'cleared'
   attack: 'sweep' | 'orbs'; warningMs: number; radius: number
   orbs: (Vec & { id: number })[]
 }
@@ -39,17 +39,19 @@ export type Fighter = {
   blockUntil: number; dodgeUntil: number; stunUntil: number; downUntil: number; shieldUntil: number
   cooldowns: Partial<Record<ArenaMove, number>>
 }
-export type ArenaState = { wave:number; nextMs:number; mobs:RaidMob[]; kits: boolean; revision: number; fighters: Record<string, Fighter>; boss: BossState | null; raidLocked?: string[] }
+export type ClashState = { id:string; a:string; b:string; aHits:number; bHits:number; remainingMs:number }
+export type ArenaState = { wave:number; nextMs:number; mobs:RaidMob[]; kits: boolean; revision: number; fighters: Record<string, Fighter>; boss: BossState | null; clashes:ClashState[]; raidLocked?: string[] }
 export type ArenaEffect = {
   id: number; attacker: string; target: string | null; move: ArenaMove | 'blast'; damage: number
-  origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash' | 'charge' | 'release' | 'heal'; ko: boolean
+  origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash' | 'charge' | 'release' | 'heal' | 'windup' | 'clash' | 'recoil' | 'breakthrough'; ko: boolean
   skin?: number; heal?: number; push?: Vec; dir?: Vec; stun?: boolean; radius?: number
+  clashId?: string
 }
 const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
 const vec = (v: unknown): v is Vec => !!v && typeof v === 'object' && Number.isFinite((v as Vec).x) && Number.isFinite((v as Vec).y)
 export function decodeArena(value: unknown): ArenaState | null {
   if (!value || typeof value !== 'object') return null
-  const state = value as { wave?:number; nextMs?:number; mobs?:RaidMob[]; kits?: unknown; revision?: unknown; fighters?: unknown; boss?: unknown; raidLocked?: unknown }
+  const state = value as { wave?:number; nextMs?:number; mobs?:RaidMob[]; kits?: unknown; revision?: unknown; fighters?: unknown; boss?: unknown; clashes?:unknown; raidLocked?: unknown }
   if (typeof state.revision !== 'number' || !Number.isSafeInteger(state.revision) || !state.fighters || typeof state.fighters !== 'object') return null
   const fighters: Record<string, Fighter> = Object.create(null)
   const now = performance.now()
@@ -75,14 +77,20 @@ export function decodeArena(value: unknown): ArenaState | null {
   }
   const raidLocked = Array.isArray(state.raidLocked) ? state.raidLocked.filter(id => typeof id === 'string') : []
   const mobs = Array.isArray(state.mobs) ? state.mobs.filter(m => vec(m) && m.hp > 0 && m.kind >= 0 && m.kind <= 2) : []
-  return { mobs, wave:count(state.wave), nextMs:count(state.nextMs), kits: state.kits === true, revision: state.revision, fighters, boss: decodeBoss(state.boss), raidLocked }
+  const clashes = Array.isArray(state.clashes) ? state.clashes.flatMap(raw => {
+    if (!raw || typeof raw !== 'object') return []
+    const c = raw as Record<string,unknown>
+    if (typeof c.id !== 'string' || typeof c.a !== 'string' || typeof c.b !== 'string') return []
+    return [{id:c.id,a:c.a,b:c.b,aHits:count(c.aHits),bHits:count(c.bHits),remainingMs:count(c.remainingMs)}]
+  }) : []
+  return { mobs, wave:count(state.wave), nextMs:count(state.nextMs), kits: state.kits === true, revision: state.revision, fighters, boss: decodeBoss(state.boss), clashes, raidLocked }
 }
 export function decodeArenaEffect(value: unknown): ArenaEffect | null {
   if (!value || typeof value !== 'object') return null
   const e = value as ArenaEffect
   if (!Number.isSafeInteger(e.id) || typeof e.attacker !== 'string' || (e.target !== null && typeof e.target !== 'string') ||
     (e.move !== 'blast' && !ARENA_MOVES.some(m => m.id === e.move)) || !vec(e.origin) || !vec(e.destination) ||
-    !['miss', 'hit', 'blocked', 'dodged', 'shield', 'guard', 'dash', 'charge', 'release', 'heal'].includes(e.outcome)) return null
+    !['miss', 'hit', 'blocked', 'dodged', 'shield', 'guard', 'dash', 'charge', 'release', 'heal', 'windup', 'clash', 'recoil', 'breakthrough'].includes(e.outcome)) return null
   return { ...e, skin: e.skin == null ? undefined : clampSkin(e.skin), heal: count(e.heal),
     dir: vec(e.dir) ? e.dir : undefined, push: vec(e.push) ? e.push : undefined,
     radius: Math.min(150, count(e.radius)), damage: count(e.damage), ko: e.ko === true }
@@ -92,7 +100,7 @@ function decodeBoss(value: unknown): BossState | null {
   if (!vec(value)) return null
   const b = value as BossState
   if (!Number.isFinite(b.maxHp) || b.maxHp <= 0 || !Number.isFinite(b.hp) ||
-      !['idle', 'warning', 'recover', 'exhausted', 'knocked', 'cleared'].includes(b.stage) ||
+      !['idle', 'warning', 'recover', 'exhausted', 'knocked', 'clashing', 'cleared'].includes(b.stage) ||
       !['sweep', 'orbs'].includes(b.attack) || (b.phase !== 1 && b.phase !== 2)) return null
   return { ...b, id: BOSS_ID, art:Math.min(8,count(b.art)),
     facing: b.facing === -1 || b.facing === 1 ? b.facing : undefined, hp: Math.min(b.maxHp, count(b.hp)), warningMs: count(b.warningMs),
