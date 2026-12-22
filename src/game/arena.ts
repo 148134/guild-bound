@@ -20,6 +20,7 @@ export const ARENA_MOVES = [
   { id: 'block', title: 'Block', icon: '🛡️', key: 'J', description: 'Reduce damage for 1 second' },
   { id: 'dodge', title: 'Dodge', icon: '💨', key: 'Space', description: 'Quick escape + temporary immunity' },
   { id: 'ultimate', title: 'Ultimate', icon: '🔥', key: 'L', description: 'Charge your signature move' },
+  { id: 'ultimate1', title: 'Ultimate', icon: '🔥', key: 'U', description: 'Charge your signature move' },
 ] as const
 export type ArenaMove = typeof ARENA_MOVES[number]['id']
 export const ARENA_KEYS: Record<string, ArenaMove | undefined> = { u: 'slap', i: 'slipper', o: 'meme', j: 'block', l: 'ultimate', ' ': 'dodge' }
@@ -50,7 +51,7 @@ export function activeClash(arena: ArenaState | null, id: string | null) {
 
 export function clashAction(clash: ClashState, id: string | null): ArenaMove | undefined {
   if (clash.phase === 'fight') return 'slap'
-  if (clash.phase === 'execute' && clash.winner === id) return 'ultimate'
+  if (clash.phase === 'execute' && clash.winner === id) return 'ultimate1'
 }
 
 export const roleLight: Record<string, string> = {
