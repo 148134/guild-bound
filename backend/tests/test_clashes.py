@@ -42,6 +42,23 @@ class ClashTest(unittest.TestCase):
         self.assertEqual(self.arena.tick_clashes(players), [])
         self.assertTrue(self.arena.clash_for("a"))
 
+    def test_flight_follows_the_counter_and_each_breakthrough_without_moving_players(self):
+        players = {"a": player("pvp", 390, 310), "b": player("pvp", 430, 310)}
+        before = [dict(p.state) for p in players.values()]
+        self.arena.act(players, "a", "slap")
+        self.arena.act(players, "b", "slap")
+        self.now.return_value += .32
+        self.arena.act(players, "a", "slap")
+        lock, = self.arena.snapshot(players)["clashes"]
+        self.assertEqual((lock["launched"], lock["flightMs"]), ("a", 320))
+        for _ in range(5):
+            self.arena.act(players, "a", "slap")
+        self.now.return_value += .15
+        lock, = self.arena.snapshot(players)["clashes"]
+        self.assertEqual((lock["launched"], lock["flightMs"]), ("b", 150))
+        self.assertEqual(before, [p.state for p in players.values()])
+        self.assertEqual(players["b"].fighter.hp, 70)
+
     def test_duel_requires_ultimate_execution_at_zero_hp(self):
         players = {"a": player("pvp", 390, 310, 2), "b": player("pvp", 430, 310, 1)}
         self.arena.snapshot(players)
@@ -113,6 +130,8 @@ class ClashTest(unittest.TestCase):
         boss.stage, boss.attack, boss.deadline = "warning", "sweep", 100.3
         event = self.arena.act(players, "cat", "slap")
         self.assertEqual((event["outcome"], boss.stage), ("clash", "clashing"))
+        lock, = self.arena.snapshot(players)["clashes"]
+        self.assertEqual((lock["launched"], lock["remainingMs"]), ("cat", 2600))
         for _ in range(13):
             self.arena.act(players, "cat", "slap")
         self.now.return_value = 102.7

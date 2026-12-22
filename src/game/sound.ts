@@ -212,6 +212,22 @@ export class Soundtrack {
     for (const ratio of [1, 2.71, 4.13]) sound?.ring(pitch * ratio, pitch * ratio, 1.5, 0.12 / ratio)
   }
 
+  clashCue(phase: 0 | 1 | 2) {
+    const sound = this.kit(.8)
+    if (!sound) return
+    const { ring, rush } = sound
+    if (phase === 0) {
+      ring(174, 39, .35, .34, 0, 'triangle')
+      rush(1900, 130, .29, .6)
+    } else if (phase === 1) {
+      rush(230, 4900, .17, .54, 0, .1)
+    } else {
+      ring(214, 38, .43, .4, 0, 'triangle')
+      rush(4200, 155, .29, .72)
+      for (const pitch of [997, 1495, 2230]) ring(pitch, pitch*.95, .4, .1)
+    }
+  }
+
   play(e: ArenaEffect, local: boolean, distance: number) {
     const boss = isBoss(e.attacker)
     if (!local && distance > 245) return
@@ -248,9 +264,9 @@ export class Soundtrack {
       if (role === 'Fighter') ring(280, 1120, .52, .16, .83, 'triangle')
       explosion(1.36)
     } else if (e.outcome === 'clash') {
-      impact(0, 340)
-      rush(5100, 560, .2, .62)
-      for (const f of [920, 1380, 2050]) ring(f, f*.82, .28, .1)
+      // Quiet input feedback leaves space for the scheduled return strike.
+      ring(root*3, root*2, .13, .075)
+      rush(5100, 560, .13, .23)
     } else if (e.outcome === 'breakthrough') {
       rush(6200, 120, .52, .92)
       impact(.04, 92)

@@ -1,7 +1,8 @@
 import { ArenaPanel } from '../components/ArenaPanel'
 import { RaidPack, BossLayer, BossWarning, GuardianOrbs } from '../components/BossLayer'
 import { FightEffect } from '../components/FightEffect'
-import { duelSprites, WeaponClash } from '../components/WeaponClash'
+import { posedFighters, WeaponClash } from '../components/WeaponClash'
+import type { ClashLens } from '../game/clashMotion'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import { AimMark, ChargePose, FallingStar } from '../components/Ultimate'
@@ -153,10 +154,11 @@ export function World({
   })
   const fighter = myId ? arena?.fighters[myId] : undefined
   const clash = activeClash(arena, myId)
-  const posed = duelSprites(arena)
+  const clashLens = useRef<ClashLens | null>(null)
   const fighting = !!fighter && fighter.mode !== 'roam'
   const raiding = fighter?.mode === 'raid' && !fighter.raidResult
   const boss = raiding ? arena?.boss : null
+  const posed = posedFighters(arena, !!boss)
   const watching =
     raiding && !fighter.hp
       ? others.find((p) => {
@@ -199,7 +201,7 @@ export function World({
       audio.play(e, local, distance(wire.send(pose), e.origin))
       if (
         local &&
-        (e.damage || e.outcome === 'release' || e.outcome === 'clash' || e.outcome === 'recoil') &&
+        (e.damage || e.outcome === 'release' || e.outcome === 'recoil') &&
         !matchMedia('(prefers-reduced-motion:reduce)').matches
       ) {
         sky.current?.animate(
@@ -341,6 +343,19 @@ export function World({
     return () => obs.disconnect()
   }, [garden, fighting])
   useGameLoop((dt) => {
+    const lens = clashLens.current
+    const view = sky.current
+    if (view && scene.current && lens) {
+      // Transform the clipped world, leaving the HUD and touch targets stationary.
+      const px = scene.current.clientWidth / 800
+      const x = lens.x * px - view.scrollLeft
+      const y = lens.y * px - view.scrollTop
+      view.style.transformOrigin = x + 'px ' + y + 'px'
+      view.style.transform = `translate(${-lens.kickX*px}px,${-lens.kickY*px}px) scale(${lens.zoom})`
+    } else if (view?.style.transform) {
+      view.style.removeProperty('transform')
+      view.style.removeProperty('transform-origin')
+    }
     if (canvas.current)
       paintSkills(canvas.current, flashes.current, { x: 0, y: 0, w: 800, h: 500 }, performance.now(), 0)
     if (!garden && !blocked && performance.now() - time > 65) setTime(performance.now())
@@ -568,7 +583,7 @@ export function World({
                   const b = clash.b === myId ? wire.send(pose) : clash.b === boss?.id ? boss : others.find(p => p.id === clash.b)
                   if (!a || !b) return null
                   return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters}
-                    myId={myId} look={self} peers={others} />
+                    myId={myId} look={self} peers={others} lens={clashLens} audio={audio} />
                 })}
                 {raiding && arena && <RaidPack mobs={arena.mobs} />}
                 {boss && (

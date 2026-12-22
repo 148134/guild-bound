@@ -202,6 +202,7 @@ class Arena:
         if clash["b"] == self.boss_id:
             hits[self.boss_id] = min(11, int((now - clash["started"]) / .24))
         return {"id": clash["id"], "a": clash["a"], "b": clash["b"],
+                "launched": clash["launched"], "flightMs": round((now - clash["impact"]) * 1000),
                 "aHits": hits.get(clash["a"], 0), "bHits": hits.get(clash["b"], 0),
                 "remainingMs": _remaining(clash["deadline"], now),
                 "infinite": clash["b"] != self.boss_id, "phase": clash.get("phase", "fight"),
@@ -236,6 +237,7 @@ class Arena:
     def lock_pair(self, players, a, b, now):
         key = ":".join(sorted((a, b)))
         clash = {"id": key, "a": a, "b": b, "started": now,
+                 "impact": now, "launched": a if b == self.boss_id else b,
                  "deadline": now + CLASH_SECONDS if b == self.boss_id else 0,
                  "hits": {a: 1, b: 1 if b != self.boss_id else 0},
                  "phase": "fight", "round": 1}
@@ -273,6 +275,8 @@ class Arena:
         target.hp -= damage
         clash["hits"] = {clash["a"]: 0, clash["b"]: 0}
         clash["round"] += 1
+        # The animation clock is independent of the boss timer and pressure inputs.
+        clash.update(impact=now, launched=loser)
         event = self.effect(winner, "slap", origin, destination, "breakthrough", loser,
                             skin=attacker.skin, clashId=clash["id"], damage=damage)
         if target.hp == 0:

@@ -492,6 +492,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
           </div>
         )}
         <RoomView
+          audio={audio}
           key={roomId + (phase === 'running' ? ':hunt' : ':explore')}
           keeper={phase === 'running' ? keeper : undefined}
           room={room}

@@ -311,7 +311,7 @@ function BlinkTrail({effect: e,outfit}: {effect: ArenaEffect;outfit?:Outfit}) {
 /** Cosmetic layers only; attack, damage, stun, and KO come from the existing server event. */
 export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?:Outfit }) {
   const reduced = useReducedMotion()
-  if (e.outcome === 'charge' || e.outcome === 'execute') return null
+  if (e.outcome === 'charge' || e.outcome === 'execute' || e.outcome === 'clash') return null
   const kit = e.skin == null ? undefined : KITS[e.skin]
   const release = e.outcome === 'release' || (e.move === 'blast' && !e.target)
   const bursts: Burst[] = []
@@ -320,11 +320,7 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   const add = (name: FxName, at: Vec, size = 112, delay = 0, directional = false, duration?: number) => {
     bursts.push({ name, at, size, delay, flip: directional && flip, duration })
   }
-  if (e.outcome === 'clash') {
-    add('parry',impact,150,0,true,300)
-    add('hit-spark',impact,135,12,true,260)
-    add('firework-burst',impact,118,35,false,310)
-  } else if (e.outcome === 'breakthrough') {
+  if (e.outcome === 'breakthrough') {
     add('double-slash',origin,210,0,true,430)
     add('crit-hit',impact,185,45,true,440)
     add('plasma-explosion',target,225,90,false,620)

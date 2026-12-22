@@ -16,7 +16,9 @@ import { advanceShake, cameraSize, combatImpulse, REVEAL_MS, ultimatePortrait } 
 import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
-import { duelSprites, WeaponClash } from './WeaponClash'
+import { posedFighters, WeaponClash } from './WeaponClash'
+import type { ClashLens } from '../game/clashMotion'
+import type { Soundtrack } from '../game/sound'
 import { BossLayer, BossWarning, GuardianOrbs, RaidPack } from './BossLayer'
 import type { Monster } from '../game/field'
 import { Critter, Plant, Shadows, plants } from './Meadow'
@@ -30,6 +32,7 @@ import { DEFAULT_TAG, nameTags } from '../game/skins'
 import type { DoorDef, Nearby, PropDef, RoomDef, Vec } from '../game/types'
 
 interface Props {
+  audio: Soundtrack
   hair?: number
   accessory?: number
   mobs: Monster[]
@@ -303,7 +306,7 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, name, col
   )
 })
 
-export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questMarkers = [], arena = null, arenaEffects = [], arenaNow = 0, keeper, room, posRef, dirRef, remotesRef, name, outfit, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
+export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes, questMarkers = [], arena = null, arenaEffects = [], arenaNow = 0, keeper, room, posRef, dirRef, remotesRef, name, outfit, skin = 0, myId = null, others = [], nearby, onMoveTo, lastEvent = null, chestsReady = 0 }: Props) {
   const svgRef = useRef<SVGSVGElement>(null)
   const sceneryRef = useRef<HTMLCanvasElement>(null)
   const mapScale = useRef(1)
@@ -330,6 +333,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
   const localCast = reduced ? undefined : selfFighter?.cast
   const castClock = useRef<CastClock | null>(null)
   const zoomRef = useRef(1)
+  const clashLens = useRef<ClashLens | null>(null)
   useLayoutEffect(() => {
     if (!localCast) {
       castClock.current = null
@@ -494,15 +498,16 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
     const apply = () => {
       const c = camRef.current
       const s = shakeRef.current
-      const z = zoomRef.current
+      const lens = clashLens.current
+      const z = zoomRef.current * (lens?.zoom ?? 1)
       const vw = viewW / z, vh = viewH / z
       const limits = room.cameraBounds ?? { x: 0, y: 0, w: WORLD_W, h: WORLD_H }
       const edgeX = Math.max(limits.x, limits.x + limits.w - vw)
       const edgeY = Math.max(limits.y, limits.y + limits.h - vh)
       const baseX = Math.min(Math.max(c.x - vw / 2, limits.x), edgeX)
       const baseY = Math.min(Math.max(c.y - vh / 2, limits.y), edgeY)
-      const x = Math.min(edgeX, Math.max(limits.x, baseX + s.ox))
-      const y = Math.min(edgeY, Math.max(limits.y, baseY + s.oy))
+      const x = Math.min(edgeX, Math.max(limits.x, baseX + (lens?.kickX ?? s.ox)))
+      const y = Math.min(edgeY, Math.max(limits.y, baseY + (lens?.kickY ?? s.oy)))
       // Match the SVG's xMidYMid meet camera in local (pre-phone-rotation) pixels.
       // Keep the softened image on its own layer so movement only changes its transform.
       const position = `scale(${mapScale.current * z}) translate(${-x - vw / 2}px, ${-y - vh / 2}px)`
@@ -562,8 +567,9 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
       const k = 1 - Math.exp(-CAMERA_STIFFNESS * dt)
       const c = camRef.current
       const target = (watching && lookup(watching)) || posRef.current
-      c.x += (target.x - c.x) * k
-      c.y += (target.y - cameraLift - c.y) * k
+      const lens = clashLens.current
+      c.x += ((lens?.x ?? target.x) - c.x) * k
+      c.y += ((lens?.y ?? (target.y - cameraLift)) - c.y) * k
 
       const clock = castClock.current
       const left = clock ? clock.total - (now - clock.start) : 0
@@ -656,7 +662,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
   renderedOrder.current = order.join('|')
   // Keep the same keyed Mover and its live pose on top of the scene while charging.
   const drawOrder = localCast ? [...order.filter(key => key !== ME), ME] : order
-  const posed = duelSprites(arena)
+  const posed = posedFighters(arena, !!boss)
 
   const layer = {position:'absolute',inset:0,width:'100%',height:'100%',pointerEvents:'none'} as const
   const raidActive = boss && boss.stage !== 'cleared'
@@ -719,7 +725,7 @@ export function RoomView({ hair, accessory, mobs, onTapMob, activeEmotes, questM
           const b=clash.b===(myId??ME)?lookup(ME):clash.b===boss?.id?boss:lookup(clash.b)
           if(!a||!b)return null
           return <WeaponClash key={clash.id} clash={clash} a={a} b={b} fighters={arena.fighters}
-            myId={myId} look={{hair, accessory}} />
+            myId={myId} look={{hair, accessory}} lens={clashLens} audio={audio} />
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}

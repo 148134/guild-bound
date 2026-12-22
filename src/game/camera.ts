@@ -13,7 +13,7 @@ export function combatImpulse(e: ArenaEffect, myId: string | null, raiding: bool
   if (!myId || e.outcome === 'charge' || e.outcome === 'heal') return null
   if (e.outcome === 'execute' && (e.attacker === myId || e.target === myId)) return { amp: 12, dur: .62 }
   if (e.outcome === 'breakthrough' && (e.attacker === myId || e.target === myId)) return { amp: 10, dur: .46 }
-  if (e.outcome === 'clash' && (e.attacker === myId || e.target === myId)) return { amp: 3.4, dur: .14 }
+  if (e.outcome === 'clash') return null // Clash choreography owns the impact timing.
   if (e.outcome === 'recoil' && e.attacker === myId) return { amp: 7, dur: .3 }
   if (raiding && e.move === 'blast' && !e.target && distance < 205) return { amp: 9, dur: .44 }
   if (e.move === 'ultimate' && (e.attacker === myId || e.target === myId) &&

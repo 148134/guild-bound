@@ -41,6 +41,7 @@ export type Fighter = {
 }
 export type ClashState = {
   id:string; a:string; b:string; aHits:number; bHits:number; remainingMs:number
+  launched: string; flightAt: number
   infinite:boolean; phase:'fight'|'execute'|'finishing'; winner?:string; loser?:string; round:number
 }
 export function activeClash(arena: ArenaState | null, id: string | null) {
@@ -98,6 +99,7 @@ export function decodeArena(value: unknown): ArenaState | null {
     const c = raw as Record<string,unknown>
     if (typeof c.id !== 'string' || typeof c.a !== 'string' || typeof c.b !== 'string') return []
     return [{id:c.id,a:c.a,b:c.b,aHits:count(c.aHits),bHits:count(c.bHits),remainingMs:count(c.remainingMs),
+      launched:c.launched === c.a || isBoss(c.b) ? c.a : c.b, flightAt:now-count(c.flightMs),
       infinite:c.infinite===true,phase:c.phase==='finishing'?'finishing' as const:c.phase==='execute'?'execute' as const:'fight' as const,
       winner:typeof c.winner==='string'?c.winner:undefined,loser:typeof c.loser==='string'?c.loser:undefined,
       round:Math.max(1,count(c.round))}]
