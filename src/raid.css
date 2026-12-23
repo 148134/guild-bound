@@ -767,3 +767,12 @@
 .weapon-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; margin: 8px 0; }
 .weapon-picker button { padding: 2px; display: grid; place-items: center; background: #302444; border: 2px solid #6a5a80; cursor: pointer; }
 .weapon-picker button[aria-pressed="true"] { border-color: #ffdd93; background: #6a4a8c; }
+
+.clash-cutin { position: absolute; left: 0; right: 0; top: 16%; height: 26%; z-index: 7; display: flex; pointer-events: none; overflow: hidden; }
+.clash-cutin > div { flex: 1; overflow: hidden; border-block: 3px solid; background: repeating-linear-gradient(172deg, #100a1e 0 9px, #241a3d 9px 11px); animation: cutin-left .75s cubic-bezier(.15,.9,.25,1) both; }
+.clash-cutin > .right { animation-name: cutin-right; }
+.clash-cutin svg { width: 100%; height: 100%; }
+.clash-cutin .glint { transform-origin: 0 -24px; animation: cutin-glint .45s .2s ease-out both; }
+@keyframes cutin-left { 0% { transform: translateX(-105%); } 18%, 80% { transform: none; } 100% { transform: translateX(-105%); opacity: 0; } }
+@keyframes cutin-right { 0% { transform: translateX(105%); } 18%, 80% { transform: none; } 100% { transform: translateX(105%); opacity: 0; } }
+@keyframes cutin-glint { 0% { transform: scale(0); } 50% { transform: scale(1.5) rotate(45deg); } 100% { transform: scale(.6) rotate(90deg); } }

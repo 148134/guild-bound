@@ -27,7 +27,7 @@ PVP_BLADE_RANGE = 80
 PVP_LIFESTEAL = 8
 DASH_SLASH_DAMAGE = 8
 DASH_SLASH_REACH = 34
-CLASH_PUSH = 55
+CLASH_PUSH = 75
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 
@@ -285,8 +285,8 @@ class Arena:
                 other = {"x": state["x"] + (1 if gid == a else -1), "y": state["y"]}
             pushes[gid] = push_away(other, state, CLASH_PUSH, self.in_bounds)
             f.pending = f.cast = None
-            f.stun_until = now + .25
-            f.cooldowns["slap"] = now + .4
+            f.stun_until = now + .55
+            f.cooldowns["slap"] = now + .9
         for gid, pos in pushes.items():
             players[gid].state = {**players[gid].state, **pos}
         return self.effect(a, "slap", pa, pb, "clash", b, skin=players[a].fighter.skin,

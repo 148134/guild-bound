@@ -1,3 +1,4 @@
+import { ClashCutIn } from './components/ClashCutIn'
 import { beginHunt, crossDoor, NIGHT, pursue } from './game/hunt'
 import type { Hunt } from './game/hunt'
 import { useEffect, useRef, useState } from 'react'
@@ -525,6 +526,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
           chestsReady={game.chestsReady}
         />
         <Hud roomName={room.name} online={online} status={status} />
+        {phase === 'free' && isArena(roomId) && <ClashCutIn effects={arenaEffects} myId={myId} look={profile} peers={others}/>}
         {phase === 'free' && isArena(roomId) && !wardrobe && !transitioning && (
           <ArenaPanel key={skin} arena={arena} fighter={combatant} myId={myId} status={status} now={arenaNow} skin={skin} onJoin={enterArena} onLeave={exitArena} onMove={combatAction} look={profile} />
         )}
