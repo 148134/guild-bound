@@ -40,6 +40,14 @@ class ClashTest(unittest.TestCase):
         self.assertEqual(event["pushes"]["a"]["x"], players["a"].state["x"])
         self.assertAlmostEqual(players["b"].state["x"] - players["a"].state["x"], 40)
 
+    def test_a_duel_ultimate_stops_the_rival_dashing(self):
+        players = {"a": player("pvp", 390, 310), "b": player("pvp", 430, 310)}
+        players["a"].fighter.rival, players["b"].fighter.rival = "b", "a"
+        self.arena.act(players, "a", "ultimate")
+        self.assertIsNone(self.arena.act(players, "b", "dodge"))
+        self.now.return_value += 5
+        self.assertIsNotNone(self.arena.act(players, "b", "dodge"))
+
     def test_hits_heal_and_dashing_through_slashes(self):
         players = {"a": player("pvp", 390, 310), "b": player("pvp", 430, 310)}
         players["a"].fighter.hp = 200

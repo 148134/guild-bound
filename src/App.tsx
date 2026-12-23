@@ -120,8 +120,10 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
     return () => window.clearInterval(timer)
   }, [roomId, hasFighters])
   const fighterBoost = useRef(0)
+  const fighterSlow = useRef(0)
   const arenaNow = performance.now()
   fighterBoost.current = (myId ? arena?.fighters[myId]?.boostUntil : 0) ?? 0
+  fighterSlow.current = (myId ? arena?.fighters[myId]?.slowUntil : 0) ?? 0
 
   const huntRef = useRef<Hunt | null>(null)
   const keeper = useRef<SVGGElement>(null)
@@ -197,6 +199,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
   const combatAction = (move: ArenaMove) => {
     if ((!fighter && !field.active) || outOfPlay || phase !== 'free' || wardrobeRef.current || transitionRef.current) return
     if (move === 'dodge') {
+      if (fighterSlow.current > performance.now()) return
       // Sample on press, even during a cast or before the next walking frame.
       let { x, y } = movementInput(keysRef.current, joyRef.current)
       const target = targetRef.current
@@ -390,7 +393,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
       const len = Math.hypot(ix, iy)
       ix /= len
       iy /= len
-      const step = Math.min(PLAYER_SPEED * ((fighterBoost.current > performance.now()) ? 2.6 : 1) * dt, maxStep)
+      const step = Math.min(PLAYER_SPEED * (fighterSlow.current > performance.now() ? .5 : fighterBoost.current > performance.now() ? 2.6 : 1) * dt, maxStep)
       const cur = posRef.current
       const next = stepMove(cur, ix * step, iy * step, current)
       if (next === cur) {

@@ -37,7 +37,7 @@ export type Fighter = {
   mode: ArenaMode | 'roam'; rival?: string
   raidResult?: 'won' | 'lost'
   hp: number; maxHp: number; wins: number; losses: number
-  blockUntil: number; dodgeUntil: number; stunUntil: number; boostUntil?: number; downUntil: number; shieldUntil: number
+  blockUntil: number; dodgeUntil: number; stunUntil: number; boostUntil?: number; slowUntil?: number; downUntil: number; shieldUntil: number
   cooldowns: Partial<Record<ArenaMove, number>>
 }
 export type ClashState = {
@@ -95,7 +95,7 @@ export function decodeArena(value: unknown): ArenaState | null {
         ? { origin: cast.origin, destination: cast.destination, remainingMs: count(cast.remainingMs) } : undefined,
       mode: f.mode === 'raid' ? 'raid' : f.mode === 'pvp' ? 'pvp' : 'roam', rival: typeof f.rival === 'string' ? f.rival : undefined, maxHp, hp: Math.min(maxHp, count(f.hp)), wins: count(f.wins), losses: count(f.losses),
       blockUntil: now + count(f.blockMs), dodgeUntil: now + count(f.dodgeMs),
-      stunUntil: now + count(f.stunMs), boostUntil: now + count(f.boostMs), downUntil: now + count(f.downMs),
+      stunUntil: now + count(f.stunMs), boostUntil: now + count(f.boostMs), slowUntil: now + count(f.slowMs), downUntil: now + count(f.downMs),
       shieldUntil: now + count(f.shieldMs), cooldowns,
     }
   }

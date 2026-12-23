@@ -184,7 +184,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
           const clashButton = !canExecute && action === 'slap' && m.id === 'slap'
           const executeButton = !!canExecute && m.id === 'slap'
           const reconnect = m.id === 'slap' && !clash && (fighter?.boostUntil ?? 0) > now
-          const disabled = !ready || stunned || (down && !executeButton) || (clashing ? !(clashButton||executeButton) : cd > 0 || (!!fighter?.cast && !dash))
+          const disabled = !ready || stunned || (down && !executeButton) || (clashing ? !(clashButton||executeButton) : cd > 0 || (!!fighter?.cast && !dash) || (dash && (fighter?.slowUntil ?? 0) > now))
           return (
             <button
               key={m.id}

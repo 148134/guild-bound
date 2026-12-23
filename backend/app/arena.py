@@ -32,6 +32,8 @@ CLASH_PUSH = 75
 BOOST_SECONDS = 4.0
 RECONNECT_RANGE = 420
 RECONNECT_GAP = 40
+# A duelist's ultimate pins the rival: no dash, half speed, until just after the hit.
+ULT_SLOW_AFTER = .5
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 
@@ -51,6 +53,7 @@ class Fighter:
     shield_until: float = 0.0
     skin: int = 0
     boost_until: float = 0.0
+    slow_until: float = 0.0
     dash_spent: bool = False
     cast: dict | None = None
     pending: dict | None = None
@@ -101,6 +104,7 @@ def fighter_wire(f: Fighter, now: float) -> dict:
         "dodgeMs": _remaining(f.dodge_until, now),
         "stunMs": _remaining(f.stun_until, now),
         "boostMs": _remaining(f.boost_until, now),
+        "slowMs": _remaining(f.slow_until, now),
         "downMs": _remaining(f.down_until, now),
         "shieldMs": _remaining(max(f.shield_until, f.ward_until), now),
         "cooldowns": {key: _remaining(f.cooldowns.get(key, 0), now) for key in MOVES},
@@ -475,6 +479,7 @@ class Arena:
         if (f.cooldowns.get(move, 0) > now
                 or (f.pending and move == "slap")
                 or (f.cast and move != "dodge")
+                or (move == "dodge" and f.slow_until > now)
                 or (f.mode == "raid" and not self.wave)):
             return None
         came_from = None
@@ -524,6 +529,10 @@ class Arena:
         if move == "ultimate":
             f.cast = {"origin": origin, "destination": dest, "deadline": now + skill["wind"]}
             f.dodge_until = f.block_until = 0
+            rival = players.get(f.rival) if f.mode == "pvp" else None
+            if rival and rival.fighter:
+                rival.fighter.slow_until = now + skill["wind"] + ULT_SLOW_AFTER
+                rival.fighter.dodge_until = 0
             return self.effect(gid, move, origin, dest, "charge", skin=f.skin)
         if move == "slap" and target == self.boss_id and self.boss and self.boss.stage == "warning" \
                 and self.boss.attack == "sweep" and self.boss.deadline - now <= .45:

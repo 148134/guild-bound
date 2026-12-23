@@ -59,6 +59,12 @@ export function Weapon({ id }: { id: number }) {
   </g>
 }
 
+/** The glow each weapon throws in a clash, in WEAPONS order. */
+export const WEAPON_COLOR = [
+  '#c9d3e3', '#ffd45c', '#63e6ff', '#ff4d5e', '#f4f7ff', '#8b93c8', ...ORBS,
+  '#b45cff', '#ffcf33', '#ff6a2a', '#8a4dff', '#ffe14d', '#4fd2ff',
+]
+
 const KEY = 'guild-weapon'
 export function savedWeapon() {
   try {
