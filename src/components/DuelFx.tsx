@@ -61,17 +61,17 @@ export function DuelFx({ effect: e, myId, lens }: Props) {
   const skin = e.skin ?? 0, foe = e.foeSkin ?? skin
   const sheet = (n: number) => ROLE_SHEET[KITS[n].role]
   if (e.slash) return <g pointerEvents="none" transform={`translate(${e.destination.x} ${e.destination.y - 14}) scale(${face} 1)`}>
-    <Slash sheet="basic" anim="slash" t={age}/>
+    <Slash sheet="basic" anim="slash" t={age} scale={2}/>
   </g>
   if (clash) return <g pointerEvents="none">
     <g transform={`translate(${x} ${y}) scale(${face} 1)`}>
-      <Slash sheet={sheet(skin)} anim="slash-cross" t={age}/>
-      <g transform="scale(-1 1)"><Slash sheet={sheet(foe)} anim="slash-cross" t={age}/></g>
-      <Slash sheet="basic" anim="hit" t={age} scale={2}/>
+      <Slash sheet={sheet(skin)} anim="slash-cross" t={age} scale={.75}/>
+      <g transform="scale(-1 1)"><Slash sheet={sheet(foe)} anim="slash-cross" t={age} scale={.75}/></g>
+      <Slash sheet="basic" anim="hit" t={age}/>
     </g>
   </g>
   if (e.outcome !== 'windup' && e.outcome !== 'miss') return null
-  return <g pointerEvents="none" transform={`translate(${e.origin.x + 14*face} ${e.origin.y - 14}) scale(${face} 1)`}>
-    <Slash sheet={sheet(skin)} anim={swingAnim(skin, e.id)} t={age}/>
+  return <g pointerEvents="none" transform={`translate(${e.origin.x + 28*face} ${e.origin.y - 14}) scale(${face} 1)`}>
+    <Slash sheet={sheet(skin)} anim={swingAnim(skin, e.id)} t={age} scale={2}/>
   </g>
 }

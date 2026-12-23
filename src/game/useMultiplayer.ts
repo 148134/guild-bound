@@ -17,6 +17,7 @@ export interface RemotePlayer {
   name: string
   skin: number
   outfit: Outfit
+  weapon?: number
   x: number
   y: number
   dir: Vec
@@ -72,8 +73,8 @@ export function useMultiplayer(
   posRef: MutableRefObject<Vec>,
   dirRef: MutableRefObject<Vec>,
 ) {
-  const appearance = useRef({skin,outfit})
-  appearance.current = {skin,outfit}
+  const appearance = useRef({skin,outfit,weapon:savedWeapon()})
+  appearance.current = {skin,outfit,weapon:savedWeapon()}
   const fieldRef = useRef<((packet: FieldMessage | null, id: string) => void) | null>(null)
   const fieldReady = useRef(false)
   const wsRef = useRef<WebSocket | null>(null)
@@ -120,18 +121,19 @@ export function useMultiplayer(
     setMyId(null)
     setStatus('connecting')
 
-    const upsert = (id: string, name: string, skin: number, x: number, y: number, dir: Vec, snap: boolean, outfit: Outfit) => {
+    const upsert = (id: string, name: string, skin: number, x: number, y: number, dir: Vec, snap: boolean, outfit: Outfit, weapon?: number) => {
       const existing = remotes.get(id)
       if (existing && !snap) {
         existing.tx = x
         existing.ty = y
         existing.dir = dir
-        if (existing.name !== name || existing.skin !== skin || existing.outfit !== outfit) structDirty = true
+        if (existing.name !== name || existing.skin !== skin || existing.outfit !== outfit || existing.weapon !== weapon) structDirty = true
         existing.name = name
         existing.skin = skin
         existing.outfit = outfit
+        existing.weapon = weapon
       } else {
-        remotes.set(id, { id, name, skin, outfit, x, y, dir, tx: x, ty: y })
+        remotes.set(id, { id, name, skin, outfit, weapon, x, y, dir, tx: x, ty: y })
         structDirty = true
       }
     }
@@ -189,7 +191,7 @@ export function useMultiplayer(
             setArena(isArena(roomId) ? decodeArena(msg.arena) : null)
             setOnline(msg.online_count)
             setNeighborhoodEvent(decodeEvent(msg.neighborhood_event))
-            for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true, outfitId(p.outfit))
+            for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true, outfitId(p.outfit), p.weapon)
             break
           case 'player_joined':
           case 'player_left':
@@ -283,7 +285,7 @@ export function useMultiplayer(
           case 'player_update': {
             if (msg.guest_id === myId) break
             const d = msg.data
-            if (d) upsert(msg.guest_id, msg.name ?? msg.guest_id, msg.skin ?? 0, d.x, d.y, d.dir, false, outfitId(msg.outfit))
+            if (d) upsert(msg.guest_id, msg.name ?? msg.guest_id, msg.skin ?? 0, d.x, d.y, d.dir, false, outfitId(msg.outfit), msg.weapon)
             break
           }
         }
@@ -335,7 +337,7 @@ export function useMultiplayer(
         structDirty = false
         posDirty = false
         lastPublish = now
-        setOthers(Array.from(remotes.values(), ({ id, name, skin, outfit, x, y, dir }) => ({ id, name, skin, outfit, x, y, dir })))
+        setOthers(Array.from(remotes.values(), ({ id, name, skin, outfit, weapon, x, y, dir }) => ({ id, name, skin, outfit, weapon, x, y, dir })))
       }
       raf = requestAnimationFrame(tick)
     }
@@ -391,7 +393,7 @@ export function useMultiplayer(
   const joinArena = useCallback((join: boolean, mode: ArenaMode = 'pvp', avatar?: number) => {
     const w = wsRef.current
     if (!isArena(roomId) || scope !== roomId || !arena || !w || w.readyState !== WebSocket.OPEN) return false
-    w.send(JSON.stringify({ type: 'arena_join', join, mode, skin: avatar, weapon: savedWeapon() }))
+    w.send(JSON.stringify({ type: 'arena_join', join, mode, skin: avatar }))
     return true
   }, [roomId, scope, arena])
 

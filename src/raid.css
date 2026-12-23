@@ -764,6 +764,6 @@
   .clash-ripple { display: none; }
 }
 
-.weapon-picker { position: absolute; bottom: calc(100% + 8px); right: 0; display: grid; grid-template-columns: repeat(6, 42px); gap: 4px; padding: 6px; background: #1d142e; border: 2px solid #ffdd93; }
-:is(.stage, .gb-world) .battle-join .weapon-picker button { padding: 2px; display: grid; place-items: center; }
-:is(.stage, .gb-world) .battle-join .weapon-picker button[aria-pressed="true"] { background: #6a4a8c; }
+.weapon-picker { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; margin: 8px 0; }
+.weapon-picker button { padding: 2px; display: grid; place-items: center; background: #302444; border: 2px solid #6a5a80; cursor: pointer; }
+.weapon-picker button[aria-pressed="true"] { border-color: #ffdd93; background: #6a4a8c; }

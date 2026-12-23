@@ -31,7 +31,7 @@ export type Skill = {
 export const KITS = data
 export type Cast = { origin: Vec; destination: Vec; remainingMs: number }
 export type Fighter = {
-  skin?: number; weapon?: number
+  skin?: number
   dashes: number
   cast?: Cast
   mode: ArenaMode | 'roam'; rival?: string
@@ -85,7 +85,6 @@ export function decodeArena(value: unknown): ArenaState | null {
     fighters[id] = {
       skin: state.kits === true ? clampSkin(f.skin) : undefined,
       raidResult: f.raidResult === 'won' || f.raidResult === 'lost' ? f.raidResult : undefined,
-      weapon: typeof f.weapon === 'number' ? f.weapon : undefined,
       dashes: Math.min(2, count(f.dashes)),
       cast: cast && vec(cast.origin) && vec(cast.destination)
         ? { origin: cast.origin, destination: cast.destination, remainingMs: count(cast.remainingMs) } : undefined,

@@ -21,6 +21,7 @@ def appearance(msg: dict, garden: bool):
     name = "Visitor" if garden else str(msg.get("name", "Cat"))
     return {
         "name": "".join(c for c in name if c.isprintable())[:16],
+        "weapon": int(bounded("weapon", -1, 11)) if "weapon" in msg else -1,
         "skin": int(bounded("skin", 0, 7)), "outfit": int(bounded("outfit", 0, 2)),
         "hair": int(bounded("hair", 0, 3)), "accessory": int(bounded("accessory", 0, 3)),
         "x": bounded("x", 0, 800), "y": bounded("y", 0, 500),

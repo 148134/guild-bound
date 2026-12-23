@@ -1,3 +1,5 @@
+import { WeaponPicker } from './WeaponPicker'
+import { savedWeapon, saveWeapon, weaponFor } from '../game/weapons'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { KITS } from '../game/arena'
@@ -27,6 +29,7 @@ export function NameGate({
 }) {
   const [skin, setSkin] = useState(profile.skin)
   const outfit = roleOutfit(skin)
+  const [weapon, setWeapon] = useState(savedWeapon)
   const [turn, setTurn] = useState(0)
   const [frame, setFrame] = useState(0)
   useEffect(() => {
@@ -36,6 +39,7 @@ export function NameGate({
   }, [])
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    saveWeapon(weapon)
     onSubmit({ ...profile, skin, outfit })
   }
   const angle = (turn * Math.PI) / 4
@@ -56,6 +60,7 @@ export function NameGate({
               accessory={profile.accessory}
               dir={{ x: Math.sin(angle), y: Math.cos(angle) }}
               frame={frame}
+              weapon={weapon}
             />
             <button type="button" aria-label="Turn right" onClick={() => setTurn((t) => t + 1)}>
               ›
@@ -83,6 +88,7 @@ export function NameGate({
             ))}
           </div>
           <div className="equipment">{loadout(skin)}</div>
+          <WeaponPicker value={weaponFor(weapon, kit.role)} onPick={setWeapon}/>
           <div className="save-look">
             {onCancel && (
               <button autoFocus type="button" onClick={onCancel}>

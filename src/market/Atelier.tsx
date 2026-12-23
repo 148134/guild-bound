@@ -1,3 +1,5 @@
+import { WeaponPicker } from '../components/WeaponPicker'
+import { savedWeapon, saveWeapon, weaponFor } from '../game/weapons'
 import { useState } from 'react'
 import { CatIcon } from '../components/SkinShape'
 import { SKINS, loadout, roleOutfit } from '../game/skins'
@@ -9,6 +11,7 @@ export const jewels = ['None', 'Round specs', 'Rose bow', 'Star pin']
 
 export function Atelier({ value, done }: { value: Look; done: (l: Look) => void }) {
   const [cat, edit] = useState(value)
+  const [weapon, setWeapon] = useState(savedWeapon)
   const [angle, turn] = useState(0)
   const dir = { x: Math.sin((angle * Math.PI) / 2), y: Math.cos((angle * Math.PI) / 2) }
   return (
@@ -16,6 +19,7 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
       className="gb-maker"
       onSubmit={(e) => {
         e.preventDefault()
+        saveWeapon(weapon)
         if (cat.name.trim())
           done({ ...cat, outfit: roleOutfit(cat.skin), name: cat.name.trim(), saveSkin: cat.saveSkin ?? cat.skin })
       }}
@@ -26,7 +30,7 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
           <button type="button" aria-label="Turn left" onClick={() => turn(angle - 1)}>
             ‹
           </button>
-          <CatIcon {...cat} dir={dir} />
+          <CatIcon {...cat} dir={dir} weapon={weapon} />
           <button type="button" aria-label="Turn right" onClick={() => turn(angle + 1)}>
             ›
           </button>
@@ -72,6 +76,7 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
           ))}
         </div>
         <div className="equipment">{loadout(cat.skin)}</div>
+        <WeaponPicker value={weaponFor(weapon, KITS[cat.skin].role)} onPick={setWeapon}/>
         <div className="gb-pair">
           <label>
             Hair

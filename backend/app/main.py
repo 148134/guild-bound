@@ -123,6 +123,7 @@ class Player:
     skin: int = 0
     state: dict | None = None  # last valid {x, y, dir}; None until first move
     outfit: int = 0
+    weapon: int = -1
     field_ready: dict = field(default_factory=dict)
     last_update: float = 0.0
     last_emote: float = -EMOTE_INTERVAL
@@ -166,7 +167,7 @@ class ConnectionManager:
 
     def snapshot(self, room_id: str, exclude: str) -> list[dict]:
         return [
-            {"guest_id": gid, "name": p.name, "skin": p.skin, "outfit": p.outfit, **p.state}
+            {"guest_id": gid, "name": p.name, "skin": p.skin, "outfit": p.outfit, "weapon": p.weapon, **p.state}
             for gid, p in self.rooms.get(room_id, {}).items()
             if gid != exclude and p.state is not None
         ]
@@ -207,7 +208,7 @@ async def respawn_fighter(arena: Arena, guest_id: str, player: Player, fighter: 
     except Exception:
         pass
     if room_id in ROOM_IDS:
-        await manager.broadcast(room_id, {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "outfit": player.outfit, "data": state}, exclude=guest_id)
+        await manager.broadcast(room_id, {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "outfit": player.outfit, "weapon": player.weapon, "data": state}, exclude=guest_id)
     await broadcast_arena(arena)
 
 
@@ -232,8 +233,6 @@ async def combat(room_id, guest_id, player, packet):
                 player.fighter = new_fighter(mode, skin)
             else:
                 return
-            weapon = packet.get("weapon")
-            player.fighter.weapon = weapon if type(weapon) is int and 0 <= weapon < 12 else -1
             player.fighter.cooldowns["ultimate"] = player.ultimate_until
             player.last_arena_toggle = now
             arena.changed()
@@ -476,6 +475,8 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 continue
             if type(packet.get("outfit")) is int and 0 <= packet["outfit"] <= 2:
                 player.outfit = packet["outfit"]
+            if type(packet.get("weapon")) is int and -1 <= packet["weapon"] < 12:
+                player.weapon = packet["weapon"]
             if (player.fighter.mode == "roam" and type(packet.get("skin")) is int
                     and 0 <= packet["skin"] < SKIN_COUNT and player.skin != packet["skin"]):
                 player.skin = packet["skin"]
@@ -486,7 +487,7 @@ async def multiplayer(websocket: WebSocket, room_id: str):
             player.state = state
             await manager.broadcast(
                 room_id,
-                {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "outfit": player.outfit, "data": state},
+                {"type": "player_update", "guest_id": guest_id, "name": player.name, "skin": player.skin, "outfit": player.outfit, "weapon": player.weapon, "data": state},
                 exclude=guest_id,
             )
 

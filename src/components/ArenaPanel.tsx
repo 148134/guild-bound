@@ -1,5 +1,3 @@
-import { useState } from 'react'
-import { saveWeapon, savedWeapon, Weapon, weaponFor, WEAPONS } from '../game/weapons'
 import { ExecutionCinematic } from './ExecutionCinematic'
 import { activeClash, ARENA_MOVES, clashAction, KITS, roleLight } from '../game/arena'
 import type { Skill, ArenaMode, ArenaMove, ArenaState, Fighter } from '../game/arena'
@@ -22,9 +20,6 @@ type Props = {
 
 export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, onLeave, onMove, look, peers }: Props) {
   const kit = KITS[fighter?.skin ?? skin]
-  const [choosing, setChoosing] = useState(false)
-  const [choice, setChoice] = useState(savedWeapon)
-  const weapon = weaponFor(choice, kit.role)
   const ultimate = kit.ultimate
   const all = Object.values(arena?.fighters ?? {})
   const alive = all.filter((f) => f.mode === 'raid' && !f.raidResult && f.hp > 0).length
@@ -130,15 +125,6 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
         </div>
       ) : roaming ? (
         <div className="battle-join">
-          {choosing && <div className="weapon-picker" role="group" aria-label="Choose your duel weapon">
-            {WEAPONS.map((name, i) => <button key={name} type="button" title={name} aria-label={name} aria-pressed={i === weapon}
-              onClick={() => { saveWeapon(i); setChoice(i); setChoosing(false) }}>
-              <svg viewBox="-20 -44 40 56" width="30" height="42"><g transform="rotate(25 0 -14)"><Weapon id={i}/></g></svg>
-            </button>)}
-          </div>}
-          <button type="button" title="Weapon" aria-label={'Weapon: ' + WEAPONS[weapon]} aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
-            <svg viewBox="-20 -44 40 56" width="14" height="18"><g transform="rotate(25 0 -14)"><Weapon id={weapon}/></g></svg>
-          </button>
           <button
             type="button"
             title="15 waves · Guardians at 5, 10 and 15 · One life"
