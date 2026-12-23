@@ -285,8 +285,8 @@ class Arena:
                 other = {"x": state["x"] + (1 if gid == a else -1), "y": state["y"]}
             pushes[gid] = push_away(other, state, CLASH_PUSH, self.in_bounds)
             f.pending = f.cast = None
-            f.stun_until = now + .55
-            f.cooldowns["slap"] = now + .9
+            f.stun_until = now + .8
+            f.cooldowns["slap"] = now + 1.3
         for gid, pos in pushes.items():
             players[gid].state = {**players[gid].state, **pos}
         return self.effect(a, "slap", pa, pb, "clash", b, skin=players[a].fighter.skin,

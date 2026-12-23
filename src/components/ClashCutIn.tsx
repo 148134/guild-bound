@@ -22,7 +22,7 @@ export function ClashCutIn({ effects, myId, look, peers }: Props) {
   }, [effects, myId, reduced])
   useEffect(() => {
     if (!shown) return
-    const timer = window.setTimeout(() => show(null), 750)
+    const timer = window.setTimeout(() => show(null), 1200)
     return () => window.clearTimeout(timer)
   }, [shown])
   if (!shown) return null

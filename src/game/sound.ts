@@ -265,12 +265,13 @@ export class Soundtrack {
       explosion(1.36)
     } else if (e.outcome === 'clash' && e.duel) {
       // The flurry that follows the first impact, then the blow that parts them.
-      for (let i = 0; i < 6; i++) {
-        const delay = .09 + i * .065
+      for (let i = 0; i < 15; i++) {
+        const delay = .09 + i * .074
         rush(8200, 3000, .05, .55, delay, .002)
         ring(1500 + (i * 577) % 1900, 1400 + (i * 577) % 1900, .16, .1, delay, 'square')
       }
-      explosion(.56)
+      explosion(.62)
+      explosion(1.22)
       if (role === 'Mage' || KITS[e.foeSkin ?? 0].role === 'Mage') {
         // Two spells colliding: rising charge into a deep boom.
         rush(300, 5200, .18, .7, 0, .12)
