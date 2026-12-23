@@ -183,6 +183,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
           const clashing = !!clash
           const clashButton = !canExecute && action === 'slap' && m.id === 'slap'
           const executeButton = !!canExecute && m.id === 'slap'
+          const reconnect = m.id === 'slap' && !clash && (fighter?.boostUntil ?? 0) > now
           const disabled = !ready || stunned || (down && !executeButton) || (clashing ? !(clashButton||executeButton) : cd > 0 || (!!fighter?.cast && !dash))
           return (
             <button
@@ -191,7 +192,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
               type="button"
               title={executeButton ? 'Execute · ' + ultimate.name + ' (U)' : clashButton ? 'Clash · Mash U' : hint}
               aria-label={executeButton ? 'Execute' : clashButton ? 'Clash' : title}
-              className={[ult?'ultimate-key':'',clashButton?'clash-key':'',executeButton?'execute-key':''].filter(Boolean).join(' ')||undefined}
+              className={[ult?'ultimate-key':'',clashButton?'clash-key':'',reconnect?'reconnect-key':'',executeButton?'execute-key':''].filter(Boolean).join(' ')||undefined}
               style={clashButton || executeButton ? { borderColor: color, boxShadow: '0 0 0 2px #141023, 0 0 20px ' + color } : ult && !disabled ? { borderColor: kit.color, color: kit.color } : undefined}
               disabled={disabled}
               onPointerDown={(e) => {

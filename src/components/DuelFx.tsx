@@ -1,5 +1,5 @@
 import { SkinShape } from './SkinShape'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { KITS, roleLight } from '../game/arena'
@@ -7,7 +7,46 @@ import sheets from '../game/slashSheets.json'
 import type { ArenaEffect } from '../game/arena'
 import type { ClashLens } from '../game/clashMotion'
 
-const LIFE = 560
+const LIFE = 640
+// The player's own legendary skill art, by equipment id.
+const WEAPON_SKILL: Record<number, string> = { 12: 'blade-void', 13: 'blade-sun', 14: 'blade-ember', 15: 'staff-void', 16: 'staff-sun', 17: 'staff-frost' }
+const SHIELD_SKILL: Record<number, string> = { 6: 'shield-void', 7: 'shield-wing', 8: 'shield-ember' }
+export type Gear = { weapon?: number; shield?: number }
+
+/** A legendary burst: swells out of the impact, turns a little, and fades. */
+function Skill({ name, t, size = 100 }: { name: string | undefined; t: number; size?: number }) {
+  if (!name || t < 0 || t >= 620) return null
+  const k = t / 620, grow = size * (.55 + .55 * ease(k * 2.2))
+  return <image href={`${import.meta.env.BASE_URL}fx/skills/${name}.png`} x={-grow / 2} y={-grow / 2} width={grow} height={grow}
+    opacity={Math.min(1, (1 - k) * 2.5)} transform={`rotate(${-14 + 28 * k})`}/>
+}
+
+/** A streak that follows a boosted cat, read off wherever it is currently drawn. */
+export function Trail({ id, from, until, color }: { id: string; from: number; until: number; color: string }) {
+  const lines = useRef<SVGGElement>(null)
+  const span = useRef({ from, until })
+  span.current = { from, until }
+  useEffect(() => {
+    const points: string[] = []
+    let raf = 0
+    const tick = (now: number) => {
+      const at = document.querySelector(`[data-cat="${CSS.escape(id)}"]`)?.getAttribute('transform')?.match(/translate\(([-\d.]+)[ ,]+([-\d.]+)/)
+      const { from, until } = span.current
+      if (at && now >= from && now < until) points.push(`${at[1]},${Number(at[2]) - 8}`)
+      else points.shift()
+      if (points.length > 16) points.shift()
+      lines.current?.childNodes.forEach((line, i) => (line as SVGElement).setAttribute('points', points.slice([0, 6, 11][i]).join(' ')))
+      if (now < span.current.until + 300) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [id])
+  return <g ref={lines} fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
+    <polyline stroke={color} strokeWidth="18" opacity=".25"/>
+    <polyline stroke={color} strokeWidth="9" opacity=".6"/>
+    <polyline stroke="#fff" strokeWidth="3.5" opacity=".9"/>
+  </g>
+}
 type Sheet = keyof typeof sheets
 const ROLE_SHEET: Record<string, Sheet> = { Fighter: 'frost', Tank: 'ember', Mage: 'violet', Healer: 'frost' }
 
@@ -119,9 +158,9 @@ function Shadows({ t, skin, side, mid, end, color }: { t: number; skin: number; 
   })}</>
 }
 
-type Props = { effect: ArenaEffect; myId: string | null; lens: RefObject<ClashLens | null> }
+type Props = { effect: ArenaEffect; myId: string | null; lens: RefObject<ClashLens | null>; gear: (id: string | null | undefined) => Gear }
 
-export function DuelFx({ effect: e, myId, lens }: Props) {
+export function DuelFx({ effect: e, myId, lens, gear }: Props) {
   const [age, setAge] = useState(0)
   const reduced = useReducedMotion()
   const clash = e.outcome === 'clash'
@@ -174,12 +213,21 @@ export function DuelFx({ effect: e, myId, lens }: Props) {
       <Slash sheet="basic" anim="hit" t={age - 620} scale={1.5}/>
       <Slash sheet="basic" anim="hit" t={age - 1220} scale={2}/>
     </g>
+    <g transform="translate(-34 -6)"><Skill name={WEAPON_SKILL[gear(e.attacker).weapon ?? -1]} t={age - 1220} size={120}/></g>
+    <g transform="translate(34 -6)"><Skill name={WEAPON_SKILL[gear(e.target).weapon ?? -1]} t={age - 1220} size={120}/></g>
     <Exchange t={age} seed={e.id} a={roleLight[KITS[skin].role]} b={roleLight[KITS[foe].role]}/>
   </g>
   </g>
   }
+  if (e.move === 'block') return <g pointerEvents="none" transform={`translate(${e.origin.x} ${e.origin.y - 12})`}>
+    <Skill name={SHIELD_SKILL[gear(e.attacker).shield ?? -1]} t={age} size={90}/>
+  </g>
   if (e.outcome !== 'windup' && e.outcome !== 'miss') return null
+  const k = Math.min(1, age / LIFE)
   return <g pointerEvents="none" transform={`translate(${e.origin.x + 28*face} ${e.origin.y - 14}) scale(${face} 1)`}>
     <Slash sheet={sheet(skin)} anim={swingAnim(skin, e.id)} t={age} scale={2}/>
+    <g transform="translate(18 0)"><Skill name={WEAPON_SKILL[gear(e.attacker).weapon ?? -1]} t={age}/></g>
+    {e.flewFrom && <path d={`M0 0L${(e.flewFrom.x - e.origin.x) * face - 28} ${e.flewFrom.y - e.origin.y}`}
+      stroke={roleLight[KITS[skin].role]} strokeWidth={14 * (1 - k)} strokeLinecap="round" opacity={.8 * (1 - k)}/>}
   </g>
 }

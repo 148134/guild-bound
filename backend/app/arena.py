@@ -28,6 +28,10 @@ PVP_LIFESTEAL = 8
 DASH_SLASH_DAMAGE = 8
 DASH_SLASH_REACH = 34
 CLASH_PUSH = 75
+# After a clash both cats are faster for a while, and U flies back at the rival.
+BOOST_SECONDS = 3.0
+RECONNECT_RANGE = 420
+RECONNECT_GAP = 40
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 
@@ -46,6 +50,7 @@ class Fighter:
     down_until: float = 0.0
     shield_until: float = 0.0
     skin: int = 0
+    boost_until: float = 0.0
     dash_spent: bool = False
     cast: dict | None = None
     pending: dict | None = None
@@ -95,6 +100,7 @@ def fighter_wire(f: Fighter, now: float) -> dict:
         "blockMs": _remaining(f.block_until, now),
         "dodgeMs": _remaining(f.dodge_until, now),
         "stunMs": _remaining(f.stun_until, now),
+        "boostMs": _remaining(f.boost_until, now),
         "downMs": _remaining(f.down_until, now),
         "shieldMs": _remaining(max(f.shield_until, f.ward_until), now),
         "cooldowns": {key: _remaining(f.cooldowns.get(key, 0), now) for key in MOVES},
@@ -286,7 +292,8 @@ class Arena:
             pushes[gid] = push_away(other, state, CLASH_PUSH, self.in_bounds)
             f.pending = f.cast = None
             f.stun_until = now + 1.4
-            f.cooldowns["slap"] = now + 1.7
+            f.cooldowns["slap"] = now + 1.4
+            f.boost_until = now + 1.4 + BOOST_SECONDS
         for gid, pos in pushes.items():
             players[gid].state = {**players[gid].state, **pos}
         return self.effect(a, "slap", pa, pb, "clash", b, skin=players[a].fighter.skin,
@@ -470,6 +477,9 @@ class Arena:
                 or (f.cast and move != "dodge")
                 or (f.mode == "raid" and not self.wave)):
             return None
+        came_from = None
+        if move == "slap" and f.mode == "pvp" and f.boost_until > now:
+            came_from = self.reconnect(players, gid)
         origin = point(player.state)
         kit = KITS[f.skin]
         if move == "block":
@@ -526,10 +536,31 @@ class Arena:
                 return self.duel_clash(players, gid, target, now)
             f.pending = {"target": target, "origin": origin, "destination": dest,
                          "deadline": now + CLASH_WINDOW}
-            return self.effect(gid, move, origin, dest, "windup", target, skin=f.skin, duel=True)
+            flew = {"pushes": {gid: origin}, "flewFrom": came_from} if came_from else {}
+            return self.effect(gid, move, origin, dest, "windup", target, skin=f.skin, duel=True, **flew)
         if target:
             return self.strike(players, gid, target, move, skill, origin, dest, now)
         return self.effect(gid, move, origin, dest, skin=f.skin, **({"duel": True} if duel else {}))
+
+    def reconnect(self, players, gid):
+        """Fly a boosted duelist back beside its rival; returns where it left from."""
+        player = players[gid]
+        rival = players.get(player.fighter.rival)
+        if not rival or not rival.fighter or not rival.fighter.hp or self.clash_for(player.fighter.rival):
+            return None
+        a, b = point(player.state), point(rival.state)
+        gap = distance(a, b)
+        if not RECONNECT_GAP < gap <= RECONNECT_RANGE:
+            return None
+        share = RECONNECT_GAP / gap
+        dest = {"x": b["x"] + (a["x"] - b["x"]) * share, "y": b["y"] + (a["y"] - b["y"]) * share}
+        if not self.in_bounds(dest):
+            return None
+        player.state = {**player.state, **dest}
+        player.fighter.boost_until = 0
+        # Long enough to drop movement packets sent from the old spot.
+        player.fighter.stun_until = time.monotonic() + .12
+        return a
 
     def dash_slash(self, players, gid, dash, now):
         """A dash that cuts through the rival also nicks them."""

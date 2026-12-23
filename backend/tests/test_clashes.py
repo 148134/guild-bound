@@ -30,6 +30,16 @@ class ClashTest(unittest.TestCase):
         self.assertEqual(event["pushes"]["a"]["x"], players["a"].state["x"])
         self.assertFalse(self.arena.clashes)
 
+    def test_u_after_a_clash_flies_back_to_the_rival(self):
+        players = {"a": player("pvp", 390, 310), "b": player("pvp", 430, 310)}
+        self.arena.act(players, "a", "slap")
+        self.arena.act(players, "b", "slap")
+        self.now.return_value += 1.5
+        event = self.arena.act(players, "a", "slap")
+        self.assertEqual(event["outcome"], "windup")
+        self.assertEqual(event["pushes"]["a"]["x"], players["a"].state["x"])
+        self.assertAlmostEqual(players["b"].state["x"] - players["a"].state["x"], 40)
+
     def test_hits_heal_and_dashing_through_slashes(self):
         players = {"a": player("pvp", 390, 310), "b": player("pvp", 430, 310)}
         players["a"].fighter.hp = 200

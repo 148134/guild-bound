@@ -119,7 +119,9 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
     const timer = window.setInterval(() => setArenaClock(n => n + 1), 100)
     return () => window.clearInterval(timer)
   }, [roomId, hasFighters])
+  const fighterBoost = useRef(0)
   const arenaNow = performance.now()
+  fighterBoost.current = (myId ? arena?.fighters[myId]?.boostUntil : 0) ?? 0
 
   const huntRef = useRef<Hunt | null>(null)
   const keeper = useRef<SVGGElement>(null)
@@ -388,7 +390,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
       const len = Math.hypot(ix, iy)
       ix /= len
       iy /= len
-      const step = Math.min(PLAYER_SPEED * dt, maxStep)
+      const step = Math.min(PLAYER_SPEED * ((fighterBoost.current > performance.now()) ? 1.8 : 1) * dt, maxStep)
       const cur = posRef.current
       const next = stepMove(cur, ix * step, iy * step, current)
       if (next === cur) {

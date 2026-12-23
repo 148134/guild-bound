@@ -776,3 +776,6 @@
 @keyframes cutin-left { 0% { transform: translateX(-105%); } 12%, 88% { transform: none; } 100% { transform: translateX(-105%); opacity: 0; } }
 @keyframes cutin-right { 0% { transform: translateX(105%); } 12%, 88% { transform: none; } 100% { transform: translateX(105%); opacity: 0; } }
 @keyframes cutin-glint { 0% { transform: scale(0); } 50% { transform: scale(1.5) rotate(45deg); } 100% { transform: scale(.6) rotate(90deg); } }
+
+:is(.stage, .gb-world) .arena-actions button.reconnect-key:not(:disabled) { border-color: #6ff2ff; animation: reconnect-pulse .45s ease-in-out infinite alternate; }
+@keyframes reconnect-pulse { to { box-shadow: 0 0 0 2px #171025, 0 0 18px #6ff2ff; } }

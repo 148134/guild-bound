@@ -37,7 +37,7 @@ export type Fighter = {
   mode: ArenaMode | 'roam'; rival?: string
   raidResult?: 'won' | 'lost'
   hp: number; maxHp: number; wins: number; losses: number
-  blockUntil: number; dodgeUntil: number; stunUntil: number; downUntil: number; shieldUntil: number
+  blockUntil: number; dodgeUntil: number; stunUntil: number; boostUntil?: number; downUntil: number; shieldUntil: number
   cooldowns: Partial<Record<ArenaMove, number>>
 }
 export type ClashState = {
@@ -68,6 +68,7 @@ export type ArenaEffect = {
   origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash' | 'charge' | 'release' | 'heal' | 'windup' | 'clash' | 'recoil' | 'breakthrough' | 'execute'; ko: boolean
   skin?: number; heal?: number; push?: Vec; dir?: Vec; stun?: boolean; radius?: number
   clashId?: string
+  flewFrom?: Vec
   duel?: boolean; slash?: boolean; foeSkin?: number; pushes?: Record<string, Vec>
 }
 const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
@@ -94,7 +95,7 @@ export function decodeArena(value: unknown): ArenaState | null {
         ? { origin: cast.origin, destination: cast.destination, remainingMs: count(cast.remainingMs) } : undefined,
       mode: f.mode === 'raid' ? 'raid' : f.mode === 'pvp' ? 'pvp' : 'roam', rival: typeof f.rival === 'string' ? f.rival : undefined, maxHp, hp: Math.min(maxHp, count(f.hp)), wins: count(f.wins), losses: count(f.losses),
       blockUntil: now + count(f.blockMs), dodgeUntil: now + count(f.dodgeMs),
-      stunUntil: now + count(f.stunMs), downUntil: now + count(f.downMs),
+      stunUntil: now + count(f.stunMs), boostUntil: now + count(f.boostMs), downUntil: now + count(f.downMs),
       shieldUntil: now + count(f.shieldMs), cooldowns,
     }
   }
@@ -118,7 +119,7 @@ export function decodeArenaEffect(value: unknown): ArenaEffect | null {
   if (!Number.isSafeInteger(e.id) || typeof e.attacker !== 'string' || (e.target !== null && typeof e.target !== 'string') ||
     (e.move !== 'blast' && !ARENA_MOVES.some(m => m.id === e.move)) || !vec(e.origin) || !vec(e.destination) ||
     !['miss', 'hit', 'blocked', 'dodged', 'shield', 'guard', 'dash', 'charge', 'release', 'heal', 'windup', 'clash', 'recoil', 'breakthrough', 'execute'].includes(e.outcome)) return null
-  return { ...e, duel: e.duel === true, slash: e.slash === true,
+  return { ...e, flewFrom: vec(e.flewFrom) ? e.flewFrom : undefined, duel: e.duel === true, slash: e.slash === true,
     foeSkin: e.foeSkin == null ? undefined : clampSkin(e.foeSkin),
     pushes: e.pushes && typeof e.pushes === 'object' ? Object.fromEntries(Object.entries(e.pushes).filter(([, v]) => vec(v))) : undefined,
     skin: e.skin == null ? undefined : clampSkin(e.skin), heal: count(e.heal),
