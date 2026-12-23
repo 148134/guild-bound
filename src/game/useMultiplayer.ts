@@ -9,7 +9,7 @@ import { useEmotes } from './useEmotes'
 import { decodeEvent } from './neighborhood'
 import type { EventClaim, EventState } from './neighborhood'
 import { savedWeapon } from './weapons'
-import { activeClash, clashAction, isArena, decodeArena, decodeArenaEffect } from './arena'
+import { activeClash, clashAction, sentMove, isArena, decodeArena, decodeArenaEffect } from './arena'
 import type { ArenaEffect, ArenaMode, ArenaMove, ArenaState } from './arena'
 
 export interface RemotePlayer {
@@ -405,7 +405,7 @@ export function useMultiplayer(
     const clash = activeClash(arena, myId)
     if (clash ? clashAction(clash, myId) !== move
       : (fighter.cast && move !== 'dodge') || fighter.stunUntil > now || (fighter.cooldowns[move] ?? 0) > now) return false
-    w.send(JSON.stringify({ type: 'arena_action', move, dir }))
+    w.send(JSON.stringify({ type: 'arena_action', move: sentMove(clash, move), dir }))
     return true
   }, [roomId, scope, arena, myId])
 

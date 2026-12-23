@@ -7,7 +7,7 @@ import type { ClashLens } from '../game/clashMotion'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import { AimMark, ChargePose, FallingStar } from '../components/Ultimate'
-import { activeClash, clashAction, ARENA_KEYS, KITS } from '../game/arena'
+import { activeClash, clashAction, sentMove, ARENA_KEYS, KITS } from '../game/arena'
 import type { ArenaMove, ArenaEffect } from '../game/arena'
 import { cameraSize } from '../game/camera'
 import { useState, useRef, useEffect, useLayoutEffect } from 'react'
@@ -182,7 +182,7 @@ export function World({
         .filter((p) => distance(p, origin) <= reach)
         .sort((a, b) => distance(a, origin) - distance(b, origin))[0]
     }
-    skill(move, move === 'dodge' ? { x: pose.dx, y: pose.dy } : undefined, aimAt)
+    skill(sentMove(clash, move), move === 'dodge' ? { x: pose.dx, y: pose.dy } : undefined, aimAt)
   }
   const action = useRef(act)
   action.current = act

@@ -50,8 +50,12 @@ export function activeClash(arena: ArenaState | null, id: string | null) {
 }
 
 export function clashAction(clash: ClashState, id: string | null): ArenaMove | undefined {
-  if (clash.phase === 'fight') return 'slap'
-  if (clash.phase === 'execute' && clash.winner === id) return 'ultimate'
+  // The finisher sits on the same button the fighters were already spamming.
+  if (clash.phase === 'fight' || (clash.phase === 'execute' && clash.winner === id)) return 'slap'
+}
+/** What the server should receive for a pressed move: U executes a beaten rival. */
+export function sentMove(clash: ClashState | undefined, move: ArenaMove): ArenaMove {
+  return clash?.phase === 'execute' && move === 'slap' ? 'ultimate' : move
 }
 
 export const roleLight: Record<string, string> = {
