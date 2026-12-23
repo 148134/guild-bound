@@ -255,7 +255,7 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
   const k = Math.min(1, age / LIFE)
   return <g pointerEvents="none" transform={`translate(${e.origin.x + 28*face} ${e.origin.y - 14}) scale(${face} 1)`}>
     <Slash sheet={sheet(skin)} anim={swingAnim(skin, e.id)} t={age} scale={2} tint={mine}/>
-    <g transform="translate(18 0)"><Skill name={artOf(e.attacker, skin)} t={age}/></g>
+    {/* <g transform="translate(18 0)"><Skill name={artOf(e.attacker, skin)} t={age}/></g> */}
     {e.flewFrom && <path d={`M0 0L${(e.flewFrom.x - e.origin.x) * face - 28} ${e.flewFrom.y - e.origin.y}`}
       stroke={mine} strokeWidth={14 * (1 - k)} strokeLinecap="round" opacity={.8 * (1 - k)}/>}
   </g>
