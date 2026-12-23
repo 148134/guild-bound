@@ -495,6 +495,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
     if (!scenery) return
     const paintTerrain = terrainLens(scenery, terrain, worldWidth, worldHeight)
     let lastPosition = ''
+    let held = { plane: camRef.current.y, vh: viewH }
     const apply = () => {
       const c = camRef.current
       const s = shakeRef.current
@@ -518,7 +519,10 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
       // Follow the smoothed subject as the camera clamps at either end of the map.
       const focus = Math.max(.25, Math.min(.76, (c.y + cameraLift - 10 - baseY) / vh))
       const plane = baseY + focus * vh
-      paintTerrain(plane, vh)
+      // Repainting the map and re-blurring trees on every zoom step costs frames,
+      // so both hold still while the clash camera is in charge.
+      if (!lens) held = { plane, vh }
+      paintTerrain(held.plane, held.vh)
       // Fade the entire sign as it scrolls out instead of leaving a sliver at the edge.
       if (labels) for (let i = 0; i < labels.length; i++) {
         const label = labels[i] as SVGGElement
@@ -530,7 +534,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         const opacity = String(Math.min(1, Math.max(0, Math.min(margin, vertical) / 6)))
         if (label.style.opacity !== opacity) label.style.opacity = opacity
       }
-      trees?.forEach(tree=>{
+      if (!lens) trees?.forEach(tree=>{
         const ty = Number(tree.dataset.y)
         const width = Number(tree.dataset.w ?? 0)
         const tx = Number(tree.dataset.x)
