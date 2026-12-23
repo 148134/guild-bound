@@ -1,5 +1,5 @@
 import { ShieldPicker, WeaponPicker } from './WeaponPicker'
-import { savedShield, saveShield, savedWeapon, saveWeapon, weaponFor } from '../game/weapons'
+import { savedShield, saveShield, savedWeapon, saveWeapon, weaponFor, shieldFor } from '../game/weapons'
 import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { KITS } from '../game/arena'
@@ -90,8 +90,8 @@ export function NameGate({
             ))}
           </div>
           <div className="equipment">{loadout(skin)}</div>
-          <WeaponPicker value={weaponFor(weapon, kit.role)} onPick={setWeapon}/>
-          <ShieldPicker value={shield} onPick={setShield}/>
+          <WeaponPicker role={kit.role} value={weaponFor(weapon, kit.role)} onPick={setWeapon}/>
+          {kit.role === 'Tank' && <ShieldPicker value={shieldFor(shield, kit.role)} onPick={setShield}/>}
           <div className="save-look">
             {onCancel && (
               <button autoFocus type="button" onClick={onCancel}>

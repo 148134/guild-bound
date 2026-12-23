@@ -272,7 +272,7 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, weapon, s
           </g>
           {/* Inside the sprite so it turns and bobs with the cat. */}
           {fighter?.hp !== 0 && <HeldWeapon choice={weapon} skin={fighter?.skin ?? skin}/>}
-          {fighter?.hp !== 0 && <HeldShield choice={shield}/>}
+          {fighter?.hp !== 0 && <HeldShield choice={shield} skin={fighter?.skin ?? skin}/>}
         </g>
       </g>
       {fighter?.cast && <ChargePose cinematic={!!shotAspect} cast={fighter.cast} skin={fighter.skin ?? skin} />}
@@ -750,7 +750,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}
-        {arenaEffects.map(e => (e.duel || e.slash || e.move === 'block') &&
+        {arenaEffects.map(e => (e.duel || e.slash || e.move === 'block' || e.outcome === 'heal') &&
           <DuelFx key={'duel'+e.id} effect={e} myId={myId} lens={clashLens}
             gear={id => id === myId ? { weapon: savedWeapon(), shield: savedShield() } : others.find(o => o.id === id) ?? {}}/>)}
         {arenaEffects.map(e => <FightEffect key={e.id} effect={e} outfit={e.attacker===(myId??ME)?outfit:others.find(o=>o.id===e.attacker)?.outfit}/>)}

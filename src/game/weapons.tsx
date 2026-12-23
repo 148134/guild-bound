@@ -3,6 +3,7 @@ export const WEAPONS = [
   'Iron blade', 'Gold saber', 'Frost edge', 'Crimson fang', 'Katana', 'Great slab',
   'Ember staff', 'Moon staff', 'Frost staff', 'Leaf staff', 'Sun staff', 'Void staff',
   'Voidfang', 'Sunsteel', 'Cinderblade', 'Abyss scepter', 'Solar scepter', 'Glacier scepter',
+  'Seraph codex', 'Dawn scripture', 'Grace tome', 'Void grimoire',
 ] as const
 
 const OUT = '#1b1230'
@@ -13,6 +14,7 @@ const WEAPON_ART: Art[] = [
   ['blade-void', 94, 144, 0, 1], ['blade-sun', 88, 144, .069, .993], ['blade-ember', 85, 144, .057, .986],
   ['staff-void', 84, 144, .069, .993], ['staff-sun', 85, 144, .063, .99], ['staff-frost', 84, 144, .056, .986],
 ]
+const BOOK_ART: Art[] = [['book-0', 87, 96, 0, 1], ['book-1', 88, 96, 0, 1], ['book-2', 84, 96, 0, 1], ['book-3', 85, 96, 0, 1]]
 const SHIELD_ANIMATED: Art[] = [['shield-void', 66, 96, .108, .995], ['shield-wing', 78, 96, .087, .966], ['shield-ember', 69, 96, .115, .938]]
 
 /** One animated item, its plain shape spanning from `from` down to `to`. */
@@ -41,6 +43,7 @@ const HEADS = [
 ]
 
 export function Weapon({ id }: { id: number }) {
+  if (id >= 18) return <g transform="rotate(-28 0 -10)"><Idle art={BOOK_ART[id - 18]} from={-24} to={2}/></g>
   if (id >= 12) return <Idle art={WEAPON_ART[id - 12]} from={-38} to={8}/>
   if (id < SWORDS.length) {
     const [blade, shine, hilt] = SWORDS[id]
@@ -63,6 +66,7 @@ export function Weapon({ id }: { id: number }) {
 export const WEAPON_COLOR = [
   '#c9d3e3', '#ffd45c', '#63e6ff', '#ff4d5e', '#f4f7ff', '#8b93c8', ...ORBS,
   '#b45cff', '#ffcf33', '#ff6a2a', '#8a4dff', '#ffe14d', '#4fd2ff',
+  '#5b8cff', '#ffd45c', '#fff0b8', '#a94dff',
 ]
 
 const KEY = 'guild-weapon'
@@ -75,10 +79,15 @@ export function savedWeapon() {
 export function saveWeapon(id: number) {
   try { localStorage.setItem(KEY, String(id)) } catch { /* private window */ }
 }
-/** Until a player picks, mages hold a staff and everyone else a blade. */
+// What each class may hold. Tanks carry only a shield.
+const CLASS_WEAPONS: Record<string, number[]> = {
+  Fighter: [0, 1, 2, 3, 4, 5, 12, 13, 14], Mage: [6, 7, 8, 9, 10, 11, 15, 16, 17], Healer: [18, 19, 20, 21], Tank: [],
+}
+export const weaponsFor = (role: string) => CLASS_WEAPONS[role] ?? []
+/** The player's pick if their class may hold it, else the class default; -1 for none. */
 export function weaponFor(choice: number | undefined, role: string) {
-  if (choice !== undefined && choice >= 0 && choice < WEAPONS.length) return choice
-  return role === 'Mage' ? SWORDS.length : role === 'Tank' ? 5 : role === 'Healer' ? 9 : 0
+  const allowed = weaponsFor(role)
+  return choice !== undefined && allowed.includes(choice) ? choice : allowed[0] ?? -1
 }
 
 export const SHIELDS = ['Oak buckler', 'Steel kite', 'Tide guard', 'Thorn ward', 'Sunburst', 'Night tower', 'Void aegis', 'Seraph guard', 'Ember bulwark'] as const
@@ -112,4 +121,11 @@ export function savedShield() {
 }
 export function saveShield(id: number) {
   try { localStorage.setItem(SHIELD_KEY, String(id)) } catch { /* private window */ }
+}
+
+export const SHIELD_COLOR = ['#d9a86a', '#c9d3e3', '#8ef0ff', '#a6d65c', '#ffe27a', '#9b7ee0', '#b45cff', '#ffd45c', '#ff6a2a']
+/** Only tanks carry shields; -1 for everyone else. */
+export function shieldFor(choice: number | undefined, role: string) {
+  if (role !== 'Tank') return -1
+  return choice !== undefined && choice >= 0 && choice < SHIELDS.length ? choice : 1
 }

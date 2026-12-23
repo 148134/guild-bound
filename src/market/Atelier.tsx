@@ -1,5 +1,5 @@
 import { ShieldPicker, WeaponPicker } from '../components/WeaponPicker'
-import { savedShield, saveShield, savedWeapon, saveWeapon, weaponFor } from '../game/weapons'
+import { savedShield, saveShield, savedWeapon, saveWeapon, weaponFor, shieldFor } from '../game/weapons'
 import { useState } from 'react'
 import { CatIcon } from '../components/SkinShape'
 import { SKINS, loadout, roleOutfit } from '../game/skins'
@@ -78,8 +78,8 @@ export function Atelier({ value, done }: { value: Look; done: (l: Look) => void 
           ))}
         </div>
         <div className="equipment">{loadout(cat.skin)}</div>
-        <WeaponPicker value={weaponFor(weapon, KITS[cat.skin].role)} onPick={setWeapon}/>
-        <ShieldPicker value={shield} onPick={setShield}/>
+        <WeaponPicker role={KITS[cat.skin].role} value={weaponFor(weapon, KITS[cat.skin].role)} onPick={setWeapon}/>
+        {KITS[cat.skin].role === 'Tank' && <ShieldPicker value={shieldFor(shield, KITS[cat.skin].role)} onPick={setShield}/>}
         <div className="gb-pair">
           <label>
             Hair

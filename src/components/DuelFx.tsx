@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { KITS } from '../game/arena'
-import { WEAPON_COLOR, weaponFor } from '../game/weapons'
+import { SHIELD_COLOR, shieldFor, WEAPON_COLOR, weaponFor } from '../game/weapons'
 import sheets from '../game/slashSheets.json'
 import type { ArenaEffect } from '../game/arena'
 import type { ClashLens } from '../game/clashMotion'
 
 const LIFE = 640
 // The player's own legendary skill art, by equipment id.
-const WEAPON_SKILL: Record<number, string> = { 12: 'blade-void', 13: 'blade-sun', 14: 'blade-ember', 15: 'staff-void', 16: 'staff-sun', 17: 'staff-frost' }
+const WEAPON_SKILL: Record<number, string> = { 12: 'blade-void', 13: 'blade-sun', 14: 'blade-ember', 15: 'staff-void', 16: 'staff-sun', 17: 'staff-frost', 18: 'book-0-cast', 19: 'book-1-cast', 20: 'book-2-cast', 21: 'book-3-cast' }
 const SHIELD_SKILL: Record<number, string> = { 6: 'shield-void', 7: 'shield-wing', 8: 'shield-ember' }
 export type Gear = { weapon?: number; shield?: number }
 
@@ -177,7 +177,15 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
   const [age, setAge] = useState(0)
   const reduced = useReducedMotion()
   const clash = e.outcome === 'clash'
-  const colorOf = (id: string | null | undefined, skin: number) => WEAPON_COLOR[weaponFor(gear(id).weapon, KITS[skin].role)]
+  // A tank's "weapon" is its shield, so that supplies its colour and art.
+  const colorOf = (id: string | null | undefined, skin: number) => {
+    const role = KITS[skin].role
+    return role === 'Tank' ? SHIELD_COLOR[shieldFor(gear(id).shield, role)] : WEAPON_COLOR[weaponFor(gear(id).weapon, role)]
+  }
+  const artOf = (id: string | null | undefined, skin: number) => {
+    const role = KITS[skin].role
+    return role === 'Tank' ? SHIELD_SKILL[shieldFor(gear(id).shield, role)] : WEAPON_SKILL[weaponFor(gear(id).weapon, role)]
+  }
   const life = clash ? CLASH_LIFE : LIFE
   const local = !!myId && (e.attacker === myId || e.target === myId)
   const x = (e.origin.x + e.destination.x) / 2, y = (e.origin.y + e.destination.y) / 2 - 17
@@ -228,20 +236,26 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
       <Slash sheet="basic" anim="hit" t={age - 620} scale={2.3} tint={theirs}/>
       <Slash sheet="basic" anim="hit" t={age - 1220} scale={3.2} tint={mine}/>
     </g>
-    <g transform="translate(-34 -6)"><Skill name={WEAPON_SKILL[gear(e.attacker).weapon ?? -1]} t={age - 1220} size={120}/></g>
-    <g transform="translate(34 -6)"><Skill name={WEAPON_SKILL[gear(e.target).weapon ?? -1]} t={age - 1220} size={120}/></g>
+    <g transform="translate(-34 -6)"><Skill name={artOf(e.attacker, skin)} t={age - 1220} size={120}/></g>
+    <g transform="translate(34 -6)"><Skill name={artOf(e.target, foe)} t={age - 1220} size={120}/></g>
     <Exchange t={age} seed={e.id} a={mine} b={theirs}/>
   </g>
   </g>
   }
+  if (e.outcome === 'heal') {
+    const book = weaponFor(gear(e.attacker).weapon, KITS[skin].role)
+    return <g pointerEvents="none" transform={`translate(${e.destination.x} ${e.destination.y - 22})`}>
+      <Skill name={book >= 18 ? `book-${book - 18}-heal` : undefined} t={age} size={95}/>
+    </g>
+  }
   if (e.move === 'block') return <g pointerEvents="none" transform={`translate(${e.origin.x} ${e.origin.y - 12})`}>
-    <Skill name={SHIELD_SKILL[gear(e.attacker).shield ?? -1]} t={age} size={90}/>
+    <Skill name={SHIELD_SKILL[shieldFor(gear(e.attacker).shield, KITS[skin].role)]} t={age} size={90}/>
   </g>
   if (e.outcome !== 'windup' && e.outcome !== 'miss') return null
   const k = Math.min(1, age / LIFE)
   return <g pointerEvents="none" transform={`translate(${e.origin.x + 28*face} ${e.origin.y - 14}) scale(${face} 1)`}>
     <Slash sheet={sheet(skin)} anim={swingAnim(skin, e.id)} t={age} scale={2} tint={mine}/>
-    <g transform="translate(18 0)"><Skill name={WEAPON_SKILL[gear(e.attacker).weapon ?? -1]} t={age}/></g>
+    <g transform="translate(18 0)"><Skill name={artOf(e.attacker, skin)} t={age}/></g>
     {e.flewFrom && <path d={`M0 0L${(e.flewFrom.x - e.origin.x) * face - 28} ${e.flewFrom.y - e.origin.y}`}
       stroke={mine} strokeWidth={14 * (1 - k)} strokeLinecap="round" opacity={.8 * (1 - k)}/>}
   </g>
