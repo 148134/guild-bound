@@ -72,6 +72,7 @@ export default function App() {
 function Game({ profile, save, audio, initialRoom, back }: { back: () => void; audio:Soundtrack; profile: Profile; save: (p: Profile)=>void; initialRoom: string }) {
   const {name,skin,outfit,saveSkin}=profile
   const phone = usePhoneLayout()
+  const [hudHidden, setHudHidden] = useState(false)
   const { state: game } = useGameState()
   const [roomId, setRoomId] = useState(initialRoom)
   const [nearby, setNearby] = useState<Nearby | null>(null)
@@ -448,7 +449,9 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
   )
 
   return (
-    <div className={phone ? 'app game-app phone' : 'app game-app'}>
+    <div className={phone ? (hudHidden ? 'app game-app phone hud-hidden' : 'app game-app phone') : 'app game-app'}>
+      {phone && <button type="button" className="hud-hide" aria-pressed={hudHidden} aria-label={hudHidden ? 'Show the top bar' : 'Hide the top bar'}
+        onClick={() => setHudHidden(v => !v)}>{hudHidden ? '👁' : '🙈'}</button>}
       {!phone && <header className="app-header game-header">
         <h1><GuildLogo /></h1>
         {stats}

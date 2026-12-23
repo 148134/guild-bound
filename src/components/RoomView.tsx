@@ -634,13 +634,22 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
   }, [room.id, terrain, room.cameraBounds, worldWidth, worldHeight, viewW, viewH, cameraLift, posRef, lookup, reduced, watching, outside])
 
   const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
-    const svg = svgRef.current
-    const ctm = svg?.getScreenCTM()
-    if (!svg || !ctm) return
-    const pt = svg.createSVGPoint()
-    pt.x = e.clientX
-    pt.y = e.clientY
-    const p = pt.matrixTransform(ctm.inverse())
+    const svg = e.currentTarget
+    // getScreenCTM ignores the CSS quarter-turn on portrait phones (iOS Safari),
+    // so map the tap from the on-screen box ourselves, as the market does.
+    const r = svg.getBoundingClientRect()
+    const view = svg.viewBox.baseVal
+    const rotated = matchMedia('(orientation:portrait) and (max-width:700px) and (pointer:coarse)').matches
+    const width = rotated ? r.height : r.width
+    const height = rotated ? r.width : r.height
+    const scale = Math.min(width / view.width, height / view.height)
+    if (!scale) return
+    const sx = rotated ? e.clientY - r.top : e.clientX - r.left
+    const sy = rotated ? r.right - e.clientX : e.clientY - r.top
+    const p = {
+      x: view.x + (sx - (width - view.width * scale) / 2) / scale,
+      y: view.y + (sy - (height - view.height * scale) / 2) / scale,
+    }
     onMoveTo({ x: p.x, y: p.y })
   }
 

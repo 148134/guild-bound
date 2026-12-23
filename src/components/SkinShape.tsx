@@ -79,7 +79,6 @@ export function SkinShape({
           style={{ imageRendering: 'pixelated' }}
         />
       </svg>
-      <Gear skin={skin} />
       <defs>
         <clipPath id={clip}>
           <path d="M12 4H44V16C44 31 35 34.5 28 34.5S12 31 12 16Z" />
@@ -236,38 +235,5 @@ export function NameLabel({
     >
       {name}
     </text>
-  )
-}
-
-// All equipment uses the same 56-pixel pivot as the directional body cells.
-function Gear({ skin }: { skin: number }) {
-  const { role, color } = KITS[skin]
-  return (
-    <g className="held-item" shapeRendering="crispEdges" stroke="#231c38" strokeWidth="1.6" strokeLinejoin="miter">
-      {role === 'Fighter' ? (
-        <g transform="rotate(23 43 37)">
-          <path fill="#ebfcff" d="M40 35V18L43 12L46 18V35Z" />
-          <path d="M43 18V34" stroke={color} strokeWidth="2" />
-          <path fill="#ffc95b" d="M36 32H50V36H45V44H41V36H36Z" />
-          <rect x="41" y="33" width="4" height="4" fill={color} />
-        </g>
-      ) : role === 'Tank' ? (
-        <g>
-          <path fill="#ecc567" d="M32 30L42 27L52 30V41L42 49L32 41Z" />
-          <path fill="#404779" d="M35 32L42 30L49 32V40L42 45L35 40Z" />
-          <path fill={color} d="M42 31L47 37L42 43L37 37Z" />
-        </g>
-      ) : (
-        <g transform="rotate(9 44 38)">
-          <rect x="43" y="22" width="4" height={role === 'Mage' ? 29 : 20} fill="#e39957" />
-          <path fill="#ffdb7a" d="M38 17H41V22H49V17H52V25H48V28H42V25H38Z" />
-          <path
-            fill={color}
-            d={role === 'Mage' ? 'M45 7L51 14L48 22H42L39 14Z' : 'M43 11H47V15H51V19H47V23H43V19H39V15H43Z'}
-          />
-          <path d="M44 14V17" stroke="#fff" />
-        </g>
-      )}
-    </g>
   )
 }

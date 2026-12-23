@@ -187,6 +187,7 @@ export function ArenaPanel({ arena, fighter, myId, status, now, skin, onJoin, on
           return (
             <button
               key={m.id}
+              data-move={m.id}
               type="button"
               title={executeButton ? 'Execute · ' + ultimate.name + ' (U)' : clashButton ? 'Clash · Mash U' : hint}
               aria-label={executeButton ? 'Execute' : clashButton ? 'Clash' : title}

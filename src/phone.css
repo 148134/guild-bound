@@ -194,3 +194,19 @@ html:has(.game-app.phone), body:has(.game-app.phone) {
 .phone .prompt kbd { display: none; }
 .phone .dialog-wrap { padding: var(--top) var(--right) var(--bottom) var(--left); max-height: 100%; overflow: auto; }
 .phone .hunt-overlay { padding: var(--top) var(--right) var(--bottom) var(--left); }
+
+/* One tap clears the top of the screen. */
+.hud-hide {
+  position: absolute; top: calc(var(--top) + 46px); right: var(--right); z-index: 11;
+  width: 36px; height: 32px; padding: 0; border: 1px solid #ad8eba99; border-radius: 9px;
+  background: #17132cb8; font-size: 17px; touch-action: manipulation;
+}
+.phone.hud-hidden .hud-hide { top: var(--top); opacity: .6; }
+.phone.hud-hidden :is(.phone-travel, .phone-menu, .emote-menu, .hud, .quest-board, .arena-status) { display: none !important; }
+
+/* Thumb layout: ultimate on top, the three skills, then a wide dash beside block. */
+.phone .stage .arena-actions button[data-move] { grid-row: 2; }
+.phone .stage .arena-actions button[data-move="ultimate"] { grid-row: 1; grid-column: 3; }
+.phone .stage .arena-actions button[data-move="dodge"] { grid-row: 3; grid-column: 1 / span 2; }
+.phone .stage .arena-actions button[data-move="block"] { grid-row: 3; grid-column: 3; }
+.phone .stage .battle-join { right: calc(var(--right) + min(64px, 11cqw)); }
