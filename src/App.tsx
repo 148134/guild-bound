@@ -390,7 +390,7 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
       const len = Math.hypot(ix, iy)
       ix /= len
       iy /= len
-      const step = Math.min(PLAYER_SPEED * ((fighterBoost.current > performance.now()) ? 1.8 : 1) * dt, maxStep)
+      const step = Math.min(PLAYER_SPEED * ((fighterBoost.current > performance.now()) ? 2.6 : 1) * dt, maxStep)
       const cur = posRef.current
       const next = stepMove(cur, ix * step, iy * step, current)
       if (next === cur) {

@@ -8,7 +8,7 @@ import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { UltimateBackdrop } from './UltimateBackdrop'
 import { AimMark, ChargePose, FallingStar } from './Ultimate'
-import { KITS, roleLight } from '../game/arena'
+import { KITS } from '../game/arena'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import type { CastClock } from '../game/camera'
@@ -724,6 +724,8 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
       ))}
       {boss && <BossWarning boss={boss} />}
       {raiding && arena && <RaidPack mobs={arena.mobs} />}
+        {Object.entries(arena?.fighters ?? {}).map(([id, f]) => f.mode === 'pvp' && (f.boostUntil ?? 0) > arenaNow &&
+          <Trail key={'trail'+id} id={id === myId ? ME : id} from={f.stunUntil} until={f.boostUntil!} color={id < (f.rival ?? '') ? '#2fb8ff' : '#ff8a1f'}/>)}
       {drawOrder.map((k) => posed.has(k === ME ? myId ?? ME : k) ? null : byKey.get(k))}
       {/* Keep the east exit visible above any foreground foliage. */}
       {doors.filter(d => d.to.roomId === MARKET_ID).map(d => (
@@ -748,8 +750,6 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}
-        {Object.entries(arena?.fighters ?? {}).map(([id, f]) => f.mode === 'pvp' && (f.boostUntil ?? 0) > arenaNow &&
-          <Trail key={'trail'+id} id={id === myId ? ME : id} from={f.stunUntil} until={f.boostUntil!} color={roleLight[KITS[f.skin ?? 0].role]}/>)}
         {arenaEffects.map(e => (e.duel || e.slash || e.move === 'block') &&
           <DuelFx key={'duel'+e.id} effect={e} myId={myId} lens={clashLens}
             gear={id => id === myId ? { weapon: savedWeapon(), shield: savedShield() } : others.find(o => o.id === id) ?? {}}/>)}
