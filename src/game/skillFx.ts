@@ -12,6 +12,11 @@ const colors = KITS.map(({color}, i) => ({
   light: ['#c0ffff','#fff99a','#ffdf47','#fff8a1','#8cfbff','#fffac1','#ffdbfa','#ff86e6'][i],
 }))
 const tau = Math.PI * 2
+const isLowFx = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900)
+let lowFx = false
+let hadActive = false
 const clamp = (t: number) => Math.min(1, Math.max(t, 0))
 const out = (t: number) => 1 - (1 - clamp(t)) ** 3
 const noise = (i: number) => (Math.sin(i * 74.73 + 8.3) * 413.3 + 414) % 1
@@ -25,6 +30,20 @@ export function startSkill(event: ArenaEffect, start: number): SkillFx | undefin
 }
 
 function glow(c: Ink, x: number, y: number, r: number, color: string) {
+  if (lowFx) {
+    c.save()
+    c.globalAlpha *= 0.24
+    c.fillStyle = color
+    c.beginPath()
+    c.arc(x, y, r, 0, tau)
+    c.fill()
+    c.globalAlpha *= 1.5
+    c.beginPath()
+    c.arc(x, y, r * 0.48, 0, tau)
+    c.fill()
+    c.restore()
+    return
+  }
   const g = c.createRadialGradient(x,y,0,x,y,r)
   g.addColorStop(0, color)
   g.addColorStop(.4, color + '88')
@@ -51,18 +70,20 @@ function flare(c: Ink, size: number, color: string) {
 function sweep(c: Ink, p: Palette, angle: number, radius: number, span: number, width: number, seed: number) {
   c.save()
   c.rotate(angle)
-  const layers = [p.edge,p.hot,p.light,'#ffffff']
-  for (let k=0; k<4; k++) {
+  const layers = lowFx ? [p.hot, '#ffffff'] : [p.edge,p.hot,p.light,'#ffffff']
+  const steps = lowFx ? 10 : 22
+  const widths = lowFx ? [1, .3] : [1,.73,.39,.11]
+  for (let k=0; k<layers.length; k++) {
     c.beginPath()
-    const thickness = width * [1,.73,.39,.11][k]
-    for (let i=0; i<=22; i++) {
-      const u = i/22, a = -u*span*(1-k*.09)
+    const thickness = width * widths[k]
+    for (let i=0; i<=steps; i++) {
+      const u = i/steps, a = -u*span*(1-k*.09)
       const tooth = i%4 ? 0 : noise(i+seed)*.58
       const r = radius*(1-u*.095) + thickness*Math.sin(u*Math.PI)**.72*(.4+tooth)
       c.lineTo(Math.cos(a)*r,Math.sin(a)*r)
     }
-    for (let i=21; i>=0; i--) {
-      const u = i/22, a = -u*span*(1-k*.09)
+    for (let i=steps-1; i>=0; i--) {
+      const u = i/steps, a = -u*span*(1-k*.09)
       const r = radius*(1-u*.095) - thickness*Math.sin(u*Math.PI)**.62*(1.1+noise(i+seed)*.27)
       c.lineTo(Math.cos(a)*r,Math.sin(a)*r)
     }
@@ -73,7 +94,8 @@ function sweep(c: Ink, p: Palette, angle: number, radius: number, span: number, 
 }
 
 function sparks(c: Ink, p: Palette, t: number, range: number, count: number, seed: number) {
-  for (let i=0; i<count; i++) {
+  const n = lowFx ? Math.max(4, Math.round(count * 0.38)) : count
+  for (let i=0; i<n; i++) {
     const u = clamp((t-noise(i+11)*.18)*1.28)
     if (!u || u===1) continue
     const a = i*2.4 + seed, r = range*(.32+.92*noise(i+seed))*out(u)
@@ -402,9 +424,21 @@ export function drawSkill(c: Ink, fx: SkillFx, now: number) {
 // Called by RoomView's camera loop. The canvas follows shake and zoom in game
 // axes, including the rotated portrait layout. Never allocate a canvas per hit.
 export function paintSkills(canvas: HTMLCanvasElement, active: SkillFx[], view: View, now: number, focus: number) {
-  if (!active.length) return
+  if (!active.length) {
+    if (hadActive) {
+      hadActive = false
+      const c = canvas.getContext('2d')
+      if (c) {
+        c.resetTransform()
+        c.clearRect(0,0,canvas.width,canvas.height)
+      }
+    }
+    return
+  }
   const c = canvas.getContext('2d')
   if (!c) return
+  lowFx = isLowFx()
+  hadActive = true
   c.resetTransform()
   c.clearRect(0,0,canvas.width,canvas.height)
   const scale = Math.min(canvas.width/view.w,canvas.height/view.h)

@@ -18,7 +18,11 @@ export type Actor = {
   shield?: number
 }
 export type Peer = Actor & { id: string; step: number }
-const wsBase = import.meta.env.VITE_WS_URL ?? (import.meta.env.DEV ? 'ws://localhost:8000' : '')
+const wsBase: string =
+  import.meta.env.VITE_WS_URL ||
+  (typeof window !== 'undefined'
+    ? `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`
+    : '')
 export function usePresence(garden: boolean, player: Actor, relocate: (p: Vec) => void) {
   const [arena, setArena] = useState<ArenaState | null>(null)
   const [effects, setEffects] = useState<ArenaEffect[]>([])
