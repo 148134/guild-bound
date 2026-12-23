@@ -54,3 +54,35 @@ export function weaponFor(choice: number | undefined, role: string) {
   if (choice !== undefined && choice >= 0 && choice < WEAPONS.length) return choice
   return role === 'Mage' ? SWORDS.length : role === 'Tank' ? 5 : role === 'Healer' ? 9 : 0
 }
+
+export const SHIELDS = ['Oak buckler', 'Steel kite', 'Tide guard', 'Thorn ward', 'Sunburst', 'Night tower'] as const
+// [outline shape, face, trim, emblem, emblem color]
+const SHIELD_ART = [
+  ['M0-11A11 11 0 1 1 0 11A11 11 0 1 1 0-11Z', '#9a6433', '#d9a86a', 'M0-4A4 4 0 1 1 0 4A4 4 0 1 1 0-4Z', '#c9d3e3'],
+  ['M-9-11H9V0L0 13-9 0Z', '#8d9ab5', '#e6ecf7', 'M-2-8H2V-3H6V1H2V7H-2V1H-6V-3H-2Z', '#e8434f'],
+  ['M-10-8 0-12 10-8 8 5 0 12-8 5Z', '#2c6f9e', '#8ef0ff', 'M-6 1Q-3-5 0 1T6 1V4Q3-2 0 4T-6 4Z', '#e6fdff'],
+  ['M-7-12-4-8 0-12 4-8 7-12 10-5 8 6 0 12-8 6-10-5Z', '#3f6b3a', '#a6d65c', 'M0-6 5 0 0 7-5 0Z', '#ff8fb1'],
+  ['M-10-10H10L8 4 0 12-8 4Z', '#c9771f', '#ffe27a', 'M0-7 2-2 7 0 2 2 0 7-2 2-7 0-2-2Z', '#fff7c9'],
+  ['M-8-13H8L10-9V9L6 13H-6L-10 9V-9Z', '#342a55', '#9b7ee0', 'M4-7A7 7 0 1 0 4 7 9 9 0 0 1 4-7Z', '#cdb8ff'],
+] as const
+
+export function Shield({ id }: { id: number }) {
+  const [shape, face, trim, emblem, mark] = SHIELD_ART[id]
+  return <g shapeRendering="crispEdges">
+    <path d={shape} fill={face} stroke={OUT} strokeWidth="3.2" strokeLinejoin="round"/>
+    <path d={shape} fill="none" stroke={trim} strokeWidth="1.4"/>
+    <path d={emblem} fill={mark}/>
+  </g>
+}
+
+const SHIELD_KEY = 'guild-shield'
+/** -1 means no shield. */
+export function savedShield() {
+  try {
+    const v = Number(localStorage.getItem(SHIELD_KEY) ?? -1)
+    return Number.isInteger(v) && v >= 0 && v < SHIELDS.length ? v : -1
+  } catch { return -1 }
+}
+export function saveShield(id: number) {
+  try { localStorage.setItem(SHIELD_KEY, String(id)) } catch { /* private window */ }
+}

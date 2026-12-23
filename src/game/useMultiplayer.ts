@@ -8,7 +8,7 @@ import type { EmoteId } from './emotes'
 import { useEmotes } from './useEmotes'
 import { decodeEvent } from './neighborhood'
 import type { EventClaim, EventState } from './neighborhood'
-import { savedWeapon } from './weapons'
+import { savedShield, savedWeapon } from './weapons'
 import { activeClash, clashAction, sentMove, isArena, decodeArena, decodeArenaEffect } from './arena'
 import type { ArenaEffect, ArenaMode, ArenaMove, ArenaState } from './arena'
 
@@ -18,6 +18,7 @@ export interface RemotePlayer {
   skin: number
   outfit: Outfit
   weapon?: number
+  shield?: number
   x: number
   y: number
   dir: Vec
@@ -73,8 +74,8 @@ export function useMultiplayer(
   posRef: MutableRefObject<Vec>,
   dirRef: MutableRefObject<Vec>,
 ) {
-  const appearance = useRef({skin,outfit,weapon:savedWeapon()})
-  appearance.current = {skin,outfit,weapon:savedWeapon()}
+  const appearance = useRef({skin,outfit,weapon:savedWeapon(),shield:savedShield()})
+  appearance.current = {skin,outfit,weapon:savedWeapon(),shield:savedShield()}
   const fieldRef = useRef<((packet: FieldMessage | null, id: string) => void) | null>(null)
   const fieldReady = useRef(false)
   const wsRef = useRef<WebSocket | null>(null)
@@ -121,19 +122,20 @@ export function useMultiplayer(
     setMyId(null)
     setStatus('connecting')
 
-    const upsert = (id: string, name: string, skin: number, x: number, y: number, dir: Vec, snap: boolean, outfit: Outfit, weapon?: number) => {
+    const upsert = (id: string, name: string, skin: number, x: number, y: number, dir: Vec, snap: boolean, outfit: Outfit, weapon?: number, shield?: number) => {
       const existing = remotes.get(id)
       if (existing && !snap) {
         existing.tx = x
         existing.ty = y
         existing.dir = dir
-        if (existing.name !== name || existing.skin !== skin || existing.outfit !== outfit || existing.weapon !== weapon) structDirty = true
+        if (existing.name !== name || existing.skin !== skin || existing.outfit !== outfit || existing.weapon !== weapon || existing.shield !== shield) structDirty = true
         existing.name = name
         existing.skin = skin
         existing.outfit = outfit
         existing.weapon = weapon
+        existing.shield = shield
       } else {
-        remotes.set(id, { id, name, skin, outfit, weapon, x, y, dir, tx: x, ty: y })
+        remotes.set(id, { id, name, skin, outfit, weapon, shield, x, y, dir, tx: x, ty: y })
         structDirty = true
       }
     }
@@ -191,7 +193,7 @@ export function useMultiplayer(
             setArena(isArena(roomId) ? decodeArena(msg.arena) : null)
             setOnline(msg.online_count)
             setNeighborhoodEvent(decodeEvent(msg.neighborhood_event))
-            for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true, outfitId(p.outfit), p.weapon)
+            for (const p of msg.players ?? []) upsert(p.guest_id, p.name ?? p.guest_id, p.skin ?? 0, p.x, p.y, p.dir, true, outfitId(p.outfit), p.weapon, p.shield)
             break
           case 'player_joined':
           case 'player_left':
@@ -285,7 +287,7 @@ export function useMultiplayer(
           case 'player_update': {
             if (msg.guest_id === myId) break
             const d = msg.data
-            if (d) upsert(msg.guest_id, msg.name ?? msg.guest_id, msg.skin ?? 0, d.x, d.y, d.dir, false, outfitId(msg.outfit), msg.weapon)
+            if (d) upsert(msg.guest_id, msg.name ?? msg.guest_id, msg.skin ?? 0, d.x, d.y, d.dir, false, outfitId(msg.outfit), msg.weapon, msg.shield)
             break
           }
         }
@@ -337,7 +339,7 @@ export function useMultiplayer(
         structDirty = false
         posDirty = false
         lastPublish = now
-        setOthers(Array.from(remotes.values(), ({ id, name, skin, outfit, weapon, x, y, dir }) => ({ id, name, skin, outfit, weapon, x, y, dir })))
+        setOthers(Array.from(remotes.values(), ({ id, name, skin, outfit, weapon, shield, x, y, dir }) => ({ id, name, skin, outfit, weapon, shield, x, y, dir })))
       }
       raf = requestAnimationFrame(tick)
     }

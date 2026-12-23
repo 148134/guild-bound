@@ -1,4 +1,4 @@
-import { Weapon, weaponFor } from '../game/weapons'
+import { Shield, SHIELDS, Weapon, weaponFor } from '../game/weapons'
 import { useId } from 'react'
 import { KITS } from '../game/arena'
 import { DEFAULT_TAG, roleOutfit } from '../game/skins'
@@ -178,6 +178,11 @@ export function HeldWeapon({ choice, skin }: { choice: number | undefined; skin:
   return <g transform="translate(11 0) rotate(28)"><Weapon id={weaponFor(choice, KITS[skin].role)}/></g>
 }
 
+export function HeldShield({ choice }: { choice: number | undefined }) {
+  if (choice === undefined || choice < 0 || choice >= SHIELDS.length) return null
+  return <g transform="translate(-11 2) scale(.85)"><Shield id={choice}/></g>
+}
+
 export function CatIcon({
   skin,
   hair,
@@ -186,6 +191,7 @@ export function CatIcon({
   dir,
   frame,
   weapon,
+  shield,
 }: {
   skin: number
   hair?: number
@@ -194,11 +200,13 @@ export function CatIcon({
   dir?: Vec
   frame?: number
   weapon?: number
+  shield?: number
 }) {
   return (
     <svg className="cat-icon" overflow="visible" viewBox="-24 -37 48 53" aria-hidden="true">
       <SkinShape skin={skin} outfit={outfit} dir={dir} frame={frame} hair={hair} accessory={accessory} />
       {weapon !== undefined && <g transform={`scale(${dir && dir.x < -.3 ? -1 : 1} 1)`}><HeldWeapon choice={weapon} skin={skin}/></g>}
+      {shield !== undefined && <g transform={`scale(${dir && dir.x < -.3 ? -1 : 1} 1)`}><HeldShield choice={shield}/></g>}
     </svg>
   )
 }

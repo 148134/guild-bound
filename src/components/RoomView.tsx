@@ -13,12 +13,12 @@ import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import type { CastClock } from '../game/camera'
 import { advanceShake, cameraSize, combatImpulse, REVEAL_MS, ultimatePortrait } from '../game/camera'
-import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape, HeldWeapon } from './SkinShape'
+import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape, HeldWeapon, HeldShield } from './SkinShape'
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import { posedFighters, WeaponClash } from './WeaponClash'
 import { DuelFx } from './DuelFx'
-import { savedWeapon } from '../game/weapons'
+import { savedShield, savedWeapon } from '../game/weapons'
 import type { ClashLens } from '../game/clashMotion'
 import type { Soundtrack } from '../game/sound'
 import { BossLayer, BossWarning, GuardianOrbs, RaidPack } from './BossLayer'
@@ -239,6 +239,7 @@ interface MoverProps {
   id: string
   outfit: Outfit
   weapon?: number
+  shield?: number
   skin: number
   name?: string
   color: string
@@ -254,7 +255,7 @@ interface MoverProps {
  * A walking character (you or another player). Its position, flip and walk cycle are applied to the
  * DOM by RoomView's frame loop, so this only re-renders when skin / name / name colour change.
  */
-const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, weapon, name, color, underline, bold, register, popups, onPopupDone, emote, fighter, shotAspect, arenaNow = 0 }: MoverProps) {
+const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, weapon, shield, name, color, underline, bold, register, popups, onPopupDone, emote, fighter, shotAspect, arenaNow = 0 }: MoverProps) {
   // Stable ref callback: re-rendering (e.g. a new popup) must not detach/re-attach the node and reset its walk cycle.
   const setRef = useCallback((el: SVGGElement | null) => register(id, el), [register, id])
   return (
@@ -271,6 +272,7 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, weapon, n
           </g>
           {/* Inside the sprite so it turns and bobs with the cat. */}
           {fighter?.hp !== 0 && <HeldWeapon choice={weapon} skin={fighter?.skin ?? skin}/>}
+          {fighter?.hp !== 0 && <HeldShield choice={shield}/>}
         </g>
       </g>
       {fighter?.cast && <ChargePose cinematic={!!shotAspect} cast={fighter.cast} skin={fighter.skin ?? skin} />}
@@ -652,11 +654,11 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
   for (const {key,...p} of foliage) byKey.set(key,<Plant key={key} {...p}/>)
   for (const m of mobs) byKey.set('mob'+m.i,<Critter key={'mob'+m.i} mob={m} onTap={onTapMob}/>)
   const myTag = tags.get(myId ?? '~me') ?? DEFAULT_TAG
-  byKey.set(ME, <Mover hair={hair} accessory={accessory} shotAspect={localCast ? viewW/viewH : undefined} fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} weapon={savedWeapon()} outfit={outfit} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
+  byKey.set(ME, <Mover hair={hair} accessory={accessory} shotAspect={localCast ? viewW/viewH : undefined} fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} weapon={savedWeapon()} shield={savedShield()} outfit={outfit} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
   for (const o of others) {
     const t = tags.get(o.id) ?? DEFAULT_TAG
     const fighter = arena?.fighters[o.id]
-    byKey.set(o.id, <Mover fighter={fighter} arenaNow={fighter ? arenaNow : undefined} key={o.id} id={o.id} weapon={o.weapon} outfit={o.outfit} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} emote={activeEmotes[o.id]} />)
+    byKey.set(o.id, <Mover fighter={fighter} arenaNow={fighter ? arenaNow : undefined} key={o.id} id={o.id} weapon={o.weapon} shield={o.shield} outfit={o.outfit} skin={o.skin} name={o.name} color={t.color} underline={t.underline} register={register} emote={activeEmotes[o.id]} />)
   }
 
   const casts = Object.entries(arena?.fighters ?? {}).flatMap(([key, f]) =>

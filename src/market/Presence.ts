@@ -15,6 +15,7 @@ export type Actor = {
   hair: number
   accessory: number
   weapon?: number
+  shield?: number
 }
 export type Peer = Actor & { id: string; step: number }
 const wsBase = import.meta.env.VITE_WS_URL ?? (import.meta.env.DEV ? 'ws://localhost:8000' : '')

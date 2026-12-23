@@ -1,4 +1,4 @@
-import { savedWeapon } from '../game/weapons'
+import { savedShield, savedWeapon } from '../game/weapons'
 import { ArenaPanel } from '../components/ArenaPanel'
 import { RaidPack, BossLayer, BossWarning, GuardianOrbs } from '../components/BossLayer'
 import { FightEffect } from '../components/FightEffect'
@@ -87,6 +87,7 @@ function Walker({
         hair={p.hair}
         accessory={p.accessory}
         weapon={p.weapon ?? -1}
+        shield={p.shield}
         dir={{ x: p.dx, y: p.dy }}
         frame={step}
       />
@@ -142,6 +143,7 @@ export function World({
     hair: look.hair,
     accessory: look.accessory,
     weapon: savedWeapon(),
+    shield: savedShield(),
   }
   const {
     online,
