@@ -34,17 +34,17 @@ export function Trail({ id, from, until, color }: { id: string; from: number; un
       const { from, until } = span.current
       if (at && now >= from && now < until) points.push(`${at[1]},${Number(at[2]) - 8}`)
       else points.shift()
-      if (points.length > 16) points.shift()
-      lines.current?.childNodes.forEach((line, i) => (line as SVGElement).setAttribute('points', points.slice([0, 6, 11][i]).join(' ')))
+      if (points.length > 34) points.shift()
+      lines.current?.childNodes.forEach((line, i) => (line as SVGElement).setAttribute('points', points.slice([0, 12, 23][i]).join(' ')))
       if (now < span.current.until + 300) raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(raf)
   }, [id])
   return <g ref={lines} fill="none" strokeLinecap="round" strokeLinejoin="round" pointerEvents="none">
-    <polyline stroke={color} strokeWidth="18" opacity=".25"/>
-    <polyline stroke={color} strokeWidth="9" opacity=".6"/>
-    <polyline stroke="#fff" strokeWidth="3.5" opacity=".9"/>
+    <polyline stroke={color} strokeWidth="32" opacity=".25"/>
+    <polyline stroke={color} strokeWidth="18" opacity=".6"/>
+    <polyline stroke="#fff" strokeWidth="7" opacity=".9"/>
   </g>
 }
 type Sheet = keyof typeof sheets

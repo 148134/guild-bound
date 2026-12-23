@@ -29,7 +29,7 @@ DASH_SLASH_DAMAGE = 8
 DASH_SLASH_REACH = 34
 CLASH_PUSH = 75
 # After a clash both cats are faster for a while, and U flies back at the rival.
-BOOST_SECONDS = 3.0
+BOOST_SECONDS = 4.0
 RECONNECT_RANGE = 420
 RECONNECT_GAP = 40
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
