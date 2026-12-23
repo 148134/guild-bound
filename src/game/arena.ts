@@ -64,6 +64,7 @@ export type ArenaEffect = {
   origin: Vec; destination: Vec; outcome: 'miss' | 'hit' | 'blocked' | 'dodged' | 'shield' | 'guard' | 'dash' | 'charge' | 'release' | 'heal' | 'windup' | 'clash' | 'recoil' | 'breakthrough' | 'execute'; ko: boolean
   skin?: number; heal?: number; push?: Vec; dir?: Vec; stun?: boolean; radius?: number
   clashId?: string
+  duel?: boolean; slash?: boolean; foeSkin?: number; pushes?: Record<string, Vec>
 }
 const count = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0
 const vec = (v: unknown): v is Vec => !!v && typeof v === 'object' && Number.isFinite((v as Vec).x) && Number.isFinite((v as Vec).y)
@@ -113,7 +114,10 @@ export function decodeArenaEffect(value: unknown): ArenaEffect | null {
   if (!Number.isSafeInteger(e.id) || typeof e.attacker !== 'string' || (e.target !== null && typeof e.target !== 'string') ||
     (e.move !== 'blast' && !ARENA_MOVES.some(m => m.id === e.move)) || !vec(e.origin) || !vec(e.destination) ||
     !['miss', 'hit', 'blocked', 'dodged', 'shield', 'guard', 'dash', 'charge', 'release', 'heal', 'windup', 'clash', 'recoil', 'breakthrough', 'execute'].includes(e.outcome)) return null
-  return { ...e, skin: e.skin == null ? undefined : clampSkin(e.skin), heal: count(e.heal),
+  return { ...e, duel: e.duel === true, slash: e.slash === true,
+    foeSkin: e.foeSkin == null ? undefined : clampSkin(e.foeSkin),
+    pushes: e.pushes && typeof e.pushes === 'object' ? Object.fromEntries(Object.entries(e.pushes).filter(([, v]) => vec(v))) : undefined,
+    skin: e.skin == null ? undefined : clampSkin(e.skin), heal: count(e.heal),
     dir: vec(e.dir) ? e.dir : undefined, push: vec(e.push) ? e.push : undefined,
     radius: Math.min(150, count(e.radius)), damage: count(e.damage), ko: e.ko === true }
 }

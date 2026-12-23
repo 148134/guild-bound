@@ -43,13 +43,13 @@ class BossTest(unittest.TestCase):
         e=a.act(p,"r1","slap")
         self.assertEqual(e["target"],BOSS_ID)
         self.assertEqual(a.boss.hp,MAX_POWER-18)
-        self.assertEqual(p["p1"].fighter.hp,100)
+        self.assertEqual(p["p1"].fighter.hp,300)
         e=a.act(p,"p1","slap")
         self.assertEqual(e["target"],"p2")
         self.assertEqual(p["r1"].fighter.hp,100)
         p["p1"].fighter.pending["deadline"] = 0
         a.tick_clashes(p)
-        self.assertEqual(p["p2"].fighter.hp,82)
+        self.assertEqual(p["p2"].fighter.hp,282)
         p["r1"].fighter.cooldowns.clear()
         a.boss.hp=5
         e=a.act(p,"r1","slap")
@@ -68,7 +68,7 @@ class BossTest(unittest.TestCase):
         events=a.tick_boss(p)
         self.assertTrue(any(e["target"]=="r1" and e["damage"]==24 for e in events))
         self.assertTrue(any(e["target"]=="r2" and e["outcome"]=="dodged" for e in events))
-        self.assertEqual(p["p1"].fighter.hp,100)
+        self.assertEqual(p["p1"].fighter.hp,300)
         a.boss.hp=MAX_POWER//2
         a.boss.stage="warning";a.boss.deadline=time.monotonic()-1;a.boss.attack="orbs"
         a.tick_boss(p)

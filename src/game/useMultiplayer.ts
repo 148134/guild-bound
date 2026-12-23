@@ -230,6 +230,15 @@ export function useMultiplayer(
               posRef.current = { ...effect.origin }
               lastSent = ''
             }
+            for (const [id, pos] of Object.entries(effect.pushes ?? {})) {
+              if (id === myId) {
+                posRef.current = { ...pos }
+                lastSent = ''
+              } else {
+                const remote = remotes.get(id)
+                if (remote) { remote.tx = pos.x; remote.ty = pos.y; posDirty = true }
+              }
+            }
             if (effect.push && effect.target) {
               if (effect.target === myId) {
                 posRef.current = { ...effect.push }

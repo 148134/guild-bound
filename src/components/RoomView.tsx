@@ -8,7 +8,7 @@ import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { UltimateBackdrop } from './UltimateBackdrop'
 import { AimMark, ChargePose, FallingStar } from './Ultimate'
-import { KITS } from '../game/arena'
+import { KITS, roleLight } from '../game/arena'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import type { CastClock } from '../game/camera'
@@ -17,6 +17,7 @@ import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape } from './Ski
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import { posedFighters, WeaponClash } from './WeaponClash'
+import { DuelFx, Sword } from './DuelFx'
 import type { ClashLens } from '../game/clashMotion'
 import type { Soundtrack } from '../game/sound'
 import { BossLayer, BossWarning, GuardianOrbs, RaidPack } from './BossLayer'
@@ -267,6 +268,8 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, name, col
           </g>
         </g>
       </g>
+      {fighter?.mode === 'pvp' && fighter.hp > 0 && KITS[fighter.skin ?? 0].role !== 'Mage' &&
+        <g transform="translate(14 -2) rotate(28)" pointerEvents="none"><Sword color={roleLight[KITS[fighter.skin ?? 0].role]}/></g>}
       {fighter?.cast && <ChargePose cinematic={!!shotAspect} cast={fighter.cast} skin={fighter.skin ?? skin} />}
       <g className={shotAspect ? 'ult-labels' : undefined}>
         {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}
@@ -731,6 +734,8 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}
+        {arenaEffects.map(e => (e.duel || e.slash) &&
+          <DuelFx key={'duel'+e.id} effect={e} myId={myId} lens={clashLens}/>)}
         {arenaEffects.map(e => <FightEffect key={e.id} effect={e} outfit={e.attacker===(myId??ME)?outfit:others.find(o=>o.id===e.attacker)?.outfit}/>)}
         {boss && <GuardianOrbs boss={boss} />}
       </svg>

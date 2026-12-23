@@ -1,7 +1,7 @@
 import { memo, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
-import { chaosLens, clashFrame, COUNTER_MS, RETURN_MS } from '../game/clashMotion'
+import { clashFrame, COUNTER_MS, RETURN_MS } from '../game/clashMotion'
 import type { Approach, ClashLens, ClashMotion, ClashPose } from '../game/clashMotion'
 import type { Soundtrack } from '../game/sound'
 import { isBoss, KITS, roleLight } from '../game/arena'
@@ -124,7 +124,7 @@ const FLASHES = [
 const needle = 'M-150 0 0-9 150 0 0 9Z'
 const spikes = 'M0-66 7-20 38-48 21-13 72-18 25 2 58 30 17 17 22 62 2 22-24 50-17 15-70 22-26-1-56-34-18-15-30-52-8-17Z'
 
-function Flashes({ motion: m, ac, bc }: { motion: ClashMotion; ac: string; bc: string }) {
+export function Flashes({ motion: m, ac, bc }: { motion: Pick<ClashMotion, 't' | 'beat'>; ac: string; bc: string }) {
   return <g>{FLASHES.map(([at, length, kind, angle], i) => {
     const k = (m.t - at) / length
     if (k < 0 || k >= 1) return null
@@ -295,11 +295,9 @@ function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio, boss,
     lens.current = {
       x: x + (duel ? (scene.left.x+scene.right.x)*.42 : m.contactX*.65),
       y: y - m.height*.28, zoom: m.zoom, kickX: m.kickX, kickY: m.kickY,
-      // Guardian fights keep the calmer camera.
-      ...(duel && chaosLens(m, scene.left, scene.right)),
     }
     return () => { lens.current = null }
-  }, [playing, local, duel, scene, lens, m, x, y])
+  }, [playing, local, scene, lens, m, x, y])
 
   const role = (id: string) => isBoss(id) ? 'Guardian' : KITS[fighters[id]?.skin ?? 0].role
   const stance = (id: string, sign: number) => {
@@ -346,7 +344,6 @@ function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio, boss,
           </g>
         </g>
         {playing && <Impact motion={m} ac={roleLight[first]} bc={roleLight[second]} />}
-        {playing && duel && !m.closing && <Flashes motion={m} ac={roleLight[first]} bc={roleLight[second]} />}
       </g>}
     </g>
   </g>

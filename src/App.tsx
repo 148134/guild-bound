@@ -148,14 +148,14 @@ function Game({ profile, save, audio, initialRoom, back }: { back: () => void; a
     for (const e of field.active ? [...field.effects, ...arenaEffects] : arenaEffects) {
       if (seenEffects.current.has(e)) continue
       seenEffects.current.add(e)
-      if (fighter?.mode === 'pvp' && e.ko && e.attacker === myId && !isBoss(e.target)) neighborhood.bump('brawlWins', 100)
-      if (fighter?.mode === 'pvp' && e.ko && e.target === myId && !isBoss(e.attacker)) neighborhood.bump('brawlLosses')
+      if ((fighter?.mode === 'pvp' || e.duel) && e.ko && e.attacker === myId && !isBoss(e.target)) neighborhood.bump('brawlWins', 100)
+      if ((fighter?.mode === 'pvp' || e.duel) && e.ko && e.target === myId && !isBoss(e.attacker)) neighborhood.bump('brawlLosses')
       if (field.active && e.outcome === 'heal' && e.target === myId && e.skin!=null) {
         const kit = KITS[e.skin]
         const heal = e.move==='ultimate' ? kit.ultimate.heal : kit.meme.heal
         if (heal) field.heal(heal)
       }
-      if (e.push && e.target === myId) targetRef.current = null
+      if ((e.push && e.target === myId) || (myId && e.pushes?.[myId])) targetRef.current = null
       if (e.target === myId && (e.ko || e.stun || (e.move === 'meme' && e.outcome === 'hit'))) {
         targetRef.current = null
         keysRef.current.clear()

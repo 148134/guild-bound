@@ -19,7 +19,7 @@ class TankTest(unittest.TestCase):
     def test_role_health_heal_equipment_and_respawn(self):
         for skin in range(8):
             f = self.cat.fighter = new_fighter("pvp", skin)
-            cap = 160 if skin in (1, 4) else 100
+            cap = 480 if skin in (1, 4) else 300
             self.assertEqual(f.hp, cap)
             self.assertEqual(fighter_wire(f, 100)["maxHp"], cap)
             f.hp -= 4
@@ -77,7 +77,7 @@ class TankTest(unittest.TestCase):
             self.party["rival"] = SimpleNamespace(fighter=rival)
             self.arena.strike(self.party, "cat", "rival", "ultimate", KITS[skin]["ultimate"],
                               self.cat.state, {"x": 450, "y": 310}, 100)
-            self.assertEqual(rival.hp, 72)
+            self.assertEqual(rival.hp, 272)
             self.assertAlmostEqual(max(0, rival.stun_until - 100), stun)
 
     def test_out_of_range_and_cancelled_cast(self):

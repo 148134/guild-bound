@@ -104,28 +104,3 @@ export function clashFrame(elapsed: number, duel: boolean, side: number, round: 
   const motion = clashMotion(elapsed, duel, side, round, from)
   return { motion, left: clashPose(motion, -1, from), right: clashPose(motion, 1, from) }
 }
-
-// Duel camera: punch between hits. Each row is [time in the cycle, zoom, focus],
-// where focus -1/1 leans onto one cat. Rows are at least EASE_MS apart.
-const PUNCHES = [
-  [0, 1.55, 0], [RETURN_MS, 1.65, 0], [640, 1.15, 0], [950, 1.45, 1],
-  [1350, 1.2, -1], [COUNTER_MS, 1.65, 0], [2300, 1.15, 0], [2650, 1.4, 1],
-] as const
-const EASE_MS = 240
-
-export function chaosLens(m: ClashMotion, left: ClashPose, right: ClashPose) {
-  let i = PUNCHES.length - 1
-  while (PUNCHES[i][0] > m.t) i--
-  const [at, zoom, focus] = PUNCHES[i]
-  // The very first hit eases in from the resting camera.
-  const [, fromZoom, fromFocus] = PUNCHES[i ? i-1 : PUNCHES.length-1]
-  const prior = m.beat || i ? fromZoom : 1
-  const snap = ease((m.t-at) / EASE_MS)
-  const aim = (f: number) => f < 0 ? left.x - m.contactX : f > 0 ? right.x - m.contactX : 0
-  const shake = (1 - unit((m.t-at) / 190))**2 * (zoom > 1.5 ? 5 : 2)
-  return {
-    zoom: prior + (zoom-prior)*snap,
-    kickX: aim(fromFocus) + (aim(focus)-aim(fromFocus))*snap + Math.sin(m.t*.09)*shake,
-    kickY: Math.sin(m.t*.11)*shake*.7,
-  }
-}

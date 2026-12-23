@@ -81,7 +81,7 @@ class CombatTest(unittest.TestCase):
         self.clock.return_value += 1.7
         events = self.arena.tick_casts(self.players)
         self.assertEqual([e["target"] for e in events], [None])
-        self.assertEqual(self.players["c"].fighter.hp, 160)
+        self.assertEqual(self.players["c"].fighter.hp, 480)
 
     def test_stun_or_dash_cancels(self):
         self.act("ultimate")

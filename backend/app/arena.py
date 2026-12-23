@@ -21,6 +21,13 @@ CLASH_BREAK_DAMAGE = 30
 CLASH_PRESSURE = 6
 EXECUTE_WINDOW = 15.0
 FINISH_SECONDS = 2.8
+# Duels: tougher cats, blade reach, sustain on hit and a slashing dash.
+PVP_HP_SCALE = 3
+PVP_BLADE_RANGE = 80
+PVP_LIFESTEAL = 8
+DASH_SLASH_DAMAGE = 8
+DASH_SLASH_REACH = 34
+CLASH_PUSH = 90
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 
@@ -52,7 +59,7 @@ class Fighter:
 
     @property
     def max_hp(self):
-        return KITS[self.skin].get("hp", MAX_HP)
+        return KITS[self.skin].get("hp", MAX_HP) * (PVP_HP_SCALE if self.mode == "pvp" else 1)
 
     def equip(self, skin):
         # Roaming wardrobe swaps must not refill health or reset cooldowns.
@@ -267,21 +274,23 @@ class Arena:
             f.stun_until = f.block_until = f.dodge_until = 0
             f.cast = f.pending = None
 
-    def duel_breakthrough(self, players, clash, winner, loser, now):
-        """Land one duel hit without ending the infinite lock or auto-respawning."""
-        attacker, target = players[winner].fighter, players[loser].fighter
-        origin, destination = point(players[winner].state), point(players[loser].state)
-        damage = min(target.hp, CLASH_BREAK_DAMAGE)
-        target.hp -= damage
-        clash["hits"] = {clash["a"]: 0, clash["b"]: 0}
-        clash["round"] += 1
-        # The animation clock is independent of the boss timer and pressure inputs.
-        clash.update(impact=now, launched=loser)
-        event = self.effect(winner, "slap", origin, destination, "breakthrough", loser,
-                            skin=attacker.skin, clashId=clash["id"], damage=damage)
-        if target.hp == 0:
-            self.await_execution(players, winner, loser, now)
-        return event
+    def duel_clash(self, players, a, b, now):
+        """Both swung together: nobody is hurt and both are blasted apart."""
+        pa, pb = point(players[a].state), point(players[b].state)
+        pushes = {}
+        for gid, other in ((a, pb), (b, pa)):
+            f, state = players[gid].fighter, players[gid].state
+            # Cats standing on the same spot still need opposite directions.
+            if distance(state, other) < 1:
+                other = {"x": state["x"] + (1 if gid == a else -1), "y": state["y"]}
+            pushes[gid] = push_away(other, state, CLASH_PUSH, self.in_bounds)
+            f.pending = f.cast = None
+            f.stun_until = now + .25
+            f.cooldowns["slap"] = now + .4
+        for gid, pos in pushes.items():
+            players[gid].state = {**players[gid].state, **pos}
+        return self.effect(a, "slap", pa, pb, "clash", b, skin=players[a].fighter.skin,
+                           foeSkin=players[b].fighter.skin, pushes=pushes, duel=True)
 
     def execute_duelist(self, players, clash, gid, now):
         if clash["phase"] != "execute" or clash["winner"] != gid or now >= clash["deadline"]:
@@ -300,8 +309,12 @@ class Arena:
         target.losses += 1
         attacker.wins += 1
         del self.clashes[clash["id"]]
+        # The match is over: both leave the duel and walk free.
+        for key, f in ((gid, attacker), (loser, target)):
+            players[key].fighter = new_fighter("roam", f.skin)
+            players[key].fighter.cooldowns = {k: v for k, v in f.cooldowns.items() if k == "ultimate"}
         return self.effect(gid, "ultimate", origin, destination, "hit", loser,
-                           skin=attacker.skin, clashId=clash["id"], ko=True)
+                           skin=attacker.skin, clashId=clash["id"], ko=True, duel=True)
 
     def effect(self, gid, move, origin, destination, outcome="miss", target=None, **extra):
         self.changed()
@@ -386,6 +399,9 @@ class Arena:
             e["outcome"] = "blocked"
         e["damage"] = min(f.hp, damage)
         f.hp -= e["damage"]
+        if attacker and attacker.mode == f.mode == "pvp" and e["damage"] and attacker.hp:
+            e["heal"] = min(PVP_LIFESTEAL, attacker.max_hp - attacker.hp)
+            attacker.hp += e["heal"]
         if not f.hp:
             if f.mode == "pvp" and attacker and attacker.rival == target:
                 self.await_execution(players, gid, target, now)
@@ -447,10 +463,6 @@ class Arena:
             dest = ({"x": self.boss.x, "y": self.boss.y} if other == self.boss_id
                     else point(players[other].state))
             f.cooldowns.pop("slap", None)
-            if clash["b"] != self.boss_id:
-                other_hits = clash["hits"].get(other, 0)
-                if clash["hits"][gid] - other_hits >= CLASH_PRESSURE:
-                    return self.duel_breakthrough(players, clash, gid, other, now)
             return self.effect(gid, move, origin, dest, "clash", other,
                                skin=f.skin, clashId=clash["id"])
         if (f.cooldowns.get(move, 0) > now
@@ -473,9 +485,15 @@ class Arena:
                 f.cooldowns[move] = now + DASH_RECHARGE_SECONDS
             f.dash_spent = not f.dash_spent
             dest = self.blink(player.state, direction or player.state["dir"])
-            return self.effect(gid, move, origin, dest, "dash", skin=f.skin, dir=player.state["dir"])
+            dash = self.effect(gid, move, origin, dest, "dash", skin=f.skin, dir=player.state["dir"])
+            if f.mode == "pvp":
+                self.dash_slash(players, gid, dash, now)
+            return dash
 
         skill = kit[move]
+        duel = f.mode == "pvp" and move == "slap"
+        if duel:
+            skill = {**skill, "range": max(skill["range"], PVP_BLADE_RANGE)}
         f.cooldowns[move] = now + skill["cd"]
         if not skill["power"]:
             target = min(self.allies(players, gid, skill["range"]),
@@ -505,13 +523,29 @@ class Arena:
             rival = players[target].fighter
             pending = rival.pending
             if pending and pending["target"] == gid and pending["deadline"] >= now:
-                return self.begin_clash(players, gid, target, now)
+                return self.duel_clash(players, gid, target, now)
             f.pending = {"target": target, "origin": origin, "destination": dest,
                          "deadline": now + CLASH_WINDOW}
-            return self.effect(gid, move, origin, dest, "windup", target, skin=f.skin)
+            return self.effect(gid, move, origin, dest, "windup", target, skin=f.skin, duel=True)
         if target:
             return self.strike(players, gid, target, move, skill, origin, dest, now)
-        return self.effect(gid, move, origin, dest, skin=f.skin)
+        return self.effect(gid, move, origin, dest, skin=f.skin, **({"duel": True} if duel else {}))
+
+    def dash_slash(self, players, gid, dash, now):
+        """A dash that cuts through the rival also nicks them."""
+        f = players[gid].fighter
+        rival = players.get(f.rival)
+        if not rival or not rival.fighter or not rival.fighter.hp or self.clash_for(f.rival) or self.clash_for(gid):
+            return
+        a, b, c = dash["origin"], dash["destination"], rival.state
+        dx, dy = b["x"] - a["x"], b["y"] - a["y"]
+        t = max(0, min(1, ((c["x"] - a["x"]) * dx + (c["y"] - a["y"]) * dy) / ((dx * dx + dy * dy) or 1)))
+        if distance({"x": a["x"] + t * dx, "y": a["y"] + t * dy}, c) > DASH_SLASH_REACH:
+            return
+        f.shield_until = 0
+        hit = self.strike(players, gid, f.rival, "slap", {"power": DASH_SLASH_DAMAGE},
+                          dash["origin"], point(c), now)
+        dash.update(id=hit["id"], target=f.rival, damage=hit["damage"], heal=hit.get("heal", 0), slash=True)
 
     def tick_clashes(self, players):
         """Release unmatched strikes and resolve server-owned clash damage."""
@@ -526,7 +560,7 @@ class Arena:
             target = players.get(pending["target"])
             if (target and target.fighter and target.fighter.hp and f.hp and f.stun_until <= now
                     and f.rival == pending["target"] and target.fighter.rival == gid
-                    and distance(p.state, target.state) <= KITS[f.skin]["slap"]["range"] + 8):
+                    and distance(p.state, target.state) <= max(KITS[f.skin]["slap"]["range"], PVP_BLADE_RANGE) + 8):
                 events.append(self.strike(players, gid, pending["target"], "slap",
                                            KITS[f.skin]["slap"], pending["origin"],
                                            point(target.state), now))

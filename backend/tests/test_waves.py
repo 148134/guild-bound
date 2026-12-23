@@ -82,7 +82,7 @@ class WavesTest(unittest.TestCase):
         clock.return_value += 1.5
         hits = arena.tick_casts(players)
         self.assertEqual([e['target'] for e in hits], [None,'b'])
-        self.assertEqual(players['b'].fighter.hp, 22)
+        self.assertEqual(players['b'].fighter.hp, 222)
         self.assertEqual(arena.act(players,'v','slap')['damage'], 0)
         self.assertEqual(arena.act(players,'c','slap')['target'], 'd')
 

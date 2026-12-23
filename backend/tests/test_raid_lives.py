@@ -98,4 +98,4 @@ class RaidLivesTest(unittest.TestCase):
         self.assertEqual(self.a.fighter.raid_result, "lost")
         self.assertTrue(self.arena.join_raid(self.players, self.a, 2))
         self.assertIsNotNone(self.arena.respawn(self.b, self.b.fighter))
-        self.assertEqual(self.b.fighter.hp, 100)
+        self.assertEqual(self.b.fighter.hp, 300)

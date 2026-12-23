@@ -263,6 +263,24 @@ export class Soundtrack {
       if (role === 'Mage') rush(5800, 180, .57, .63, .8)
       if (role === 'Fighter') ring(280, 1120, .52, .16, .83, 'triangle')
       explosion(1.36)
+    } else if (e.outcome === 'clash' && e.duel) {
+      if (role === 'Mage' || KITS[e.foeSkin ?? 0].role === 'Mage') {
+        // Two spells colliding: rising charge into a deep boom.
+        rush(300, 5200, .18, .7, 0, .12)
+        ring(120, 30, .8, .55, .1, 'sawtooth')
+        ring(660, 82, .5, .25, .1, 'triangle')
+        explosion(.12)
+      } else {
+        // Steel on steel: a hard click and long inharmonic ring.
+        rush(7800, 2600, .09, 1, 0, .002)
+        for (const [i, f] of [1180, 1873, 2637, 3729, 5270].entries())
+          ring(f, f * .992, .75 - i * .09, .2 - i * .025, 0, i < 2 ? 'square' : 'sine')
+        rush(5200, 1900, .3, .35, .05)
+      }
+    } else if (e.duel && role !== 'Mage' && (e.slash || e.outcome === 'windup' || e.outcome === 'miss')) {
+      rush(900, 6400, .16, .7, 0, .08)
+      ring(2400, 1500, .18, .07, .06)
+      if (e.damage) impact(.08, 180)
     } else if (e.outcome === 'clash') {
       // Quiet input feedback leaves space for the scheduled return strike.
       ring(root*3, root*2, .13, .075)
