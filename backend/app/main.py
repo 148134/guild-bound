@@ -232,6 +232,8 @@ async def combat(room_id, guest_id, player, packet):
                 player.fighter = new_fighter(mode, skin)
             else:
                 return
+            weapon = packet.get("weapon")
+            player.fighter.weapon = weapon if type(weapon) is int and 0 <= weapon < 12 else -1
             player.fighter.cooldowns["ultimate"] = player.ultimate_until
             player.last_arena_toggle = now
             arena.changed()

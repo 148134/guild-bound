@@ -26,7 +26,7 @@ class ClashTest(unittest.TestCase):
         event = self.arena.act(players, "b", "slap")
         self.assertEqual((event["outcome"], event["damage"]), ("clash", 0))
         self.assertEqual((players["a"].fighter.hp, players["b"].fighter.hp), (300, 300))
-        self.assertGreater(players["b"].state["x"] - players["a"].state["x"], 150)
+        self.assertGreater(players["b"].state["x"] - players["a"].state["x"], 100)
         self.assertEqual(event["pushes"]["a"]["x"], players["a"].state["x"])
         self.assertFalse(self.arena.clashes)
 

@@ -8,7 +8,7 @@ import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { UltimateBackdrop } from './UltimateBackdrop'
 import { AimMark, ChargePose, FallingStar } from './Ultimate'
-import { KITS, roleLight } from '../game/arena'
+import { KITS } from '../game/arena'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import type { CastClock } from '../game/camera'
@@ -17,7 +17,8 @@ import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape } from './Ski
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import { posedFighters, WeaponClash } from './WeaponClash'
-import { DuelFx, Sword } from './DuelFx'
+import { DuelFx } from './DuelFx'
+import { Weapon, weaponFor } from '../game/weapons'
 import type { ClashLens } from '../game/clashMotion'
 import type { Soundtrack } from '../game/sound'
 import { BossLayer, BossWarning, GuardianOrbs, RaidPack } from './BossLayer'
@@ -266,10 +267,12 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, name, col
           <g transform={fighter?.cast ? 'translate(0 2) scale(1.06 .88)' : undefined}>
             <SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} />
           </g>
+          {/* Inside the sprite so it turns and bobs with the cat. */}
+          {fighter?.mode === 'pvp' && fighter.hp > 0 && <g transform="translate(11 0) rotate(28)">
+            <Weapon id={weaponFor(fighter.weapon, KITS[fighter.skin ?? 0].role)}/>
+          </g>}
         </g>
       </g>
-      {fighter?.mode === 'pvp' && fighter.hp > 0 && KITS[fighter.skin ?? 0].role !== 'Mage' &&
-        <g transform="translate(14 -2) rotate(28)" pointerEvents="none"><Sword color={roleLight[KITS[fighter.skin ?? 0].role]}/></g>}
       {fighter?.cast && <ChargePose cinematic={!!shotAspect} cast={fighter.cast} skin={fighter.skin ?? skin} />}
       <g className={shotAspect ? 'ult-labels' : undefined}>
         {name && <NameLabel name={name} tag={{ color, underline }} bold={bold} />}

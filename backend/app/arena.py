@@ -27,7 +27,7 @@ PVP_BLADE_RANGE = 80
 PVP_LIFESTEAL = 8
 DASH_SLASH_DAMAGE = 8
 DASH_SLASH_REACH = 34
-CLASH_PUSH = 90
+CLASH_PUSH = 55
 MOVES = ("slap", "slipper", "meme", "block", "dodge", "ultimate")
 SPAWNS = ((178, 345), (400, 360), (638, 345), (205, 235), (600, 342))
 
@@ -46,6 +46,7 @@ class Fighter:
     down_until: float = 0.0
     shield_until: float = 0.0
     skin: int = 0
+    weapon: int = -1
     dash_spent: bool = False
     cast: dict | None = None
     pending: dict | None = None
@@ -84,7 +85,7 @@ def _remaining(deadline: float, now: float) -> int:
 def fighter_wire(f: Fighter, now: float) -> dict:
     return {
         "hp": f.hp, "maxHp": f.max_hp,
-        "skin": f.skin,
+        "skin": f.skin, "weapon": f.weapon,
         "dashes": 0 if f.cooldowns.get("dodge", 0) > now else 1 if f.dash_spent else 2,
         "cast": {"origin": f.cast["origin"], "destination": f.cast["destination"],
                  "remainingMs": _remaining(f.cast["deadline"], now)} if f.cast else None,

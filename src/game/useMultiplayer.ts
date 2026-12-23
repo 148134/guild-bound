@@ -8,6 +8,7 @@ import type { EmoteId } from './emotes'
 import { useEmotes } from './useEmotes'
 import { decodeEvent } from './neighborhood'
 import type { EventClaim, EventState } from './neighborhood'
+import { savedWeapon } from './weapons'
 import { activeClash, clashAction, isArena, decodeArena, decodeArenaEffect } from './arena'
 import type { ArenaEffect, ArenaMode, ArenaMove, ArenaState } from './arena'
 
@@ -390,7 +391,7 @@ export function useMultiplayer(
   const joinArena = useCallback((join: boolean, mode: ArenaMode = 'pvp', avatar?: number) => {
     const w = wsRef.current
     if (!isArena(roomId) || scope !== roomId || !arena || !w || w.readyState !== WebSocket.OPEN) return false
-    w.send(JSON.stringify({ type: 'arena_join', join, mode, skin: avatar }))
+    w.send(JSON.stringify({ type: 'arena_join', join, mode, skin: avatar, weapon: savedWeapon() }))
     return true
   }, [roomId, scope, arena])
 
