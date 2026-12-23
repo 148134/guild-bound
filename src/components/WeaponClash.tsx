@@ -1,7 +1,7 @@
 import { memo, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
-import { clashFrame, RETURN_MS } from '../game/clashMotion'
+import { chaosLens, clashFrame, RETURN_MS } from '../game/clashMotion'
 import type { Approach, ClashLens, ClashMotion, ClashPose } from '../game/clashMotion'
 import type { Soundtrack } from '../game/sound'
 import { isBoss, KITS, roleLight } from '../game/arena'
@@ -238,9 +238,11 @@ function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio, boss,
     lens.current = {
       x: x + (duel ? (scene.left.x+scene.right.x)*.42 : m.contactX*.65),
       y: y - m.height*.28, zoom: m.zoom, kickX: m.kickX, kickY: m.kickY,
+      // Guardian fights keep the calmer camera.
+      ...(duel && chaosLens(m, scene.left, scene.right)),
     }
     return () => { lens.current = null }
-  }, [playing, local, scene, lens, m, x, y])
+  }, [playing, local, duel, scene, lens, m, x, y])
 
   const role = (id: string) => isBoss(id) ? 'Guardian' : KITS[fighters[id]?.skin ?? 0].role
   const stance = (id: string, sign: number) => {

@@ -28,7 +28,7 @@ export function clashMotion(elapsed: number, duel: boolean, firstSide: number, r
   const side = duel && beat % 2 ? -firstSide : firstSide
   const variant = (beat + round - 1) % 3
   const arc = unit((t - 52) / 284)
-  const rush = unit((t - RUSH_MS) / (RETURN_MS - RUSH_MS))
+  const rush = unit((t - RUSH_MS) / (RETURN_MS - RUSH_MS || 1))
   const landing = ease((t - 298) / 65) * (1 - ease((t - 369) / 65))
   const separation = (1 - (1-arc)**2) * (1-rush*rush)
   const distance = separation * ((duel ? 200 : 120) + 8 * variant)
@@ -103,4 +103,31 @@ export function clashPose(m: ClashMotion, sign: number, from?: Approach): ClashP
 export function clashFrame(elapsed: number, duel: boolean, side: number, round: number, from?: Approach) {
   const motion = clashMotion(elapsed, duel, side, round, from)
   return { motion, left: clashPose(motion, -1, from), right: clashPose(motion, 1, from) }
+}
+
+// Duel camera: snap-zoom between hits instead of easing. Each row is
+// [time in the cycle, zoom, focus], where focus -1/1 whips onto one cat.
+const PUNCHES = [
+  [0, 1.95, 0], [110, 1.1, 0], [200, 1.5, 1], [RETURN_MS, 2.15, 0], [400, 1.05, 0],
+  [500, 1.75, -1], [640, 1, 0], [880, 1.6, 1], [1010, 1.05, 0], [1250, 1.7, -1],
+  [1370, 1.15, 0], [1600, 1.55, 1], [1730, 1.05, 0], [COUNTER_MS, 2.2, 0],
+  [2000, 1.1, 0], [2180, 1.75, -1], [2300, 1.15, 0], [2550, 1.6, 1], [2700, 1.1, 0],
+] as const
+const SNAP_MS = 55
+
+export function chaosLens(m: ClashMotion, left: ClashPose, right: ClashPose) {
+  let i = PUNCHES.length - 1
+  while (PUNCHES[i][0] > m.t) i--
+  const [at, zoom, focus] = PUNCHES[i]
+  // The very first hit cuts straight in from the resting camera.
+  const [, fromZoom, fromFocus] = PUNCHES[i ? i-1 : PUNCHES.length-1]
+  const prior = m.beat || i ? fromZoom : 1
+  const snap = 1 - (1 - unit((m.t-at) / SNAP_MS))**3
+  const aim = (f: number) => f < 0 ? left.x - m.contactX : f > 0 ? right.x - m.contactX : 0
+  const shake = (1 - unit((m.t-at) / 190))**2 * (zoom > 1.4 ? 13 : 6)
+  return {
+    zoom: prior + (zoom-prior)*snap,
+    kickX: aim(fromFocus) + (aim(focus)-aim(fromFocus))*snap + Math.sin(m.t*.19)*shake,
+    kickY: Math.cos(m.t*.23)*shake*.7,
+  }
 }
