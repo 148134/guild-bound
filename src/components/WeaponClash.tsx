@@ -1,7 +1,7 @@
 import { memo, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
-import { chaosLens, clashFrame, RETURN_MS } from '../game/clashMotion'
+import { chaosLens, clashFrame, COUNTER_MS, RETURN_MS } from '../game/clashMotion'
 import type { Approach, ClashLens, ClashMotion, ClashPose } from '../game/clashMotion'
 import type { Soundtrack } from '../game/sound'
 import { isBoss, KITS, roleLight } from '../game/arena'
@@ -108,6 +108,63 @@ function Impact({ motion: m, ac, bc }: { motion: ClashMotion; ac: string; bc: st
       <path fill="white" d="M-112 0-5-3 2-47 5-3 126 0 4 4-2 49-4 3Z"/>
     </g>
   </g>
+}
+
+// Flat hand-drawn style flashes for PvP duels. Plain paths only (no filters or
+// gradients) so they stay cheap, and each is gone within a few hundred ms.
+// [start in the cycle, length, kind, angle]
+const FLASHES = [
+  [0, 260, 'burst', 0], [0, 300, 'slash', -20], [180, 260, 'slash', 150],
+  [300, 320, 'burst', 20], [300, 420, 'rings', 0], [320, 300, 'blade', -35],
+  [520, 280, 'slash', 35], [700, 360, 'dots', 0], [950, 260, 'slash', 190],
+  [1100, 340, 'stars', 0], [1350, 280, 'blade', 80], [1500, 260, 'slash', -10],
+  [COUNTER_MS, 320, 'burst', 40], [COUNTER_MS, 420, 'rings', 0], [1950, 520, 'storm', 0],
+  [2450, 280, 'slash', 160], [2650, 340, 'dots', 0], [2800, 200, 'blade', 25],
+] as const
+const needle = 'M-150 0 0-9 150 0 0 9Z'
+const spikes = 'M0-66 7-20 38-48 21-13 72-18 25 2 58 30 17 17 22 62 2 22-24 50-17 15-70 22-26-1-56-34-18-15-30-52-8-17Z'
+
+function Flashes({ motion: m, ac, bc }: { motion: ClashMotion; ac: string; bc: string }) {
+  return <g>{FLASHES.map(([at, length, kind, angle], i) => {
+    const k = (m.t - at) / length
+    if (k < 0 || k >= 1) return null
+    const color = (i + m.beat) % 2 ? ac : bc
+    const out = 1 - (1-k)**3
+    const fade = 1 - k*k
+    const key = i
+    if (kind === 'slash') return <g key={key} opacity={fade} transform={`rotate(${angle + 90*out}) scale(${.8 + .5*out})`}>
+      <path fill={color} opacity=".75" d="M-20-70C55-62 88 8 34 66 62 8 36-42-20-70Z"/>
+      <path fill="#fff" d="M-8-66C52-52 76 4 40 56 56 6 32-40-8-66Z"/>
+    </g>
+    if (kind === 'burst') return <g key={key} opacity={fade} transform={`rotate(${angle + 14*k}) scale(${.45 + .85*out})`}>
+      <path fill={color} d={spikes}/>
+      <path fill="#fff" d={spikes} transform="rotate(23) scale(.45)"/>
+    </g>
+    if (kind === 'blade') return <g key={key} opacity={fade} transform={`rotate(${angle}) scale(${.4 + .8*out} ${1.6 - 1.4*k})`}>
+      <path fill={color} d={needle}/>
+      <path fill="#fff" d={needle} transform="scale(.6 .35)"/>
+    </g>
+    if (kind === 'rings') return <g key={key} fill="none" stroke={color} opacity={.55*fade}>
+      {[1, .68, .4].map(r => <circle key={r} r={150*out*r} strokeWidth={14*r*fade}/>)}
+    </g>
+    if (kind === 'dots') return <g key={key} fill={color} opacity={fade}>
+      {Array.from({ length: 11 }, (_, n) => <circle key={n} r={5 - n%3}
+        cx={Math.cos(Math.PI*(1 + n/10))*(40 + 70*out)} cy={Math.sin(Math.PI*(1 + n/10))*(34 + 58*out) + 28*k*k}/>)}
+    </g>
+    if (kind === 'stars') return <g key={key} fill="#fff" opacity={.7*fade}>
+      {[[-92,-42],[-30,-76],[48,-64],[96,-24]].map(([x, y], n) => <path key={n}
+        transform={`translate(${x} ${y}) rotate(${200*out + n*31}) scale(${.5 + .6*out})`}
+        d="M0-22 5-5 22 0 5 5 0 22-5 5-22 0-5-5Z"/>)}
+    </g>
+    // storm: needles piling across the screen after the counter.
+    return <g key={key} opacity={Math.min(1, 4*(1-k))}>
+      {Array.from({ length: 9 }, (_, n) => {
+        const grow = Math.max(0, Math.min(1, (k*520 - n*28) / 90))
+        return grow > 0 && <path key={n} fill={n%3 ? color : '#fff'} opacity=".8" d={needle}
+          transform={`translate(${(n*71)%160 - 80} ${(n*47)%90 - 45}) rotate(${n*67 + 18}) scale(${1.3*grow} ${.9 - .4*k})`}/>
+      })}
+    </g>
+  })}</g>
 }
 
 type Track = { round: number; start: number; side: number; from?: Approach }
@@ -289,6 +346,7 @@ function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio, boss,
           </g>
         </g>
         {playing && <Impact motion={m} ac={roleLight[first]} bc={roleLight[second]} />}
+        {playing && duel && !m.closing && <Flashes motion={m} ac={roleLight[first]} bc={roleLight[second]} />}
       </g>}
     </g>
   </g>
