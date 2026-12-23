@@ -476,9 +476,9 @@ async def multiplayer(websocket: WebSocket, room_id: str):
                 continue
             if type(packet.get("outfit")) is int and 0 <= packet["outfit"] <= 2:
                 player.outfit = packet["outfit"]
-            if type(packet.get("weapon")) is int and -1 <= packet["weapon"] < 12:
+            if type(packet.get("weapon")) is int and -1 <= packet["weapon"] < 18:
                 player.weapon = packet["weapon"]
-            if type(packet.get("shield")) is int and -1 <= packet["shield"] < 6:
+            if type(packet.get("shield")) is int and -1 <= packet["shield"] < 9:
                 player.shield = packet["shield"]
             if (player.fighter.mode == "roam" and type(packet.get("skin")) is int
                     and 0 <= packet["skin"] < SKIN_COUNT and player.skin != packet["skin"]):

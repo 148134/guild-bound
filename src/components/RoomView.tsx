@@ -259,7 +259,7 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, weapon, s
   // Stable ref callback: re-rendering (e.g. a new popup) must not detach/re-attach the node and reset its walk cycle.
   const setRef = useCallback((el: SVGGElement | null) => register(id, el), [register, id])
   return (
-    <g ref={setRef}>
+    <g ref={setRef} data-cat={id}>
       {shotAspect && <UltimateBackdrop skin={fighter?.skin ?? skin} aspect={shotAspect} />}
       <ellipse cy={PLAYER_RADIUS - 2} rx={PLAYER_RADIUS} ry={5} fill="rgba(0,0,0,0.35)" />
       {fighter && (fighter.blockUntil > arenaNow || fighter.shieldUntil > arenaNow || fighter.dodgeUntil > arenaNow) && (

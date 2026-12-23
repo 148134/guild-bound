@@ -1,3 +1,4 @@
+import { SkinShape } from './SkinShape'
 import { useEffect, useState } from 'react'
 import type { RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
@@ -85,6 +86,39 @@ function Exchange({ t, seed, a, b }: { t: number; seed: number; a: string; b: st
   </g>
 }
 
+// Impacts land with the glint flashes; between them the cats are too fast to see.
+const IMPACTS = [0, 620, 1220]
+const VANISH_MS = 1410
+const PASS_ANGLE = [0, 2.35, -.8]
+type Spot = { x: number; y: number }
+
+/** Where one duelist's shadow is, or null while it is moving too fast to see. side is 1 or -1. */
+function shadowAt(t: number, side: number, mid: Spot, end: Spot) {
+  for (const [n, hit] of IMPACTS.entries()) {
+    const k = t - hit
+    if (k < -150 || k >= 190) continue
+    const dx = -side * Math.cos(PASS_ANGLE[n]), dy = -side * Math.sin(PASS_ANGLE[n]) * .6
+    if (n === 2 && k > 0) { // thrown clear, to where the server put them
+      const u = ease(k / 190)
+      return { x: mid.x + (end.x - mid.x) * u, y: mid.y + (end.y - mid.y) * u, dx: Math.sign(end.x - mid.x), dy: 0 }
+    }
+    const away = k < 0 ? 12 - k / 150 * 100 : 12 + ease(k / 190) * 90
+    return { x: mid.x + dx * away, y: mid.y + dy * away, dx: k < 0 ? -dx : dx, dy: k < 0 ? -dy : dy }
+  }
+  return null
+}
+
+function Shadows({ t, skin, side, mid, end, color }: { t: number; skin: number; side: number; mid: Spot; end: Spot; color: string }) {
+  return <>{[70, 35, 0].map(lag => {
+    const at = shadowAt(t - lag, side, mid, end)
+    if (!at) return null
+    return <g key={lag} transform={`translate(${at.x} ${at.y})`} opacity={lag ? .45 - lag / 250 : 1}>
+      {!lag && <path d={`M0-6L${-at.dx * 75} ${-6 - at.dy * 75}`} stroke={color} strokeWidth="7" strokeLinecap="round" opacity=".55"/>}
+      <g style={{ filter: 'brightness(0)' }}><SkinShape skin={skin} dir={{ x: at.dx < 0 ? -1 : 1, y: 0 }}/></g>
+    </g>
+  })}</>
+}
+
 type Props = { effect: ArenaEffect; myId: string | null; lens: RefObject<ClashLens | null> }
 
 export function DuelFx({ effect: e, myId, lens }: Props) {
@@ -123,7 +157,16 @@ export function DuelFx({ effect: e, myId, lens }: Props) {
   if (e.slash) return <g pointerEvents="none" transform={`translate(${e.destination.x} ${e.destination.y - 14}) scale(${face} 1)`}>
     <Slash sheet="basic" anim="slash" t={age} scale={2}/>
   </g>
-  if (clash) return <g pointerEvents="none" transform={`translate(${x} ${y})`}>
+  if (clash) {
+    const mid = { x, y: y + 17 }
+    const end = (id: string | null | undefined, from: Spot) => (id && e.pushes?.[id]) || from
+    // Hide the real cats (my own is drawn under the key "me") while their shadows fight.
+    const hidden = [e.attacker, e.target].map(id => `[data-cat="${CSS.escape(id === myId ? 'me' : id ?? '')}"]`)
+    return <g pointerEvents="none">
+    {age < VANISH_MS && <style>{`${hidden.join(',')}{opacity:0}`}</style>}
+    <Shadows t={age} skin={skin} side={1} mid={mid} end={end(e.attacker, e.origin)} color={roleLight[KITS[skin].role]}/>
+    <Shadows t={age} skin={foe} side={-1} mid={mid} end={end(e.target, e.destination)} color={roleLight[KITS[foe].role]}/>
+    <g transform={`translate(${x} ${y})`}>
     <g transform={`scale(${face} 1)`}>
       <Slash sheet={sheet(skin)} anim="slash-cross" t={age - 1220} scale={1}/>
       <g transform="scale(-1 1)"><Slash sheet={sheet(foe)} anim="slash-cross" t={age - 1220} scale={1}/></g>
@@ -133,6 +176,8 @@ export function DuelFx({ effect: e, myId, lens }: Props) {
     </g>
     <Exchange t={age} seed={e.id} a={roleLight[KITS[skin].role]} b={roleLight[KITS[foe].role]}/>
   </g>
+  </g>
+  }
   if (e.outcome !== 'windup' && e.outcome !== 'miss') return null
   return <g pointerEvents="none" transform={`translate(${e.origin.x + 28*face} ${e.origin.y - 14}) scale(${face} 1)`}>
     <Slash sheet={sheet(skin)} anim={swingAnim(skin, e.id)} t={age} scale={2}/>

@@ -2,9 +2,28 @@
 export const WEAPONS = [
   'Iron blade', 'Gold saber', 'Frost edge', 'Crimson fang', 'Katana', 'Great slab',
   'Ember staff', 'Moon staff', 'Frost staff', 'Leaf staff', 'Sun staff', 'Void staff',
+  'Voidfang', 'Sunsteel', 'Cinderblade', 'Abyss scepter', 'Solar scepter', 'Glacier scepter',
 ] as const
 
 const OUT = '#1b1230'
+// The player's own animated art: three idle poses side by side per strip.
+// [file, pose width, height, where the plain item starts and ends (fractions of height)]
+type Art = readonly [string, number, number, number, number]
+const WEAPON_ART: Art[] = [
+  ['blade-void', 94, 144, 0, 1], ['blade-sun', 88, 144, .069, .993], ['blade-ember', 85, 144, .057, .986],
+  ['staff-void', 84, 144, .069, .993], ['staff-sun', 85, 144, .063, .99], ['staff-frost', 84, 144, .056, .986],
+]
+const SHIELD_ANIMATED: Art[] = [['shield-void', 66, 96, .108, .995], ['shield-wing', 78, 96, .087, .966], ['shield-ember', 69, 96, .115, .938]]
+
+/** One animated item, its plain shape spanning from `from` down to `to`. */
+function Idle({ art: [file, w, h, top, bottom], from, to }: { art: Art; from: number; to: number }) {
+  const scale = (to - from) / ((bottom - top) * h)
+  return <svg x={-w * scale / 2} y={from - top * h * scale} width={w * scale} height={h * scale} viewBox={`0 0 ${w} ${h}`} overflow="hidden">
+    <image href={`${import.meta.env.BASE_URL}fx/gear/${file}.png`} width={w * 3} height={h}>
+      <animate attributeName="x" values={`0;${-w};${-2 * w};${-w}`} dur="1.4s" calcMode="discrete" repeatCount="indefinite"/>
+    </image>
+  </svg>
+}
 // [blade, shine, hilt]
 const SWORDS = [
   ['#c9d3e3', '#fff', '#8a5a34'], ['#ffd45c', '#fff3bd', '#a8452f'], ['#63e6ff', '#e6fdff', '#2c6f9e'],
@@ -22,6 +41,7 @@ const HEADS = [
 ]
 
 export function Weapon({ id }: { id: number }) {
+  if (id >= 12) return <Idle art={WEAPON_ART[id - 12]} from={-38} to={8}/>
   if (id < SWORDS.length) {
     const [blade, shine, hilt] = SWORDS[id]
     return <g stroke={OUT} strokeWidth="1.2" shapeRendering="crispEdges">
@@ -55,7 +75,7 @@ export function weaponFor(choice: number | undefined, role: string) {
   return role === 'Mage' ? SWORDS.length : role === 'Tank' ? 5 : role === 'Healer' ? 9 : 0
 }
 
-export const SHIELDS = ['Oak buckler', 'Steel kite', 'Tide guard', 'Thorn ward', 'Sunburst', 'Night tower'] as const
+export const SHIELDS = ['Oak buckler', 'Steel kite', 'Tide guard', 'Thorn ward', 'Sunburst', 'Night tower', 'Void aegis', 'Seraph guard', 'Ember bulwark'] as const
 // [outline shape, face, trim, emblem, emblem color]
 const SHIELD_ART = [
   ['M0-11A11 11 0 1 1 0 11A11 11 0 1 1 0-11Z', '#9a6433', '#d9a86a', 'M0-4A4 4 0 1 1 0 4A4 4 0 1 1 0-4Z', '#c9d3e3'],
@@ -67,6 +87,7 @@ const SHIELD_ART = [
 ] as const
 
 export function Shield({ id }: { id: number }) {
+  if (id >= 6) return <Idle art={SHIELD_ANIMATED[id - 6]} from={-13} to={13}/>
   const [shape, face, trim, emblem, mark] = SHIELD_ART[id]
   return <g shapeRendering="crispEdges">
     <path d={shape} fill={face} stroke={OUT} strokeWidth="3.2" strokeLinejoin="round"/>
