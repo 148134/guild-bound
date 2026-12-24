@@ -3,7 +3,7 @@ import type { RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import { KITS } from '../game/arena'
 import { SHIELD_COLOR, shieldFor, WEAPON_COLOR, weaponFor } from '../game/weapons'
-import sheets from '../game/slashSheets.json'
+import { isArt, preloadArt, strip } from '../game/pixelFx'
 import type { ArenaEffect } from '../game/arena'
 import type { ClashLens } from '../game/clashMotion'
 
@@ -13,16 +13,24 @@ const WEAPON_SKILL: Record<number, string> = { 12: 'blade-void', 13: 'blade-sun'
 const SHIELD_SKILL: Record<number, string> = { 6: 'shield-void', 7: 'shield-wing', 8: 'shield-ember' }
 export type Gear = { weapon?: number; shield?: number }
 
-// Decode the art before the first fight needs it.
-if (typeof Image === 'function') for (const name of [...Object.values(WEAPON_SKILL), ...Object.values(SHIELD_SKILL),
-  ...[0, 1, 2, 3].flatMap(n => [`book-${n}-heal`, `book-${n}-cast`])]) new Image().src = `${import.meta.env.BASE_URL}fx/skills/${name}.png`
+if (typeof document !== 'undefined') preloadArt()
 
-/** A legendary burst: swells out of the impact, turns a little, and fades. */
+const SKILL_MS = 900
+
+/** One frame of a baked PixelFX strip, centred on 0,0 with its longer side `size` wide. */
+function Art({ name, k, size }: { name: string | undefined; k: number; size: number }) {
+  if (!name || !isArt(name) || k < 0 || k >= 1) return null
+  const { url, frames, w, h } = strip(name)
+  const scale = size / Math.max(w, h), frame = Math.floor(k * frames)
+  return <svg x={-w * scale / 2} y={-h * scale / 2} width={w * scale} height={h * scale} viewBox={`${frame * w} 0 ${w} ${h}`}>
+    <image href={url} width={w * frames} height={h} style={{ imageRendering: 'pixelated' }}/>
+  </svg>
+}
+
+/** A legendary burst: plays its effect through, fading at the end. */
 function Skill({ name, t, size = 100 }: { name: string | undefined; t: number; size?: number }) {
-  if (!name || t < 0 || t >= 620) return null
-  const k = t / 620, grow = size * (.55 + .55 * ease(k * 2.2))
-  return <image href={`${import.meta.env.BASE_URL}fx/skills/${name}.png`} x={-grow / 2} y={-grow / 2} width={grow} height={grow}
-    opacity={Math.min(1, (1 - k) * 2.5)} transform={`rotate(${-14 + 28 * k})`}/>
+  const k = t / SKILL_MS
+  return <g opacity={Math.max(0, Math.min(1, (1 - k) * 4))}><Art name={name} k={k} size={size}/></g>
 }
 
 /** A streak that follows a boosted cat, read off wherever it is currently drawn. */
@@ -51,22 +59,8 @@ export function Trail({ id, from, until, color }: { id: string; from: number; un
     <polyline stroke="#fff" strokeWidth="7" opacity=".9"/>
   </g>
 }
-type Sheet = keyof typeof sheets
-
 // Half the particles and redraws of the first version, which lagged phones and PCs.
 const fewer = (n: number) => Math.ceil(n / 2)
-
-/** One pass of a pixel slash from the sheet, centred on 0,0 and facing right. */
-function Slash({ sheet, anim, t, scale = 1 }: { sheet: Sheet; anim: string; t: number; scale?: number }) {
-  const { size, anims } = sheets[sheet]
-  if (t < 0) return null
-  let left = t
-  const frame = (anims as unknown as Record<string, number[][]>)[anim].find(f => (left -= f[2]) < 0)
-  if (!frame) return null
-  return <svg x={-40*scale} y={-32*scale} width={80*scale} height={64*scale} viewBox={`${frame[0]} ${frame[1]} 80 64`}>
-    <image href={`${import.meta.env.BASE_URL}fx/slash/${sheet}.png`} width={size[0]} height={size[1]} style={{ imageRendering: 'pixelated' }}/>
-  </svg>
-}
 
 const CLASH_LIFE = 1900
 const ease = (v: number) => 1 - (1 - Math.max(0, Math.min(1, v))) ** 3
@@ -184,7 +178,7 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
     const role = KITS[skin].role
     return role === 'Tank' ? SHIELD_SKILL[shieldFor(gear(id).shield, role)] : WEAPON_SKILL[weaponFor(gear(id).weapon, role)]
   }
-  const life = clash ? CLASH_LIFE : LIFE
+  const life = clash ? CLASH_LIFE : e.slash ? LIFE : SKILL_MS
   const local = !!myId && (e.attacker === myId || e.target === myId)
   const x = (e.origin.x + e.destination.x) / 2, y = (e.origin.y + e.destination.y) / 2 - 17
 
@@ -215,7 +209,7 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
   const skin = e.skin ?? 0, foe = e.foeSkin ?? skin
   const mine = colorOf(e.attacker, skin), theirs = colorOf(e.target, foe)
   if (e.slash) return <g pointerEvents="none" transform={`translate(${e.destination.x} ${e.destination.y - 14}) scale(${face} 1)`}>
-    <Slash sheet="basic" anim="slash" t={age} scale={2}/>
+    <Art name="slash" k={age / 480} size={130}/>
   </g>
   if (clash) {
     const mid = { x, y: y + 17 }
