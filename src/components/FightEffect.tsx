@@ -328,7 +328,7 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   } else if (e.outcome === 'recoil') {
     add('emp-blast',impact,190,0,false,520)
     add('smoke-bomb',impact,140,90,false,620)
-  } else if (e.outcome === 'windup') {
+  } else if (e.outcome === 'windup' && !e.duel) {
     add('charge-up',origin,72,0,true,270)
   } else if (e.outcome === 'heal') {
     add(e.heal ? 'respawn-beam' : 'divine-shield',target,110,0,false,780)

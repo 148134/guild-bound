@@ -98,12 +98,6 @@ function Slash({ sheet, anim, t, scale = 1, tint }: { sheet: Sheet; anim: string
   </svg>
 }
 
-function swingAnim(skin: number, id: number) {
-  const role = KITS[skin].role
-  return role === 'Tank' ? 'slash-cleave' : role === 'Mage' ? 'slash-arc' : role === 'Healer' ? 'slash-sweep'
-    : id % 2 ? 'slash-diag' : 'slash-uppercut'
-}
-
 const CLASH_LIFE = 1900
 const ease = (v: number) => 1 - (1 - Math.max(0, Math.min(1, v))) ** 3
 // Stable pseudo-random so every frame of one clash draws the same streaks.
@@ -293,7 +287,6 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
   if (e.outcome !== 'windup' && e.outcome !== 'miss') return null
   const k = Math.min(1, age / LIFE)
   return <g pointerEvents="none" transform={`translate(${e.origin.x + 28*face} ${e.origin.y - 14}) scale(${face} 1)`}>
-    <Slash sheet={sheet(skin)} anim={swingAnim(skin, e.id)} t={age} scale={2} tint={mine}/>
     {e.flewFrom && <path d={`M0 0L${(e.flewFrom.x - e.origin.x) * face - 28} ${e.flewFrom.y - e.origin.y}`}
       stroke={mine} strokeWidth={14 * (1 - k)} strokeLinecap="round" opacity={.8 * (1 - k)}/>}
   </g>
