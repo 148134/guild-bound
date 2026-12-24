@@ -7,7 +7,7 @@ import { PLAYER_SPEED } from './game/constants'
 import { useField } from './game/field'
 import { FieldBar } from './components/Meadow'
 import { clampToBounds, findInteractable, stepMove } from './game/physics'
-import { rooms, START_ROOM_ID } from './game/rooms'
+import { rooms, START_ROOM_ID, commonsWithMarket, MARKET_ID } from './game/rooms'
 import type { DoorDef, Nearby, Vec } from './game/types'
 import { useGameLoop } from './game/useGameLoop'
 import { useMultiplayer } from './game/useMultiplayer'
@@ -29,7 +29,7 @@ import { Joystick } from './components/Joystick'
 import { useVoice } from './game/useVoice'
 import { VoiceControls } from './components/VoiceControls'
 import { useGameState } from './game/useGameState'
-import { guestLook, save as saveGuest } from './market/guest'
+import { Market } from './market/Market'
 import { NameGate } from './components/NameGate'
 import type { Profile } from './components/NameGate'
 
@@ -64,16 +64,12 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
 
 export default function App() {
   const audio = useSoundtrack()
-  const [look, setLook] = useState(guestLook)
-  const updateProfile = (next: Profile) => {
-    const updated = { ...look, ...next }
-    saveGuest('look', updated)
-    setLook(updated)
-  }
-  return <Game audio={audio} initialRoom={START_ROOM_ID} profile={look} save={updateProfile} />
+  return <Market audio={audio} campus={(profile, save, back) => (
+    <Game audio={audio} initialRoom={START_ROOM_ID} profile={profile} save={save} back={back} />
+  )} />
 }
 
-function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile: Profile; save: (p: Profile)=>void; initialRoom: string }) {
+function Game({ profile, save, audio, initialRoom, back }: { back: () => void; audio:Soundtrack; profile: Profile; save: (p: Profile)=>void; initialRoom: string }) {
   const {name,skin,outfit,saveSkin}=profile
   const phone = usePhoneLayout()
   const [hudHidden, setHudHidden] = useState(false)
@@ -132,7 +128,7 @@ function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile
   const huntRef = useRef<Hunt | null>(null)
   const keeper = useRef<SVGGElement>(null)
   const [phase, setPhase] = useState<'free' | 'intro' | 'running' | 'caught' | 'dawn'>('free')
-  const roomFor = (id: string) => rooms[id]
+  const roomFor = (id: string) => phase === 'free' && !fighter && id === START_ROOM_ID ? commonsWithMarket : rooms[id]
   const room = roomFor(roomId)
   const field = useField(room, name, skin, phase==='free' && !fighter, posRef, dirRef, targetRef, fieldRef, attackField)
   const [seconds, setSeconds] = useState(NIGHT)
@@ -279,7 +275,8 @@ function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile
   }
 
   const enterDoor = (door: DoorDef) => {
-    travelTo(door.to)
+    if (door.to.roomId === MARKET_ID) back()
+    else travelTo(door.to)
   }
 
   const selectLocation = (destination: string) => {
@@ -450,7 +447,8 @@ function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile
   const travel = (
     <select className="btn btn-small campus-travel" aria-label="Travel to campus location"
       disabled={phase !== 'free' || transitioning || !!fighter || !!wardrobe}
-      value={roomId} onChange={e => { selectLocation(e.target.value); e.currentTarget.blur() }}>
+      value={roomId} onChange={e => { if (e.target.value === MARKET_ID) back(); else selectLocation(e.target.value); e.currentTarget.blur() }}>
+      <option value={MARKET_ID}>Guild Market</option>
       {Object.values(rooms).map(place => <option key={place.id} value={place.id}>{place.name.replace('UMTC · ', '')}</option>)}
     </select>
   )

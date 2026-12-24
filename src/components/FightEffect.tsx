@@ -251,30 +251,18 @@ function PixelBurst({ name, at, size = 112, delay = 0, flip = false, duration }:
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     let raf = 0
     let last = -1
-    let lastAlpha = ''
-    let shown = false
     const tick = (now: number) => {
       const elapsed = now - started
-      if (elapsed > ms) {
-        if (shown) root.current?.setAttribute('visibility', 'hidden')
-        return
-      }
+      if (elapsed > ms) { root.current?.setAttribute('visibility', 'hidden'); return }
       if (elapsed >= 0) {
         const t = Math.max(0, Math.min(1, elapsed / ms))
         const frame = reduced ? 5 : Math.min(FRAMES - 1, Math.floor(t * FRAMES))
         if (frame !== last) {
           img.current?.setAttribute('x', String(-frame * TILE))
           last = frame
-          const alpha = Math.min(1, (1 - t) * 5).toFixed(2)
-          if (alpha !== lastAlpha) {
-            root.current?.setAttribute('opacity', alpha)
-            lastAlpha = alpha
-          }
         }
-        if (!shown) {
-          root.current?.setAttribute('visibility', 'visible')
-          shown = true
-        }
+        root.current?.setAttribute('visibility', 'visible')
+        root.current?.setAttribute('opacity', String(Math.min(1, (1 - t) * 5)))
       }
       raf = requestAnimationFrame(tick)
     }
@@ -332,41 +320,38 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   const add = (name: FxName, at: Vec, size = 112, delay = 0, directional = false, duration?: number) => {
     bursts.push({ name, at, size, delay, flip: directional && flip, duration })
   }
-  const lowFx = typeof window !== 'undefined' && (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900)
   if (e.outcome === 'breakthrough') {
     add('double-slash',origin,210,0,true,430)
     add('crit-hit',impact,185,45,true,440)
-    if (!lowFx) {
-      add('plasma-explosion',target,225,90,false,620)
-      add('thunderclap',target,190,125,false,650)
-    }
+    add('plasma-explosion',target,225,90,false,620)
+    add('thunderclap',target,190,125,false,650)
   } else if (e.outcome === 'recoil') {
     add('emp-blast',impact,190,0,false,520)
-    if (!lowFx) add('smoke-bomb',impact,140,90,false,620)
+    add('smoke-bomb',impact,140,90,false,620)
   } else if (e.outcome === 'windup') {
     add('charge-up',origin,72,0,true,270)
   } else if (e.outcome === 'heal') {
     add(e.heal ? 'respawn-beam' : 'divine-shield',target,110,0,false,780)
-    if (!lowFx) add('spark-arc',impact,75,75,false,460)
+    add('spark-arc',impact,75,75,false,460)
   } else if (release) {
     if (e.move === 'blast') {
       add('ground-slam',origin,320,0,false,840)
-      if (!lowFx) add('plasma-explosion',origin,275,40,false,800)
+      add('plasma-explosion',origin,275,40,false,800)
       add('thunderclap',origin,245,130,false,940)
     } else if (kit?.ultimate.kind === 'beam') {
       add('mana-burst',origin,125,0,false,530)
       add('plasma-explosion',target,148,50,false,720)
     } else if (kit?.ultimate.kind === 'heaven') {
       add('thunderclap',impact,240,0,false,700)
-      if (!lowFx) add('spark-arc',impact,175,80,false,650)
+      add('spark-arc',impact,175,80,false,650)
       add('ground-slam',impact,220,120,false,770)
     } else if (kit?.ultimate.kind === 'meteor') {
       add(e.skin === 7 ? 'plasma-explosion' : 'ground-slam',target,176,0,false,630)
-      if (!lowFx) add('small-explosion',target,200,10,false,670)
+      add('small-explosion',target,200,10,false,670)
       add('firework-burst',target,230,110,false,800)
     } else if (kit?.ultimate.kind === 'bloom') {
       add('divine-shield',origin,195,0,false,920)
-      if (!lowFx) add('mana-burst',impact,116,60,false,640)
+      add('mana-burst',impact,116,60,false,640)
     } else if (kit?.ultimate.kind === 'earth') {
       add('ground-slam',origin,140,0,false,575)
     }
@@ -376,64 +361,57 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   } else if (e.attacker === BOSS_ID && !e.target) {
     // One visible cast per attack, independent of the number of players hit.
     add(e.move === 'slap' ? 'spin-slash' : 'charge-up',origin,220,0,false,690)
-    if (!lowFx) add(e.move === 'slap' ? 'ground-slam' : 'thunderclap',origin,245,90,false,900)
+    add(e.move === 'slap' ? 'ground-slam' : 'thunderclap',origin,245,90,false,900)
   } else if (isBoss(e.attacker) && e.outcome === 'hit') {
     add(e.move === 'slap' ? 'crit-hit' : 'zap-hit',impact,112,0,true,380)
   } else if (e.move === 'block') {
     add(choose(['force-field','divine-shield'],e.id),origin,110,0,false,720)
-    if (!lowFx) add('shield-block',origin,85,40,true,520)
+    add('shield-block',origin,85,40,true,520)
   } else if (e.move === 'dodge') {
     add('poof',origin,82,0,false,310)
-    if (!lowFx) add('heavy-landing',target,94,0,false,330)
+    add('heavy-landing',target,94,0,false,330)
   } else if (kit && (kit.role === 'Mage' || kit.role === 'Healer') && e.move === 'slap') {
-    if (!lowFx) {
-      add(kit.role === 'Mage' ? 'zap-hit' : 'mana-burst',target,92,105,false,390)
-      add('spark-arc',origin,72,0,true,300)
-    }
+    add('spark-arc',origin,72,0,true,300)
+    add(kit.role === 'Mage' ? 'zap-hit' : 'mana-burst',target,92,105,false,390)
   } else if (e.move === 'slap') {
-    if (!lowFx) {
-      add(choose(['claw-swipe','double-slash','uppercut','spin-slash'],e.id),origin,115,0,true)
-      if (e.outcome === 'hit') {
-        add(choose(['blunt-hit','crit-hit','hit-spark'],e.id),target,112,70,true)
-        if (e.id % 3 === 0) add('cartoon-pow',impact,105,80)
-      }
+    add(choose(['claw-swipe','double-slash','uppercut','spin-slash'],e.id),origin,115,0,true)
+    if (e.outcome === 'hit') {
+      add(choose(['blunt-hit','crit-hit','hit-spark'],e.id),target,112,70, true)
+      if (e.id % 3 === 0) add('cartoon-pow',impact,105,80)
     }
   } else if (e.move === 'slipper') {
-    if (!lowFx) add(kit?.role === 'Mage' ? 'charge-up' : 'ricochet',origin,95,0,true,450)
+    add(kit?.role === 'Mage' ? 'charge-up' : 'ricochet',origin,95,0,true,450)
     if (e.outcome === 'hit') {
       if (kit) add(kit.role === 'Mage' ? 'plasma-explosion' : kit.role === 'Healer' ? 'mana-burst'
-        : kit.role === 'Tank' ? 'ground-slam' : 'hit-spark',target,114,lowFx ? 120 : 210,false,520)
-      else add(choose(['small-explosion','dirt-explosion','ground-slam','heavy-landing'],e.id),target,128,lowFx ? 120 : 260,false,680)
-      if (!kit && !lowFx) add('cartoon-pow',impact,105,260)
+        : kit.role === 'Tank' ? 'ground-slam' : 'hit-spark',target,114,210,false,610)
+      else add(choose(['small-explosion','dirt-explosion','ground-slam','heavy-landing'],e.id),target,128,260,false,780)
+      if (!kit) add('cartoon-pow',impact,105,260)
     }
   } else if (e.move === 'meme') {
-    add(choose(['mana-burst','charge-up','thunderclap','spark-arc'],e.id),origin,118,0,false,640)
+    add(choose(['mana-burst','charge-up','thunderclap','spark-arc'],e.id),origin,118,0,false,720)
     if (e.outcome === 'hit') {
-      if (!lowFx) add(choose(['zap-hit','plasma-explosion','emp-blast','time-stop','frost-nova','snowflake-burst','implosion'],e.id),impact,125,100)
-      add('stunned',target,94,155,false,820)
-      if (!lowFx && e.id % 2 === 0) add('exclamation',target,74,180,false,650)
+      add(choose(['zap-hit','plasma-explosion','emp-blast','time-stop','frost-nova','snowflake-burst','implosion'],e.id),impact,125,100)
+      add('stunned',target,94,155,false,920)
+      if (e.id % 2 === 0) add('exclamation',target,74,180,false,650)
     }
   }
   if (e.outcome === 'blocked') {
     add(choose(['parry','shield-block'],e.id),target,112,100,true)
-    if (!lowFx) add('hit-spark',target,85,100,true)
+    add('hit-spark',target,85,100,true)
   } else if (e.outcome === 'shield') {
     add('force-field',target,108,90,false,720)
-    if (!lowFx) add('respawn-beam',target,90,90,false,720)
+    add('respawn-beam',target,90,90,false,720)
   } else if (e.outcome === 'dodged') {
     add('poof',target,95,120,false,600)
   } else if (!release && e.outcome === 'miss' && e.move !== 'block' && e.move !== 'dodge') {
     add('poof',impact,75,160,false,470)
   }
   if (e.ko) {
-    add('firework-burst',impact,155,175,false,900)
-    if (!lowFx) {
-      add('confetti',origin,164,280,false,1050)
-      add('coin-drop',origin,90,290,false,850)
-      add('achievement',{x:origin.x,y:origin.y-76},100,360,false,900)
-    } else {
-      add('confetti',origin,150,240,false,900)
-    }
+    add('firework-burst',impact,155,175,false,950)
+    add('confetti',origin,164,280,false,1100)
+    add('coin-drop',origin,90,290,false,900)
+    // A celebratory badge, not an extra damage or score mechanic.
+    add('achievement',{x:origin.x,y:origin.y-76},100,360,false,950)
   }
   return <g pointerEvents="none" aria-hidden="true">
     {e.outcome === 'dash' && !reduced && <BlinkTrail effect={e} outfit={outfit}/>}

@@ -31,12 +31,8 @@ interface Tracked extends RemotePlayer {
 
 export type MultiplayerStatus = 'offline' | 'connecting' | 'online'
 
-/** e.g. wss://your-backend.onrender.com (no trailing slash). Defaults to same-origin server. */
-const WS_BASE: string =
-  import.meta.env.VITE_WS_URL ||
-  (typeof window !== 'undefined'
-    ? `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}`
-    : '')
+/** e.g. wss://your-backend.onrender.com (no trailing slash). Unset in production = multiplayer disabled. */
+const WS_BASE: string = import.meta.env.VITE_WS_URL ?? (import.meta.env.DEV ? 'ws://localhost:8000' : '')
 
 const SEND_INTERVAL_MS = 80 // ~12 Hz
 const LERP_RATE = 14 // higher = remote players catch up to their latest position faster

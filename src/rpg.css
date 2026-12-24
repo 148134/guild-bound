@@ -438,13 +438,6 @@
 [data-focus="far"] {
   filter: blur(2.6px);
 }
-@media (pointer: coarse) {
-  .grain-art,
-  [data-focus="soft"],
-  [data-focus="far"] {
-    filter: none;
-  }
-}
 .tree-art,
 .grain-art,
 .flap,

@@ -2,6 +2,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, use
 import type { MutableRefObject, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
+import { MARKET_ID } from '../game/rooms'
 import type { RemotePlayer } from '../game/useMultiplayer'
 import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
@@ -84,9 +85,6 @@ const ME = 'me'
 const POPUP_S = 1.2
 const MAX_POPUPS = 5
 const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const isLowFx = () =>
-  typeof window !== 'undefined' &&
-  (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900)
 
 interface Popup {
   id: number
@@ -376,8 +374,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         const active = skills.current
         active.push(fx)
         // Bound simultaneous spells in crowded rooms, keeping signature moves longest.
-        const maxSkills = isLowFx() ? 5 : 12
-        if (active.length > maxSkills) {
+        if (active.length > 12) {
           const basic = active.findIndex(f => f.event.move !== 'ultimate')
           active.splice(Math.max(0,basic),1)
         }
@@ -434,10 +431,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
       mapScale.current = Math.min(w / size.viewW, h / size.viewH)
       const canvas = canvasRef.current
       if (canvas && w && h) {
-        const low = isLowFx()
-        const maxW = low ? 960 : 1440, maxH = low ? 600 : 900
-        const maxDpr = low ? 1 : (window.devicePixelRatio || 1)
-        const ratio = Math.min(maxDpr, maxW/w, maxH/h)
+        const ratio = Math.min(window.devicePixelRatio || 1, 1440/w, 900/h)
         canvas.width = Math.round(w*ratio)
         canvas.height = Math.round(h*ratio)
       }
@@ -509,7 +503,6 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
     if (!scenery) return
     const paintTerrain = terrainLens(scenery, terrain, worldWidth, worldHeight)
     let lastPosition = ''
-    let lastBox = ''
     let held = { plane: camRef.current.y, vh: viewH }
     const apply = () => {
       const c = camRef.current
@@ -569,11 +562,8 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         if(!reduced) tree.setAttribute('transform',`translate(${(tx-x-vw/2)*.047} ${(ty-y-vh/2)*.034})`)
       })
       const box = `${x} ${y} ${vw} ${vh}`
-      if (box !== lastBox) {
-        lastBox = box
-        svgRef.current?.setAttribute('viewBox', box)
-        overlayRef.current?.setAttribute('viewBox', box)
-      }
+      svgRef.current?.setAttribute('viewBox', box)
+      overlayRef.current?.setAttribute('viewBox', box)
       return {x, y, w:vw, h:vh}
     }
     if (camRef.current.roomId !== room.id) {
@@ -582,11 +572,6 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
     apply()
     let raf = 0
     let last = performance.now()
-    let lastSkillPaint = 0
-    let lastOrderCheck = 0
-    const low = isLowFx()
-    const skillGap = low ? 33 : 0
-    const orderGap = low ? 90 : 0
     const tick = (now: number) => {
       const dt = Math.min((now - last) / 1000, 0.05)
       last = now
@@ -611,10 +596,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
       const focus = portrait?.focus ?? 0
       if (clock) svgRef.current?.style.setProperty('--ult-focus', String(focus))
       if (overlayRef.current) overlayRef.current.style.opacity = String(1-focus)
-      if (canvasRef.current && (now - lastSkillPaint >= skillGap || !skills.current.length)) {
-        lastSkillPaint = now
-        paintSkills(canvasRef.current, skills.current, view, now, reduced ? 1 : focus)
-      }
+      if (canvasRef.current) paintSkills(canvasRef.current, skills.current, view, now, reduced ? 1 : focus)
 
       for (const id of nodes.current.keys()) {
         const e = lookup(id)
@@ -644,10 +626,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         })
       }
       // Only re-render React when the draw order actually changes (someone walks past a prop or player).
-      if (now - lastOrderCheck >= orderGap) {
-        lastOrderCheck = now
-        if (computeOrderRef.current().join('|') !== renderedOrder.current) rerender()
-      }
+      if (computeOrderRef.current().join('|') !== renderedOrder.current) rerender()
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
@@ -694,18 +673,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
   const casts = Object.entries(arena?.fighters ?? {}).flatMap(([key, f]) =>
     f.cast ? [{key, cast:f.cast, skin:f.skin ?? 0}] : [])
   const boss = raiding ? arena?.boss : null
-  let bossHit: number | undefined
-  if (boss) {
-    for (let i = arenaEffects.length - 1; i >= 0; i--) {
-      if (arenaEffects[i].target === boss.id && arenaEffects[i].damage > 0) {
-        bossHit = arenaEffects[i].id
-        break
-      }
-    }
-  }
-  const lowFx = isLowFx()
-  const maxEffects = lowFx ? 6 : 16
-  const visibleEffects = arenaEffects.length > maxEffects ? arenaEffects.slice(-maxEffects) : arenaEffects
+  const bossHit = boss ? [...arenaEffects].reverse().find(e => e.target === boss.id && e.damage > 0)?.id : undefined
   if (boss) byKey.set(boss.id, <BossLayer key={boss.id} boss={boss} hitId={bossHit} />)
   // The prompt takes over from the sign at close range so neither covers the other.
   const doors = outside && nearby?.kind === 'door' ? room.doors.filter(d => d.id !== nearby.id) : room.doors
@@ -740,7 +708,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
       </g>)}
       {casts.map(({key,cast,skin}) => <AimMark key={key} cast={cast} skin={skin} />)}
 
-      {doors.filter(d => !selfFighter || selfFighter.mode === 'roam' || (nearby?.kind === 'door' && nearby.id === d.id)).map((d) => (
+      {doors.filter(d => d.to.roomId !== MARKET_ID && (!selfFighter || selfFighter.mode === 'roam' || (nearby?.kind === 'door' && nearby.id === d.id))).map((d) => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
       ))}
 
@@ -759,6 +727,10 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         {Object.entries(arena?.fighters ?? {}).map(([id, f]) => f.mode === 'pvp' && (f.boostUntil ?? 0) > arenaNow &&
           <Trail key={'trail'+id} id={id === myId ? ME : id} from={f.stunUntil} until={f.boostUntil!} color={id < (f.rival ?? '') ? '#2fb8ff' : '#ff8a1f'}/>)}
       {drawOrder.map((k) => posed.has(k === ME ? myId ?? ME : k) ? null : byKey.get(k))}
+      {/* Keep the east exit visible above any foreground foliage. */}
+      {doors.filter(d => d.to.roomId === MARKET_ID).map(d => (
+        <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
+      ))}
       {keeper && (
         <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">
           <ellipse cy={11} rx={20} ry={6} fill="#280513" opacity={0.7} />
@@ -778,10 +750,10 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}
-        {visibleEffects.map(e => (e.slash || e.move === 'block' || e.outcome === 'heal' || e.outcome === 'clash' || e.outcome === 'windup' || (e.duel && e.outcome === 'miss')) &&
+        {arenaEffects.map(e => (e.duel || e.slash || e.move === 'block' || e.outcome === 'heal') &&
           <DuelFx key={'duel'+e.id} effect={e} myId={myId} lens={clashLens}
             gear={id => id === myId ? { weapon: savedWeapon(), shield: savedShield() } : others.find(o => o.id === id) ?? {}}/>)}
-        {visibleEffects.map(e => <FightEffect key={e.id} effect={e} outfit={e.attacker===(myId??ME)?outfit:others.find(o=>o.id===e.attacker)?.outfit}/>)}
+        {arenaEffects.map(e => <FightEffect key={e.id} effect={e} outfit={e.attacker===(myId??ME)?outfit:others.find(o=>o.id===e.attacker)?.outfit}/>)}
         {boss && <GuardianOrbs boss={boss} />}
       </svg>
     </>

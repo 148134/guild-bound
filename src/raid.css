@@ -719,7 +719,7 @@
 }
 :is(.stage,.gb-world) .arena-actions:has(.execute-key) button:disabled { display: none; }
 :is(.stage,.gb-world) .arena-actions button.execute-key b { font-size: 16px; letter-spacing: .12em; }
-@keyframes clash-key { to { transform: translateY(-2px); opacity: .92; } }
+@keyframes clash-key { to { transform: translateY(-2px); filter: brightness(1.35); } }
 .weapon-clash { isolation: isolate; }
 .weapon-clash :is(.clash-halo, .clash-orbit, .clash-swing, .clash-bolt, .clash-ward, .clash-core, .clash-star, .clash-shard, .clash-ripple) { transform-origin: 0 0; }
 .duel-lunge { transform-origin: 0 10px; animation: clash-lunge .42s -.16s ease-out infinite; }
@@ -779,11 +779,3 @@
 
 :is(.stage, .gb-world) .arena-actions button.reconnect-key:not(:disabled) { border-color: #6ff2ff; animation: reconnect-pulse .45s ease-in-out infinite alternate; }
 @keyframes reconnect-pulse { to { box-shadow: 0 0 0 2px #171025, 0 0 18px #6ff2ff; } }
-@media (pointer: coarse) {
-  .guardian,
-  .guardian.warning,
-  .guardian.knocked,
-  .guardian.exhausted { filter: none; }
-  .weapon-clash :is(.clash-halo, .clash-orbit, .clash-bolt, .clash-ward, .clash-star, .clash-shard) { animation: none; }
-  :is(.stage, .gb-world) .arena-actions button.reconnect-key:not(:disabled) { animation: none; }
-}

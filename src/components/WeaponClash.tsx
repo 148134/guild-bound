@@ -18,11 +18,7 @@ type Props = {
   lens: RefObject<ClashLens | null>; audio: Soundtrack
   myId: string | null; look: Look; peers?: (Look & { id: string })[]
 }
-const isLowFx = () =>
-  typeof window !== 'undefined' &&
-  (window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900)
-const sparksFull = Array.from({ length: 7 }, (_, i) => i)
-const sparksLow = Array.from({ length: 3 }, (_, i) => i * 2)
+const sparks = Array.from({ length: 13 }, (_, i) => i)
 
 // Move only the rendered sprites into a paired stance. Network positions
 // stay fixed, even when both players attacked from the very same tile.
@@ -77,7 +73,7 @@ function Edge({ role, side, pressure }: { role: string; side: number; pressure: 
       {role === 'Guardian' && <path className="clash-bolt" fill={light}
         d="M0 0 44-10 34-17 97-2 58-2 85 9 53 7 82 25 22 9 33 7Z"/>}
     </g>
-    {(isLowFx() ? sparksLow : sparksFull).map(i => <g key={i} transform={`rotate(${i * 13 - 78}) translate(${10 + i % 4 * 5} 0)`}>
+    {sparks.map(i => <g key={i} transform={`rotate(${i * 13 - 78}) translate(${10 + i % 4 * 5} 0)`}>
       <path className="clash-shard" d={shard} fill={i % 4 ? light : '#fff'}
         style={{ animationDelay: -i * .137 + 's', animationDuration: .34 + (i % 5) * .057 + 's' }} />
     </g>)}
@@ -86,7 +82,7 @@ function Edge({ role, side, pressure }: { role: string; side: number; pressure: 
 
 const Blade = memo(Edge)
 const Cat = memo(SkinShape)
-const shots = Array.from({length: 12}, (_, i) => i)
+const shots = Array.from({length: 24}, (_, i) => i)
 const Shards = memo(function Shards({ first, second }: { first: string; second: string }) {
   return <>{shots.map(i =>
     <g key={i} transform={`rotate(${i*15 + i%4*3})`}>
@@ -115,12 +111,12 @@ function Impact({ motion: m, ac, bc }: { motion: ClashMotion; ac: string; bc: st
 }
 
 type Track = { round: number; start: number; side: number; from?: Approach }
-function sample(track: Track, duel: boolean, now: number, low = false) {
+function sample(track: Track, duel: boolean, now: number) {
   const at = (ago: number) => clashFrame(now - track.start - ago, duel, track.side, track.round, track.from)
   const frame = at(0)
-  const trailLen = low ? 4 : 6
+  // Reconstruct the last 144 ms rather than sampling once per display frame.
   const trail = frame.motion.run > .02 || frame.motion.closing
-    ? Array.from({ length: trailLen }, (_, i) => at((i + 1) * (low ? 26 : 20))) : []
+    ? Array.from({ length: 9 }, (_, i) => at((i + 1)*16)) : []
   return { ...frame, trail }
 }
 
@@ -171,7 +167,8 @@ function CombatCat({ skin, sign, mine, style, path, motion: m, down }: {
       </g>}
     </g>
     <Wake path={path} color={color} intensity={speed*(.72+.28*m.trail)}/>
-    {speed > .4 && path[2] && <ellipse transform={place(path[2])} cy="4" rx="13" ry="19" fill={color} opacity={speed * .24}/>}
+    {speed > .3 && [5, 2].map(i => path[i] && <use key={i} href={`#${spriteId}`}
+      transform={place(path[i])} opacity={speed*(i===5 ? .17 : .34)}/>)}
     <g transform={place(p)}>
       <g id={spriteId} transform={`rotate(${drop} 0 9) translate(0 ${squash*3}) scale(${1+stretch+squash*.12} ${1-stretch*.65-squash*.22})`}>
         <g className={swing ? 'duel-lunge' : undefined} opacity={down ? .68 : 1}>
@@ -201,11 +198,10 @@ function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio, boss,
   const local = myId === clash.a || myId === clash.b
   const { round, flightAt } = clash
   const reduced = useReducedMotion()
-  const low = isLowFx()
   const playing = clash.phase === 'fight' && !reduced
   const track = useRef<Track>({ round, start: flightAt, side })
-  const [frame, paint] = useState(() => sample({ round, start: flightAt, side }, duel, performance.now(), low))
-  const scene = playing ? frame : sample({ round, start: 0, side }, duel, 0, low)
+  const [frame, paint] = useState(() => sample({ round, start: flightAt, side }, duel, performance.now()))
+  const scene = playing ? frame : sample({ round, start: 0, side }, duel, 0)
   const m = scene.motion
 
   // Only a new breakthrough can reset the animation. Incoming pressure
@@ -222,25 +218,20 @@ function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio, boss,
     if (!playing) return
     let raf = 0
     let lastCue = ''
-    let lastDraw = 0
-    const frameGap = low ? 33 : 16
     const draw = (now: number) => {
-      if (now - lastDraw >= frameGap) {
-        lastDraw = now
-        const next = sample(track.current, duel, now, low)
-        paint(next)
-        const s = next.motion
-        const cue = s.beat + ':' + s.cueAt
-        if (local && !s.closing && cue !== lastCue) {
-          if (s.t-s.cueAt < 120) audio.clashCue(s.cue)
-          lastCue = cue
-        }
+      const next = sample(track.current, duel, now)
+      paint(next)
+      const s = next.motion
+      const cue = s.beat + ':' + s.cueAt
+      if (local && !s.closing && cue !== lastCue) {
+        if (s.t-s.cueAt < 120) audio.clashCue(s.cue)
+        lastCue = cue
       }
       raf = requestAnimationFrame(draw)
     }
     draw(performance.now())
     return () => cancelAnimationFrame(raf)
-  }, [playing, duel, round, local, audio, low])
+  }, [playing, duel, round, local, audio])
 
   useLayoutEffect(() => {
     if (!playing || !local) return
@@ -269,7 +260,7 @@ function Exchange({ clash, a, b, fighters, myId, look, peers, lens, audio, boss,
   const first = role(swapped ? right : left), second = role(swapped ? left : right)
   const point = `translate(${m.contactX} 0)`
   return <g transform={`translate(${x} ${y})`} pointerEvents="none" aria-hidden="true" className="weapon-clash">
-    {playing && local && !low && m.zoom > 1.01 && <g transform={point} opacity={(m.zoom-1)*2.3}>
+    {playing && local && m.zoom > 1.01 && <g transform={point} opacity={(m.zoom-1)*2.3}>
       <defs>
         <radialGradient id={vignette} gradientUnits="userSpaceOnUse" cx="0" cy="0" r="198" gradientTransform="scale(1 .74)">
           <stop offset=".22" stopColor="#100824" stopOpacity="0"/>

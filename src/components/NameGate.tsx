@@ -28,7 +28,6 @@ export function NameGate({
   onCancel?: () => void
 }) {
   const [skin, setSkin] = useState(profile.skin)
-  const [name, setName] = useState(profile.name)
   const outfit = roleOutfit(skin)
   const [weapon, setWeapon] = useState(savedWeapon)
   const [shield, setShield] = useState(savedShield)
@@ -43,8 +42,7 @@ export function NameGate({
     e.preventDefault()
     saveWeapon(weapon)
     saveShield(shield)
-    const trimmed = name.trim().slice(0, 16) || profile.name
-    onSubmit({ ...profile, name: trimmed, skin, outfit })
+    onSubmit({ ...profile, skin, outfit })
   }
   const angle = (turn * Math.PI) / 4
   const kit = KITS[skin]
@@ -77,16 +75,6 @@ export function NameGate({
         </section>
         <section className="choices">
           <h1 id="outfit-title">Cat wardrobe</h1>
-          <label className="wardrobe-name" style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8, fontSize: 13 }}>
-            <span>Name</span>
-            <input
-              type="text"
-              value={name}
-              maxLength={16}
-              onChange={(e) => setName(e.target.value)}
-              style={{ flex: 1, minWidth: 0, padding: '6px 10px', borderRadius: 6, border: '1px solid #6a5a80', background: '#1c152e', color: '#fff', font: 'inherit' }}
-            />
-          </label>
           <div className="fur-grid" role="group" aria-label="Cat and class">
             {SKINS.map((s, i) => (
               <button
