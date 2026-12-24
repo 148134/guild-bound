@@ -328,7 +328,7 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   } else if (e.outcome === 'recoil') {
     add('emp-blast',impact,190,0,false,520)
     add('smoke-bomb',impact,140,90,false,620)
-  } else if (e.outcome === 'windup' && e.move !== 'slap') {
+  } else if (e.outcome === 'windup' && (e.move !== 'slap' || kit?.role === 'Mage') && !e.duel) {
     add('charge-up',origin,72,0,true,270)
   } else if (e.outcome === 'heal') {
     add(e.heal ? 'respawn-beam' : 'divine-shield',target,110,0,false,780)
@@ -370,6 +370,9 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   } else if (e.move === 'dodge') {
     add('poof',origin,82,0,false,310)
     add('heavy-landing',target,94,0,false,330)
+  } else if (kit?.role === 'Mage' && e.move === 'slap') {
+    add('spark-arc',origin,72,0,true,300)
+    add('zap-hit',target,92,105,false,390)
   } else if (kit && e.move === 'slap') {
     // The weapon swing is the attack; only a landed hit adds a spark.
     if (e.outcome === 'hit') add(choose(['blunt-hit','crit-hit','hit-spark'],e.id),target,112,70,true)
