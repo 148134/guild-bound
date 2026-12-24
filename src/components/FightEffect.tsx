@@ -1,11 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { strip } from '../game/pixelFx'
 import { motion, useReducedMotion } from 'framer-motion'
 import type { ArenaEffect } from '../game/arena'
 import { Detonation } from './Ultimate'
 import { EarthStrike } from './EarthStrike'
 import type { Outfit } from '../game/skins'
 import { SkinShape } from './SkinShape'
-import { BOSS_ID, casts, isBoss, KITS } from '../game/arena'
+import { BOSS_ID, brawls, casts, isBoss, KITS } from '../game/arena'
 import type { Vec } from '../game/types'
 
 // Baked using the original MIT-licensed PixelFX effect modules; see public/fx/NOTICE.txt.
@@ -277,6 +278,49 @@ function PixelBurst({ name, at, size = 112, delay = 0, flip = false, duration }:
   </g>
 }
 
+// Each press is the next hit of the combo; a pause starts it over.
+const COMBO = [{ art: 'combo-1', ms: 320 }, { art: 'combo-2', ms: 360 }, { art: 'combo-3', ms: 460 }] as const
+const COMBO_RESET_MS = 1200
+const chains = new Map<string, { step: number; at: number }>()
+const steps = new Map<number, number>()
+function comboStep(e: ArenaEffect) {
+  let step = steps.get(e.id)
+  if (step === undefined) {
+    const now = performance.now(), last = chains.get(e.attacker)
+    step = last && now - last.at < COMBO_RESET_MS ? (last.step + 1) % COMBO.length : 0
+    chains.set(e.attacker, { step, at: now })
+    steps.set(e.id, step)
+    if (steps.size > 100) steps.delete(steps.keys().next().value!)
+  }
+  return step
+}
+
+function ComboHit({ effect: e }: { effect: ArenaEffect }) {
+  const reduced = useReducedMotion()
+  const [{ art, ms }] = useState(() => COMBO[comboStep(e)])
+  const [frame, setFrame] = useState(0)
+  const { url, frames, w, h, px, py } = strip(art)
+  useEffect(() => {
+    const start = performance.now()
+    let raf = 0
+    const tick = (now: number) => {
+      const next = Math.floor((now - start) / ms * frames)
+      setFrame(next)
+      if (next < frames) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [ms, frames])
+  const shown = reduced ? 5 : frame
+  if (shown >= frames) return null
+  const flip = e.destination.x < e.origin.x ? -1 : 1
+  return <g transform={`translate(${e.origin.x} ${e.origin.y + 12}) scale(${flip} 1)`}>
+    <svg x={-px} y={-py} width={w} height={h} viewBox={`${shown * w} 0 ${w} ${h}`}>
+      <image href={url} width={w * frames} height={h} style={{ imageRendering: 'pixelated' }}/>
+    </svg>
+  </g>
+}
+
 const choose = (ids: readonly FxName[], id: number) => ids[Math.abs(id) % ids.length]
 const floor = (v: Vec) => ({ x: v.x, y: v.y + 12 })
 const face = (v: Vec) => ({ x: v.x, y: v.y - 19 })
@@ -317,6 +361,9 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   const bursts: Burst[] = []
   const origin = floor(e.origin), target = floor(e.destination), impact = face(e.destination)
   const flip = e.destination.x < e.origin.x
+  // A Fighter's U and I. A duel's delayed hit must not replay the swing that wound it up.
+  const brawler = !!kit && brawls(e.skin!) && (e.move === 'slap' || e.move === 'slipper')
+  const combo = brawler && !e.slash && (!e.duel || e.outcome === 'windup' || e.outcome === 'miss')
   const add = (name: FxName, at: Vec, size = 112, delay = 0, directional = false, duration?: number) => {
     bursts.push({ name, at, size, delay, flip: directional && flip, duration })
   }
@@ -328,7 +375,7 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   } else if (e.outcome === 'recoil') {
     add('emp-blast',impact,190,0,false,520)
     add('smoke-bomb',impact,140,90,false,620)
-  } else if (e.outcome === 'windup' && (e.move !== 'slap' || (!!kit && casts(e.skin!))) && !e.duel) {
+  } else if (e.outcome === 'windup' && !brawler && (e.move !== 'slap' || (!!kit && casts(e.skin!))) && !e.duel) {
     add('charge-up',origin,72,0,true,270)
   } else if (e.outcome === 'heal') {
     add(e.heal ? 'respawn-beam' : 'divine-shield',target,110,0,false,780)
@@ -370,6 +417,8 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
   } else if (e.move === 'dodge') {
     add('poof',origin,82,0,false,310)
     add('heavy-landing',target,94,0,false,330)
+  } else if (brawler) {
+    if (e.outcome === 'hit') add(choose(['blunt-hit','crit-hit','hit-spark'],e.id),target,112,70,true)
   } else if (kit && casts(e.skin!) && e.move === 'slap') {
     add('spark-arc',origin,72,0,true,300)
     add(kit.role === 'Mage' ? 'zap-hit' : 'mana-burst',target,92,105,false,390)
@@ -425,6 +474,7 @@ export function FightEffect({ effect: e,outfit }: { effect: ArenaEffect; outfit?
     {release && kit?.ultimate.kind === 'earth' && (
       <EarthStrike at={e.destination} radius={kit.ultimate.radius} crystal={e.skin===4} />
     )}
+    {combo && <ComboHit effect={e}/>}
     {bursts.map((b,i) => <PixelBurst key={i} {...b} />)}
     {!kit && !isBoss(e.attacker) && e.move === 'slipper' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 15, opacity: 1, rotate: 0 }} animate={{ x: e.destination.x, y: e.destination.y - 19, opacity: [1,1,0], rotate: flip ? -540 : 540 }} transition={{ duration: .33 }}><text textAnchor="middle" fontSize={21}>{'🩴'}</text></motion.g>}
     {!kit && !isBoss(e.attacker) && e.outcome !== 'heal' && e.move === 'meme' && <motion.g initial={{ x: e.origin.x, y: e.origin.y - 20, opacity: 1 }} animate={{ x: e.destination.x, y: e.destination.y - 25, opacity: [1,1,0] }} transition={{ duration: .35 }}><text textAnchor="middle" fontSize={20}>{'😹'}</text></motion.g>}

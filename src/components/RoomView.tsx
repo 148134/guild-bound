@@ -7,7 +7,7 @@ import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { UltimateBackdrop } from './UltimateBackdrop'
 import { AimMark, ChargePose, FallingStar } from './Ultimate'
-import { KITS, casts as castsSpells } from '../game/arena'
+import { KITS, brawls, casts as castsSpells } from '../game/arena'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import type { CastClock } from '../game/camera'
@@ -669,7 +669,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
   const swingFor = (id: string) => {
     const duelling = arena?.fighters[id]?.mode === 'pvp'
     const e = [...arenaEffects].reverse().find(e => e.attacker === id && e.move === 'slap' && !e.slash
-      && e.outcome !== 'clash' && !castsSpells(e.skin ?? 0) && (!duelling || e.outcome === 'windup' || e.outcome === 'miss'))
+      && e.outcome !== 'clash' && !castsSpells(e.skin ?? 0) && !brawls(e.skin ?? 0) && (!duelling || e.outcome === 'windup' || e.outcome === 'miss'))
     return e && (e.id + 1) * (e.destination.x < e.origin.x ? -1 : 1)
   }
   byKey.set(ME, <Mover swing={swingFor(myId ?? ME)} hair={hair} accessory={accessory} shotAspect={localCast ? viewW/viewH : undefined} fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} weapon={savedWeapon()} shield={savedShield()} outfit={outfit} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)

@@ -24,11 +24,15 @@ const ART = {
   'book-3-cast': ['arcane/time-stop', PAL.gold],
   'book-3-heal': ['arcane/magic-circle-cast', PAL.arcane],
   slash: ['melee/sword-slash', PAL.arcane],
+  // The Fighter's three-hit combo.
+  'combo-1': ['melee/sword-slash', PAL.blood],
+  'combo-2': ['melee/double-slash', PAL.blood],
+  'combo-3': ['melee/spin-slash', PAL.blood],
 } as const
 export type ArtName = keyof typeof ART
 export const isArt = (name: string): name is ArtName => name in ART
 
-export type Strip = { url: string; frames: number; w: number; h: number }
+export type Strip = { url: string; frames: number; w: number; h: number; px: number; py: number }
 const FRAMES = 20
 const cache = new Map<ArtName, Strip>()
 
@@ -64,7 +68,7 @@ export function strip(name: ArtName): Strip {
   canvas.height = h
   const ctx = canvas.getContext('2d')!
   shots.forEach((shot, n) => ctx.putImageData(shot, n * w - left, -top, left, top, w, h))
-  const made = { url: canvas.toDataURL(), frames: FRAMES, w, h }
+  const made = { url: canvas.toDataURL(), frames: FRAMES, w, h, px: x - left, py: y - top }
   cache.set(name, made)
   return made
 }

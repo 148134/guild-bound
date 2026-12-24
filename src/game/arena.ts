@@ -30,6 +30,8 @@ export type Skill = {
 }
 export const KITS = data
 /** Mages and healers cast their U as a spell; the others swing what they hold. */
+/** Fighters attack with a melee combo: no weapon swing, no throw. */
+export const brawls = (skin: number) => KITS[skin].role === 'Fighter'
 export const casts = (skin: number) => ['Mage', 'Healer'].includes(KITS[skin].role)
 export type Cast = { origin: Vec; destination: Vec; remainingMs: number }
 export type Fighter = {
