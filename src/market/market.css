@@ -1,0 +1,858 @@
+.guild-game {
+  --leaf: #17553d;
+  --inkwood: #213d35;
+  --honey: #f5cd79;
+  --paper: #fffdf5;
+  --line: #d8e0d4;
+  font-family: 'Trebuchet MS', system-ui, sans-serif;
+  color-scheme: light;
+}
+.guild-game .game-app {
+  color-scheme: dark;
+}
+.guild-game .cat-head:is([data-facing='3'], [data-facing='4']) .cat-specs {
+  display: none;
+}
+.guild-game .cat-head[data-facing='2'] .cat-specs {
+  transform: translate(19px, -1px) scale(0.64, 1);
+}
+.gb-world,
+.gb-dialog {
+  color: var(--inkwood);
+  font-size: 15px;
+  line-height: 1.42;
+}
+.gb-world {
+  height: 100dvh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #fdfdfd;
+  user-select: none;
+  touch-action: none;
+}
+.gb-world button,
+.gb-dialog button {
+  appearance: none;
+  font: inherit;
+  font-weight: 750;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: inherit;
+  line-height: 1.15;
+  padding: 0;
+}
+.gb-world button:focus-visible,
+.gb-dialog :focus-visible {
+  outline: 3px solid #e39d1f;
+  outline-offset: 3px;
+}
+.gb-top,
+.gb-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gb-top {
+  padding: clamp(12px, 2.5vh, 27px) clamp(16px, 4vw, 70px);
+  z-index: 5;
+}
+.gb-top .guild-logo {
+  width: clamp(160px, 21vw, 238px);
+  filter: none;
+}
+.gb-online {
+  font-size: 13px;
+  color: #526c5e;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.gb-online:before {
+  content: '';
+  display: inline-block;
+  margin-right: 8px;
+  width: 8px;
+  height: 8px;
+  background: #62b976;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #63c78521;
+}
+.gb-world .gb-round,
+.gb-world .gb-profile {
+  height: 42px;
+  padding: 0 12px;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border: 1px solid #dbe3dd;
+  border-radius: 22px;
+}
+.gb-world .gb-round {
+  font: 700 19px Georgia;
+  width: 42px;
+}
+.gb-world .gb-profile .cat-icon {
+  width: 32px;
+  height: 36px;
+}
+.gb-profile span {
+  max-width: 11ch;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gb-world .gb-main,
+.gb-dialog .gb-main,
+.gb-world .gb-outline,
+.gb-dialog .gb-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--leaf);
+  color: white;
+  border-radius: 12px;
+  padding: 12px 23px;
+  gap: 12px;
+  min-height: 43px;
+  box-shadow: 0 3px 0 #092d25;
+  letter-spacing: 0.005em;
+}
+.gb-world .gb-outline,
+.gb-dialog .gb-outline {
+  background: #fff9e8;
+  color: var(--leaf);
+  box-shadow: 0 2px 0 #9a8757;
+  border: 1px solid #ddd1ae;
+}
+.gb-world button:not(.gb-door):hover,
+.gb-dialog button:hover {
+  filter: brightness(1.09);
+}
+.gb-world button:active,
+.gb-dialog button:active {
+  translate: 0 1px;
+}
+.gb-sky {
+  container-type: size;
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+.gb-scene {
+  flex: none;
+  position: relative;
+  cursor: crosshair;
+  margin: auto;
+  container-type: inline-size;
+  isolation: isolate;
+}
+.garden .gb-sky {
+  overflow: visible;
+}
+.garden {
+  cursor: crosshair;
+}
+.garden .gb-scene {
+  width: min(98cqw, 122cqh, 1120px);
+  aspect-ratio: 760/620;
+  background: url('/market/garden.webp') 50% 56.07%/220% auto no-repeat;
+}
+.gb-world .gb-door {
+  position: absolute;
+  top: 8%;
+  height: 43%;
+  width: 25%;
+  left: 37.5%;
+  z-index: 3;
+}
+.gb-door span {
+  display: block;
+  position: absolute;
+  top: -7%;
+  left: calc(50% - 10px);
+  font-size: 4cqw;
+  color: #ffc348;
+  line-height: 1;
+  text-shadow:
+    0 2px 0 #7a4626,
+    0 0 10px #fdc45d;
+  animation: gb-float 1.6s ease-in-out infinite;
+}
+.gb-light {
+  position: absolute;
+  top: 15%;
+  left: 42%;
+  width: 16%;
+  height: 29%;
+  box-shadow:
+    0 0 3cqw #ffd262ae,
+    inset 0 0 2cqw #fffbc1;
+  animation: gb-glow 2.5s ease-in-out infinite alternate;
+}
+.gb-scene:has(.gb-door:hover, .gb-door.awake) .gb-light {
+  background: linear-gradient(#fff4a779, #fff6bcbd);
+  box-shadow: 0 0 5cqw #fcd475;
+}
+.gb-spark {
+  position: absolute;
+  width: 0.9cqw;
+  height: 1.3cqw;
+  background: #fffbd1;
+  clip-path: polygon(50% 0, 62% 36%, 100% 50%, 64% 61%, 50% 100%, 36% 61%, 0 50%, 36% 35%);
+  animation: gb-spark 3s infinite ease;
+  pointer-events: none;
+  z-index: 4;
+}
+@keyframes gb-glow {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes gb-float {
+  50% {
+    translate: 0 -6px;
+  }
+}
+@keyframes gb-spark {
+  0% {
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    translate: 0 -42px;
+    opacity: 0;
+  }
+}
+.gb-walker {
+  width: 5%;
+  height: auto;
+  position: absolute;
+  transform: translate(-50%, -96%);
+  pointer-events: none;
+  filter: drop-shadow(0 2px 0 #37230b2b);
+  transition:
+    top 0.105s linear,
+    left 0.105s linear;
+}
+.garden .gb-walker {
+  width: 12.5%;
+}
+.gb-walker.local {
+  transition: none;
+}
+.gb-walker:before {
+  content: '';
+  position: absolute;
+  left: 12%;
+  bottom: -1%;
+  width: 76%;
+  height: 14%;
+  background: #3326175c;
+  border-radius: 50%;
+}
+.gb-walker .cat-icon {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+.gb-walker span {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  font: 800 clamp(10px, 1.1cqw, 16px)/1.2 system-ui;
+  background: #182324b8;
+  color: white;
+  border-radius: 5px;
+  padding: 2px 6px;
+  white-space: nowrap;
+}
+.gb-walker.local span {
+  background: #185339;
+  border: 1px solid #fffbd8;
+}
+.gb-guide {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  z-index: 5;
+}
+.garden .gb-guide {
+  padding: 0 15px clamp(22px, 5vh, 60px);
+}
+.gb-welcome {
+  text-align: center;
+}
+.gb-overline {
+  font-size: 11px;
+  font-weight: 850;
+  color: #527c56;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+}
+.gb-welcome h1,
+.gb-dialog h2 {
+  margin: 6px 0 4px;
+  color: #163e31;
+  font:
+    700 clamp(24px, 3.2vw, 43px)/1.12 Georgia,
+    serif;
+  letter-spacing: -0.04em;
+}
+.gb-welcome .gb-main {
+  margin-top: 20px;
+}
+.gb-welcome .gb-main span {
+  font-size: 21px;
+  line-height: 0.8;
+}
+.gb-world .joystick {
+  position: absolute;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  left: calc(18px + env(safe-area-inset-left));
+  background: #ffffffe0;
+  border: 2px solid #355b4daa;
+  width: clamp(76px, 23vmin, 115px);
+  height: auto;
+  aspect-ratio: 1;
+  z-index: 9;
+}
+.gb-world .joystick-knob {
+  background: var(--leaf);
+  border: 3px solid #fff4c9;
+  width: 44%;
+  height: 44%;
+}
+.bazaar {
+  background: #173f35;
+}
+.bazaar .gb-top,
+.bazaar .gb-guide {
+  background: #fffdf4;
+  padding: 9px clamp(12px, 3vw, 48px);
+}
+.bazaar .gb-sky {
+  display: block;
+  background: #bd8341;
+  min-height: 0;
+  overflow-anchor: none;
+}
+.bazaar .gb-scene {
+  width: max(100cqw, 160cqh, min(145cqw, 275cqh), 1000px);
+  aspect-ratio: 8/5;
+  background: url('/market/bazaar.webp') center/100% 100%;
+}
+.gb-world .gb-sign {
+  position: absolute;
+  bottom: 78%;
+  translate: -50% 0;
+  white-space: nowrap;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 12px 7px;
+  background: #fff6d8;
+  color: #35221f;
+  border: 2px solid #562514;
+  border-radius: 9px;
+  box-shadow:
+    0 4px 0 #402019,
+    0 8px 15px #32181178;
+  font-size: clamp(13px, 1cqw, 18px);
+}
+.gb-sign b {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 1.4em;
+  height: 1.4em;
+  color: white;
+  background: #8b4a2a;
+  font-size: 0.8em;
+}
+.gb-world .gb-sign.next {
+  background: #ffe496;
+  outline: 2px solid #fff0a4;
+}
+.gb-sign.next:before {
+  content: '';
+  border: 11px solid transparent;
+  border-top: 15px solid #ffdf65;
+  position: absolute;
+  bottom: 100%;
+  filter: drop-shadow(0 2px 0 #452111);
+  animation: gb-float 1.4s infinite;
+}
+.gb-world .gb-sign.gb-exit {
+  background: #063d55;
+  color: #e0ffff;
+  border-color: #98ffff;
+  box-shadow:
+    0 3px 0 #152a41,
+    0 0 12px #1aeffc;
+}
+.gb-exit span {
+  color: #82ffff;
+  font-size: 1.25em;
+}
+.gb-world .gb-sign[data-place='portal'] {
+  bottom: 83%;
+}
+.gb-world .gb-sign[data-place='south'] {
+  bottom: 2%;
+  z-index: 990;
+}
+.gb-portal-light {
+  pointer-events: none;
+  position: absolute;
+  top: 18.4%;
+  left: 83.6%;
+  width: 5.4%;
+  height: 11.3%;
+  border-radius: 50% 50% 18% 18%;
+  background: radial-gradient(ellipse, #fff6 0%, #84fff833 46%, transparent 74%);
+  box-shadow: 0 0 2cqw 0.5cqw #4fffe5a8;
+  animation: gb-glow 1.6s ease-in-out infinite alternate;
+}
+.gb-routes {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  align-items: center;
+}
+.gb-world .gb-routes button {
+  background: #f6edd2;
+  color: #553721;
+  padding: 10px 13px;
+  border-radius: 10px;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.gb-world .gb-routes .gb-campus {
+  background: #104f5c;
+  color: #fff;
+}
+.gb-campus:before {
+  content: '✦';
+  margin-right: 6px;
+  color: #84fff8;
+}
+@media (max-width: 925px) {
+  .bazaar .gb-online {
+    display: none;
+  }
+}
+@media (max-width: 1150px) {
+  .bazaar .gb-profile span {
+    display: none;
+  }
+  .gb-world .gb-routes button {
+    font-size: 13px;
+    padding: 9px 8px;
+  }
+  .bazaar .gb-top {
+    padding: 7px 12px;
+  }
+  .bazaar .gb-top .guild-logo {
+    width: 158px;
+  }
+  .bazaar .gb-actions {
+    gap: 7px;
+  }
+}
+@media (min-width: 700px) and (max-width: 855px) {
+  .bazaar .gb-top {
+    gap: 4px;
+  }
+  .bazaar .gb-top .guild-logo {
+    width: clamp(108px, 16vw, 135px);
+  }
+  .gb-routes {
+    gap: 4px;
+  }
+  .gb-world .gb-routes button {
+    font-size: 12px;
+    padding: 9px 6px;
+  }
+  .gb-campus:before {
+    display: none;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .bazaar .gb-scene {
+    width: max(100cqw, 160cqh, min(145cqw, 210cqh), 920px);
+  }
+}
+@media (max-width: 699px) {
+  .bazaar .gb-top {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .gb-routes {
+    order: 3;
+    flex-basis: 100%;
+    gap: 4px;
+  }
+  .gb-world .gb-routes button {
+    flex: auto;
+    font-size: clamp(11px, 3.15vw, 13px);
+    padding: 9px 3px;
+  }
+}
+@media (max-width: 395px) {
+  .gb-campus:before {
+    display: none;
+  }
+}
+@media (max-width: 360px) {
+  .bazaar .gb-top {
+    padding: 6px;
+  }
+  .bazaar .gb-actions {
+    gap: 3px;
+  }
+  .gb-routes {
+    gap: 2px;
+  }
+}
+.gb-critters {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.gb-critters .critter {
+  pointer-events: all;
+  cursor: pointer;
+}
+.gb-reward {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 34%;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  background: #164432;
+  color: #ffdc81;
+  border-radius: 8px;
+  z-index: 800;
+}
+.gb-dialog {
+  border: none;
+  border-radius: 20px;
+  padding: 0;
+  background: var(--paper);
+  box-shadow:
+    0 12px 70px #112d2a4d,
+    0 0 0 3px #fff8d6;
+  width: min(92vw, 460px);
+  max-width: 95vw;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+.gb-dialog::backdrop {
+  background: #102c27a8;
+  backdrop-filter: blur(5px);
+}
+.gb-dialog.wide {
+  width: min(92vw, 735px);
+}
+.gb-paper {
+  padding: 28px;
+  position: relative;
+  display: grid;
+  gap: 14px;
+  overflow-wrap: anywhere;
+}
+.gb-paper > * {
+  min-width: 0;
+}
+.gb-dialog .gb-close {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  font-size: 21px;
+  background: #eff1e9;
+  z-index: 5;
+}
+.gb-dialog h2 {
+  font-size: 31px;
+  margin: 0 20px 0 0;
+}
+.gb-dialog h3 {
+  margin: 0;
+}
+.gb-dialog label,
+.gb-details,
+.gb-dialog fieldset {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.gb-dialog fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.gb-dialog label {
+  gap: 5px;
+  font-size: 13px;
+  font-weight: bold;
+  text-align: left;
+}
+.gb-dialog :is(input, select, textarea) {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #c6d2ca;
+  background: white;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 450;
+  color: #25362f;
+  border-radius: 9px;
+  padding: 10px;
+}
+.gb-dialog :is(select, input) {
+  min-height: 43px;
+}
+.gb-dialog textarea {
+  min-height: 88px;
+}
+.gb-dialog button:disabled {
+  opacity: 0.52;
+  cursor: default;
+}
+.gb-dialog p {
+  margin: 0;
+  color: #51685c;
+  font-size: 14px;
+}
+.gb-pair,
+.gb-maker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.gb-maker {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 20px;
+}
+.gb-model {
+  background:
+    linear-gradient(#f5f2d692, transparent, #fff4caef),
+    url('/market/bazaar.webp') center/cover;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 5px;
+  text-align: center;
+  border-radius: 14px;
+}
+.gb-model strong,
+.gb-model .gb-overline {
+  padding: 6px 12px;
+  background: #fffbeded;
+  border-radius: 7px;
+}
+.gb-model > div {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-evenly;
+}
+.gb-model button {
+  background: #fff8e4;
+  border-radius: 7px;
+  width: 32px;
+  height: 36px;
+  font-size: 25px;
+  flex: none;
+}
+.gb-model .cat-icon {
+  width: 57%;
+  filter: drop-shadow(0 4px 2px #33122266);
+}
+.gb-furs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.gb-furs button {
+  background: #f3edda;
+  border-radius: 10px;
+  padding: 5px;
+  border: 2px solid transparent;
+}
+.gb-furs button[aria-pressed='true'] {
+  background: #ffdfa2;
+  border-color: #a5551d;
+}
+.gb-furs .cat-icon {
+  height: 52px;
+  display: block;
+  margin: auto;
+}
+@media (max-width: 760px), (max-height: 550px) {
+  .gb-actions {
+    gap: 7px;
+  }
+  .gb-online,
+  .gb-profile span {
+    display: none;
+  }
+  .gb-top .guild-logo {
+    width: clamp(112px, 32vw, 177px);
+  }
+  .gb-top,
+  .bazaar .gb-top {
+    padding: 8px 12px;
+  }
+  .gb-world .gb-round,
+  .gb-world .gb-profile {
+    height: 36px;
+    font-size: 15px;
+    padding: 0 7px;
+    gap: 2px;
+  }
+  .gb-world .gb-round {
+    width: 36px;
+  }
+  .gb-world .gb-main,
+  .gb-world .gb-outline {
+    padding: 8px 14px;
+    min-height: 36px;
+    font-size: 13px;
+  }
+  .gb-profile .cat-icon {
+    max-width: 22px;
+  }
+  .gb-maker {
+    gap: 12px;
+  }
+  .gb-dialog {
+    max-height: 94dvh;
+  }
+  .gb-paper {
+    padding: 20px 16px;
+  }
+  .gb-furs .cat-icon {
+    height: 38px;
+  }
+  .gb-world .gb-sign {
+    font-size: 13px;
+    padding: 6px 9px;
+    min-height: 32px;
+  }
+}
+@media (max-width: 560px) {
+  .garden .gb-scene {
+    width: min(100cqw, 122cqh);
+  }
+  .gb-welcome h1 {
+    font-size: 26px;
+  }
+  .garden .gb-guide {
+    padding-bottom: 14dvh;
+  }
+  .garden .joystick {
+    bottom: 5dvh;
+  }
+  .gb-maker {
+    grid-template-columns: 1fr;
+  }
+  .gb-model .cat-icon {
+    height: 90px;
+  }
+  .gb-model {
+    padding: 8px;
+    gap: 4px;
+  }
+  .gb-model .gb-overline {
+    display: none;
+  }
+  .gb-model > div {
+    justify-content: center;
+  }
+  .gb-dialog h2 {
+    font-size: 25px;
+  }
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .gb-welcome h1 {
+    font-size: 20px;
+    margin: 0;
+  }
+  .garden .gb-guide {
+    padding-bottom: 12px;
+  }
+  .gb-dialog.wide {
+    width: min(92vw, 625px);
+  }
+  .gb-maker {
+    align-items: center;
+  }
+  .gb-furs .cat-icon {
+    height: 34px;
+  }
+  .gb-model {
+    align-self: stretch;
+  }
+  .gb-details {
+    gap: 6px;
+  }
+  .gb-details :is(input, select) {
+    min-height: 35px;
+    padding: 5px 6px;
+  }
+  .gb-paper {
+    padding: 14px;
+  }
+  .gb-dialog .gb-close {
+    right: 6px;
+    top: 6px;
+  }
+  .gb-details h2 {
+    font-size: 22px;
+  }
+  .gb-model .cat-icon {
+    height: 105px;
+  }
+  .gb-world .joystick {
+    bottom: 50px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gb-door span,
+  .gb-portal-light,
+  .gb-light,
+  .gb-spark,
+  .gb-sign.next:before {
+    animation: none;
+  }
+  .gb-walker {
+    transition: none;
+  }
+}

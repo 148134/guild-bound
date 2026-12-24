@@ -15,6 +15,7 @@ from .neighborhood import NeighborhoodEvent
 from .arena import ARENA_ROOM, RESPAWN_SECONDS, Arena, Fighter, new_fighter
 from .waves import ROSTERS, FINAL_WAVE
 from .field import Field, RULES, COMMONS, clock
+from .market import router as market_router
 
 # --- Config -----------------------------------------------------------------
 
@@ -53,6 +54,7 @@ async def lifespan(_app):
         await asyncio.gather(*tasks, return_exceptions=True)
 
 app = FastAPI(title="Guild Bound Multiplayer Server", lifespan=lifespan)
+app.include_router(market_router)
 
 app.add_middleware(
     CORSMiddleware,

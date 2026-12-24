@@ -1,15 +1,24 @@
 import type { Profile } from '../components/NameGate'
-import { clampSkin, roleOutfit } from './skins'
+import { clampSkin, roleOutfit } from '../game/skins'
 
 export type Look = Profile & { gender: string; hair: number; accessory: number }
 
 // This profile is local to this browser. Never look up a previous signed-in identity.
 const prefix = 'guildbound:guest:'
-export function save(value: Look) {
+export function save(key: 'look' | 'xp', value: Look | number) {
   try {
-    localStorage.setItem(prefix + 'look', JSON.stringify(value))
+    localStorage.setItem(prefix + key, JSON.stringify(value))
   } catch {
     // Play can continue for this visit if the browser blocks storage.
+  }
+}
+
+export function marketXP() {
+  try {
+    const xp = Number(localStorage.getItem(prefix + 'xp'))
+    return Number.isSafeInteger(xp) && xp >= 0 && xp <= 1e9 ? xp : 0
+  } catch {
+    return 0
   }
 }
 

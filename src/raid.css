@@ -779,24 +779,5 @@
 
 :is(.stage, .gb-world) .arena-actions button.reconnect-key:not(:disabled) { border-color: #6ff2ff; animation: reconnect-pulse .45s ease-in-out infinite alternate; }
 @keyframes reconnect-pulse { to { box-shadow: 0 0 0 2px #171025, 0 0 18px #6ff2ff; } }
-
-.guild-game {
-  --leaf: #17553d;
-  --inkwood: #213d35;
-  --honey: #f5cd79;
-  --paper: #fffdf5;
-  --line: #d8e0d4;
-  font-family: 'Trebuchet MS', system-ui, sans-serif;
-  color-scheme: light;
-}
-.guild-game .game-app {
-  color-scheme: dark;
-}
-.guild-game .cat-head:is([data-facing='3'], [data-facing='4']) .cat-specs {
-  display: none;
-}
-.guild-game .cat-head[data-facing='2'] .cat-specs {
-  transform: translate(19px, -1px) scale(0.64, 1);
-}
 .cat-name { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .cat-name input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 6px 8px; }

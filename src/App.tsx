@@ -29,7 +29,9 @@ import { Joystick } from './components/Joystick'
 import { useVoice } from './game/useVoice'
 import { VoiceControls } from './components/VoiceControls'
 import { useGameState } from './game/useGameState'
-import { guestLook, save as saveLook } from './game/guest'
+import { guestLook, save } from './market/guest'
+import { World } from './market/World'
+import './market/market.css'
 import { NameGate } from './components/NameGate'
 import type { Profile } from './components/NameGate'
 
@@ -65,12 +67,27 @@ const sameNearby = (a: Nearby | null, b: Nearby | null) =>
 export default function App() {
   const audio = useSoundtrack()
   const [look, setLook] = useState(guestLook)
+  const [inside, setInside] = useState(false)
+  const [help, setHelp] = useState(false)
   const equip = (next: Profile) => {
     const updated = { ...look, ...next }
-    saveLook(updated)
+    save('look', updated)
     setLook(updated)
   }
-  return <div className="guild-game"><Game audio={audio} initialRoom={START_ROOM_ID} profile={look} save={equip}/></div>
+  // The floating garden is the front door; its gate leads straight to the campus.
+  return <div className="guild-game">
+    {inside ? <Game audio={audio} initialRoom={START_ROOM_ID} profile={look} save={equip}/>
+      : <World look={look} garden blocked={help} audio={audio} returning={false}
+          open={place => { if (place === 'help') setHelp(true); else { save('look', look); setInside(true) } }}/>}
+    {help && <div className="wardrobe shade" onClick={() => setHelp(false)}>
+      <div className="outfitter" role="dialog" aria-label="Garden gate" style={{ display: 'block', padding: 20, maxWidth: 420, height: 'auto' }}>
+        <h2>Garden gate</h2>
+        <p>Tap the magical door or walk to its steps to enter the Campus Commons.</p>
+        <p>Move with WASD, the arrow keys, the joystick or a tap on the ground.</p>
+        <button type="button">Back to the garden</button>
+      </div>
+    </div>}
+  </div>
 }
 
 function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile: Profile; save: (p: Profile)=>void; initialRoom: string }) {
