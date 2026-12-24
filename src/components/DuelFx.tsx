@@ -52,49 +52,20 @@ export function Trail({ id, from, until, color }: { id: string; from: number; un
   </g>
 }
 type Sheet = keyof typeof sheets
-const ROLE_SHEET: Record<string, Sheet> = { Fighter: 'frost', Tank: 'ember', Mage: 'violet', Healer: 'frost' }
-
-const tints = new Map<string, string>()
-/** The sheet in the wielder's colour, painted once on a canvas and kept. */
-function tintSheet(url: string, color: string, done: (data: string) => void) {
-  const image = new Image()
-  image.onload = () => {
-    const canvas = document.createElement('canvas')
-    canvas.width = image.width; canvas.height = image.height
-    const paint = canvas.getContext('2d')
-    if (!paint) return
-    paint.drawImage(image, 0, 0)
-    paint.globalCompositeOperation = 'source-atop'
-    paint.globalAlpha = .7
-    paint.fillStyle = color
-    paint.fillRect(0, 0, canvas.width, canvas.height)
-    const data = canvas.toDataURL()
-    tints.set(url + color, data)
-    done(data)
-  }
-  image.src = url
-}
-function useTinted(url: string, color: string | undefined) {
-  const [, redraw] = useState('')
-  const ready = color ? tints.get(url + color) : undefined
-  useEffect(() => { if (color && !tints.has(url + color)) tintSheet(url, color, redraw) }, [url, color])
-  return ready ?? url
-}
 
 // Phones get fewer particles and half the redraws.
 const LOW = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
 const fewer = (n: number) => LOW ? Math.ceil(n / 2) : n
 
 /** One pass of a pixel slash from the sheet, centred on 0,0 and facing right. */
-function Slash({ sheet, anim, t, scale = 1, tint }: { sheet: Sheet; anim: string; t: number; scale?: number; tint?: string }) {
+function Slash({ sheet, anim, t, scale = 1 }: { sheet: Sheet; anim: string; t: number; scale?: number }) {
   const { size, anims } = sheets[sheet]
   if (t < 0) return null
   let left = t
   const frame = (anims as unknown as Record<string, number[][]>)[anim].find(f => (left -= f[2]) < 0)
   if (!frame) return null
-  const src = useTinted(`${import.meta.env.BASE_URL}fx/slash/${sheet}.png`, tint)
   return <svg x={-40*scale} y={-32*scale} width={80*scale} height={64*scale} viewBox={`${frame[0]} ${frame[1]} 80 64`}>
-    <image href={src} width={size[0]} height={size[1]} style={{ imageRendering: 'pixelated' }}/>
+    <image href={`${import.meta.env.BASE_URL}fx/slash/${sheet}.png`} width={size[0]} height={size[1]} style={{ imageRendering: 'pixelated' }}/>
   </svg>
 }
 
@@ -243,7 +214,6 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
   if (reduced || age >= life) return null
   const face = e.destination.x < e.origin.x ? -1 : 1
   const skin = e.skin ?? 0, foe = e.foeSkin ?? skin
-  const sheet = (n: number) => ROLE_SHEET[KITS[n].role]
   const mine = colorOf(e.attacker, skin), theirs = colorOf(e.target, foe)
   if (e.slash) return <g pointerEvents="none" transform={`translate(${e.destination.x} ${e.destination.y - 14}) scale(${face} 1)`}>
     <Slash sheet="basic" anim="slash" t={age} scale={2}/>
@@ -258,13 +228,6 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
     <Shadows t={age} side={1} mid={mid} end={end(e.attacker, e.origin)} color={mine}/>
     <Shadows t={age} side={-1} mid={mid} end={end(e.target, e.destination)} color={theirs}/>
     <g transform={`translate(${x} ${y})`}>
-    <g transform={`scale(${face} 1)`}>
-      <Slash sheet={sheet(skin)} anim="slash-cross" t={age - 1220} scale={2} tint={mine}/>
-      <g transform="scale(-1 1)"><Slash sheet={sheet(foe)} anim="slash-cross" t={age - 1220} scale={2} tint={theirs}/></g>
-      <Slash sheet="basic" anim="hit" t={age} scale={1.6} tint={mine}/>
-      <Slash sheet="basic" anim="hit" t={age - 620} scale={2.3} tint={theirs}/>
-      <Slash sheet="basic" anim="hit" t={age - 1220} scale={3.2} tint={mine}/>
-    </g>
     <Exchange t={age} seed={e.id} a={mine} b={theirs}/>
   </g>
   </g>

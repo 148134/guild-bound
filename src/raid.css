@@ -781,3 +781,15 @@
 @keyframes reconnect-pulse { to { box-shadow: 0 0 0 2px #171025, 0 0 18px #6ff2ff; } }
 .cat-name { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 .cat-name input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 6px 8px; }
+/* U swing: the item whips through its arc, holds, and returns to the hand. */
+.swing-rest { animation: swing-show .34s step-end both; }
+.swing-live { animation: swing-hide .34s step-end both; }
+.swing-arm, .swing-spikes { transform-box: view-box; transform-origin: 0 0; }
+.swing-arm { animation: swing-down .34s cubic-bezier(.15,.85,.25,1) both; }
+.swing-arm.back { animation-name: swing-up; }
+.swing-spikes { animation: swing-spikes .34s ease-out both; }
+@keyframes swing-show { from { opacity: 0 } to { opacity: 1 } }
+@keyframes swing-hide { from { opacity: 1 } to { opacity: 0 } }
+@keyframes swing-down { from { transform: rotate(-110deg) } 70%, to { transform: rotate(150deg) } }
+@keyframes swing-up { from { transform: rotate(150deg) } 70%, to { transform: rotate(-110deg) } }
+@keyframes swing-spikes { 0%, 20% { opacity: 0; transform: scale(.5) } 40% { opacity: 1 } to { opacity: 0; transform: scale(1.15) } }
