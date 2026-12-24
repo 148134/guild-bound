@@ -10,6 +10,7 @@ import { clampToBounds, findInteractable, stepMove } from './game/physics'
 import { rooms, START_ROOM_ID } from './game/rooms'
 import type { DoorDef, Nearby, Vec } from './game/types'
 import { useGameLoop } from './game/useGameLoop'
+import { isRooted } from './game/combo'
 import { useMultiplayer } from './game/useMultiplayer'
 import { Hud, InteractPrompt } from './components/Hud'
 import { RoomView } from './components/RoomView'
@@ -408,6 +409,9 @@ function Game({ profile, save, audio, initialRoom }: { audio:Soundtrack; profile
         maxStep = dist
       }
     }
+
+    // Attacking plants the feet; a click-to-move target is kept for afterwards.
+    if (isRooted(myId ?? 'me')) { ix = 0; iy = 0 }
 
     if (ix !== 0 || iy !== 0) {
       const len = Math.hypot(ix, iy)

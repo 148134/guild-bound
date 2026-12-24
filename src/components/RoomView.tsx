@@ -130,6 +130,8 @@ function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p:
   const moving = !teleported && dt > 0 && dist / dt > WALK_MIN_SPEED
   if (dt > 0) a.amp += ((moving ? 1 : 0) - a.amp) * (1 - Math.exp(-14 * dt))
   if (!teleported) a.phase += dist * STRIDE
+  // No walking hop or sway under a swing.
+  if (n.root.querySelector('[data-swing]')) a.amp = 0
   const row = portrait ? 0 : facingRow(dir)
   a.face = row !== 0 && row !== 4 && dir.x < 0 ? -1 : 1
   const frame = a.amp > .25 && !portrait ? 1 + Math.floor(a.phase*4/Math.PI)%8 : 0
