@@ -7,7 +7,7 @@ import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
 import { UltimateBackdrop } from './UltimateBackdrop'
 import { AimMark, ChargePose, FallingStar } from './Ultimate'
-import { KITS } from '../game/arena'
+import { KITS, casts as castsSpells } from '../game/arena'
 import { paintSkills, startSkill } from '../game/skillFx'
 import type { SkillFx } from '../game/skillFx'
 import type { CastClock } from '../game/camera'
@@ -17,7 +17,6 @@ import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import { posedFighters, WeaponClash } from './WeaponClash'
 import { WeaponSwing } from './WeaponSwing'
-import type { SwingCue } from './WeaponSwing'
 import { DuelFx, isBookCast, Trail } from './DuelFx'
 import { savedShield, savedWeapon } from '../game/weapons'
 import type { ClashLens } from '../game/clashMotion'
@@ -241,7 +240,7 @@ interface MoverProps {
   outfit: Outfit
   weapon?: number
   shield?: number
-  swing?: SwingCue
+  swing?: number
   skin: number
   name?: string
   color: string
@@ -667,11 +666,11 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
   for (const m of mobs) byKey.set('mob'+m.i,<Critter key={'mob'+m.i} mob={m} onTap={onTapMob}/>)
   const myTag = tags.get(myId ?? '~me') ?? DEFAULT_TAG
   /** The latest U press by this cat. A duel's delayed hit must not replay it. */
-  const swingFor = (id: string): SwingCue | undefined => {
+  const swingFor = (id: string) => {
     const duelling = arena?.fighters[id]?.mode === 'pvp'
     const e = [...arenaEffects].reverse().find(e => e.attacker === id && e.move === 'slap' && !e.slash
-      && e.outcome !== 'clash' && KITS[e.skin ?? 0].role !== 'Mage' && (!duelling || e.outcome === 'windup' || e.outcome === 'miss'))
-    return e && { id: e.id, flip: e.destination.x < e.origin.x ? -1 : 1 }
+      && e.outcome !== 'clash' && !castsSpells(e.skin ?? 0) && (!duelling || e.outcome === 'windup' || e.outcome === 'miss'))
+    return e && (e.id + 1) * (e.destination.x < e.origin.x ? -1 : 1)
   }
   byKey.set(ME, <Mover swing={swingFor(myId ?? ME)} hair={hair} accessory={accessory} shotAspect={localCast ? viewW/viewH : undefined} fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} weapon={savedWeapon()} shield={savedShield()} outfit={outfit} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)
   for (const o of others) {

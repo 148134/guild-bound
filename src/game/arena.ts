@@ -29,6 +29,8 @@ export type Skill = {
   heal?: number; shield?: number; stun?: number; bossStun?: number
 }
 export const KITS = data
+/** Mages and healers cast their U as a spell; the others swing what they hold. */
+export const casts = (skin: number) => ['Mage', 'Healer'].includes(KITS[skin].role)
 export type Cast = { origin: Vec; destination: Vec; remainingMs: number }
 export type Fighter = {
   skin?: number

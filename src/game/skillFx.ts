@@ -1,4 +1,4 @@
-import { isBoss, KITS } from './arena'
+import { casts, isBoss, KITS } from './arena'
 import type { ArenaEffect } from './arena'
 
 type Ink = CanvasRenderingContext2D
@@ -20,7 +20,7 @@ const noise = (i: number) => (Math.sin(i * 74.73 + 8.3) * 413.3 + 414) % 1
 export function startSkill(event: ArenaEffect, start: number): SkillFx | undefined {
   if (event.skin == null || isBoss(event.attacker) || event.outcome === 'clash') return
   const life = event.move === 'ultimate' && event.outcome === 'release' ? 1270
-    : event.move === 'meme' ? 870 : event.move === 'slipper' ? 710 : event.move === 'slap' && KITS[event.skin].role === 'Mage' ? 410
+    : event.move === 'meme' ? 870 : event.move === 'slipper' ? 710 : event.move === 'slap' && casts(event.skin) ? 410
     : 0 // everyone else's U is drawn by the weapon swing alone
   if (life) return {event, start, life}
 }

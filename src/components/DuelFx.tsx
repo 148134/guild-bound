@@ -53,9 +53,8 @@ export function Trail({ id, from, until, color }: { id: string; from: number; un
 }
 type Sheet = keyof typeof sheets
 
-// Phones get fewer particles and half the redraws.
-const LOW = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
-const fewer = (n: number) => LOW ? Math.ceil(n / 2) : n
+// Half the particles and redraws of the first version, which lagged phones and PCs.
+const fewer = (n: number) => Math.ceil(n / 2)
 
 /** One pass of a pixel slash from the sheet, centred on 0,0 and facing right. */
 function Slash({ sheet, anim, t, scale = 1 }: { sheet: Sheet; anim: string; t: number; scale?: number }) {
@@ -106,7 +105,7 @@ function Exchange({ t, seed, a, b }: { t: number; seed: number; a: string; b: st
     {flash(0, 1)}{flash(620, .9)}{flash(1220, 1.3)}
     {/* Cuts from every side, each a little further out than the last. */}
     {Array.from({ length: fewer(38) }, (_, n) => {
-      const k = (t - 50 - n * (LOW ? 62 : 31)) / 180
+      const k = (t - 50 - n * 62) / 180
       if (k < 0 || k >= 1) return null
       const spread = 1.2 + n / 16
       const x = (rand(seed + n) - .5) * 60 * spread, y = (rand(seed + n + 31) - .5) * 42 * spread
@@ -197,7 +196,7 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
     let own: ClashLens | null = null
     const draw = (now: number) => {
       const t = now - start
-      if (!LOW || now - painted >= 30 || t >= life) { painted = now; setAge(t) }
+      if (now - painted >= 30 || t >= life) { painted = now; setAge(t) }
       // Snap in, hold through the flurry, pull back out. Only for your own clashes.
       if (clash && local) {
         const punch = ease(t / 90) * (1 - ease((t - 1400) / 300))
