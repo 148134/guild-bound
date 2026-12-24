@@ -745,7 +745,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}
-        {arenaEffects.map(e => (e.duel || e.slash || e.move === 'block' || e.outcome === 'heal' || isBookCast(e)) &&
+        {arenaEffects.map(e => (e.duel || e.slash || e.move === 'block' || e.move === 'meme' || e.outcome === 'heal' || isBookCast(e)) &&
           <DuelFx key={'duel'+e.id} effect={e} myId={myId} lens={clashLens}
             gear={id => id === myId ? { weapon: savedWeapon(), shield: savedShield() } : others.find(o => o.id === id) ?? {}}/>)}
         {arenaEffects.map(e => <FightEffect key={e.id} effect={e} outfit={e.attacker===(myId??ME)?outfit:others.find(o=>o.id===e.attacker)?.outfit}/>)}
