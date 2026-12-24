@@ -271,7 +271,7 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, weapon, s
       <g className="sprite">
         <g transform={fighter?.hp === 0 ? 'rotate(82 0 7)' : undefined} opacity={fighter?.hp === 0 ? 0.65 : 1}>
           {swing && fighter?.hp !== 0 && brawls(fighter?.skin ?? skin)
-            ? <ComboSwing cue={swing} weapon={weapon} shield={shield} skin={fighter?.skin ?? skin}>
+            ? <ComboSwing cue={swing} weapon={weapon} shield={shield} skin={fighter?.skin ?? skin} head={<SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} headOnly />}>
           <g transform={fighter?.cast ? 'translate(0 2) scale(1.06 .88)' : undefined}>
             <SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} />
           </g>
