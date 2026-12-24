@@ -2,7 +2,6 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, use
 import type { MutableRefObject, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { PLAYER_RADIUS, WORLD_H, WORLD_W } from '../game/constants'
-import { MARKET_ID } from '../game/rooms'
 import type { RemotePlayer } from '../game/useMultiplayer'
 import type { Marker } from '../game/useNeighborhood'
 import type { ArenaEffect, ArenaState, Fighter } from '../game/arena'
@@ -17,7 +16,7 @@ import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape, HeldWeapon, 
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import { posedFighters, WeaponClash } from './WeaponClash'
-import { DuelFx, Trail } from './DuelFx'
+import { DuelFx, isBookCast, Trail } from './DuelFx'
 import { savedShield, savedWeapon } from '../game/weapons'
 import type { ClashLens } from '../game/clashMotion'
 import type { Soundtrack } from '../game/sound'
@@ -708,7 +707,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
       </g>)}
       {casts.map(({key,cast,skin}) => <AimMark key={key} cast={cast} skin={skin} />)}
 
-      {doors.filter(d => d.to.roomId !== MARKET_ID && (!selfFighter || selfFighter.mode === 'roam' || (nearby?.kind === 'door' && nearby.id === d.id))).map((d) => (
+      {doors.filter(d => (!selfFighter || selfFighter.mode === 'roam' || (nearby?.kind === 'door' && nearby.id === d.id))).map((d) => (
         <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
       ))}
 
@@ -727,10 +726,6 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         {Object.entries(arena?.fighters ?? {}).map(([id, f]) => f.mode === 'pvp' && (f.boostUntil ?? 0) > arenaNow &&
           <Trail key={'trail'+id} id={id === myId ? ME : id} from={f.stunUntil} until={f.boostUntil!} color={id < (f.rival ?? '') ? '#2fb8ff' : '#ff8a1f'}/>)}
       {drawOrder.map((k) => posed.has(k === ME ? myId ?? ME : k) ? null : byKey.get(k))}
-      {/* Keep the east exit visible above any foreground foliage. */}
-      {doors.filter(d => d.to.roomId === MARKET_ID).map(d => (
-        <MDoor key={d.id} door={d} active={nearby?.kind === 'door' && nearby.id === d.id} />
-      ))}
       {keeper && (
         <g ref={keeper} transform="translate(-100 -100)" pointerEvents="none">
           <ellipse cy={11} rx={20} ry={6} fill="#280513" opacity={0.7} />
@@ -750,7 +745,7 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
         })}
         {casts.map(({key,cast,skin}) => KITS[skin].ultimate.kind === 'meteor' &&
           <FallingStar key={key} cast={cast} skin={skin} />)}
-        {arenaEffects.map(e => (e.duel || e.slash || e.move === 'block' || e.outcome === 'heal') &&
+        {arenaEffects.map(e => (e.duel || e.slash || e.move === 'block' || e.outcome === 'heal' || isBookCast(e)) &&
           <DuelFx key={'duel'+e.id} effect={e} myId={myId} lens={clashLens}
             gear={id => id === myId ? { weapon: savedWeapon(), shield: savedShield() } : others.find(o => o.id === id) ?? {}}/>)}
         {arenaEffects.map(e => <FightEffect key={e.id} effect={e} outfit={e.attacker===(myId??ME)?outfit:others.find(o=>o.id===e.attacker)?.outfit}/>)}

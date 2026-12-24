@@ -1,4 +1,3 @@
-import { SkinShape } from './SkinShape'
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
 import { useReducedMotion } from 'framer-motion'
@@ -10,9 +9,13 @@ import type { ClashLens } from '../game/clashMotion'
 
 const LIFE = 640
 // The player's own legendary skill art, by equipment id.
-const WEAPON_SKILL: Record<number, string> = { 12: 'blade-void', 13: 'blade-sun', 14: 'blade-ember', 15: 'staff-void', 16: 'staff-sun', 17: 'staff-frost', 18: 'book-0-cast', 19: 'book-1-cast', 20: 'book-2-cast', 21: 'book-3-cast' }
+const WEAPON_SKILL: Record<number, string> = { 12: 'blade-void', 13: 'blade-sun', 14: 'blade-ember', 15: 'staff-void', 16: 'staff-sun', 17: 'staff-frost' }
 const SHIELD_SKILL: Record<number, string> = { 6: 'shield-void', 7: 'shield-wing', 8: 'shield-ember' }
 export type Gear = { weapon?: number; shield?: number }
+
+// Decode the art before the first fight needs it.
+if (typeof Image === 'function') for (const name of [...Object.values(WEAPON_SKILL), ...Object.values(SHIELD_SKILL),
+  ...[0, 1, 2, 3].flatMap(n => [`book-${n}-heal`, `book-${n}-cast`])]) new Image().src = `${import.meta.env.BASE_URL}fx/skills/${name}.png`
 
 /** A legendary burst: swells out of the impact, turns a little, and fades. */
 function Skill({ name, t, size = 100 }: { name: string | undefined; t: number; size?: number }) {
@@ -51,6 +54,37 @@ export function Trail({ id, from, until, color }: { id: string; from: number; un
 type Sheet = keyof typeof sheets
 const ROLE_SHEET: Record<string, Sheet> = { Fighter: 'frost', Tank: 'ember', Mage: 'violet', Healer: 'frost' }
 
+const tints = new Map<string, string>()
+/** The sheet in the wielder's colour, painted once on a canvas and kept. */
+function tintSheet(url: string, color: string, done: (data: string) => void) {
+  const image = new Image()
+  image.onload = () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = image.width; canvas.height = image.height
+    const paint = canvas.getContext('2d')
+    if (!paint) return
+    paint.drawImage(image, 0, 0)
+    paint.globalCompositeOperation = 'source-atop'
+    paint.globalAlpha = .7
+    paint.fillStyle = color
+    paint.fillRect(0, 0, canvas.width, canvas.height)
+    const data = canvas.toDataURL()
+    tints.set(url + color, data)
+    done(data)
+  }
+  image.src = url
+}
+function useTinted(url: string, color: string | undefined) {
+  const [, redraw] = useState('')
+  const ready = color ? tints.get(url + color) : undefined
+  useEffect(() => { if (color && !tints.has(url + color)) tintSheet(url, color, redraw) }, [url, color])
+  return ready ?? url
+}
+
+// Phones get fewer particles and half the redraws.
+const LOW = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches
+const fewer = (n: number) => LOW ? Math.ceil(n / 2) : n
+
 /** One pass of a pixel slash from the sheet, centred on 0,0 and facing right. */
 function Slash({ sheet, anim, t, scale = 1, tint }: { sheet: Sheet; anim: string; t: number; scale?: number; tint?: string }) {
   const { size, anims } = sheets[sheet]
@@ -58,16 +92,10 @@ function Slash({ sheet, anim, t, scale = 1, tint }: { sheet: Sheet; anim: string
   let left = t
   const frame = (anims as unknown as Record<string, number[][]>)[anim].find(f => (left -= f[2]) < 0)
   if (!frame) return null
-  const id = tint && 'tint-' + tint.slice(1)
-  const [r, g, b] = tint ? [1, 3, 5].map(i => parseInt(tint.slice(i, i + 2), 16) / 255) : []
-  return <>
-    {tint && <filter id={id} colorInterpolationFilters="sRGB">
-      <feColorMatrix type="matrix" values={[r, g, b].map(c => `${c * .6} ${c * 1.2} ${c * .2} 0 .08`).join(' ') + ' 0 0 0 1 0'}/>
-    </filter>}
-    <svg x={-40*scale} y={-32*scale} width={80*scale} height={64*scale} viewBox={`${frame[0]} ${frame[1]} 80 64`}>
-    <image href={`${import.meta.env.BASE_URL}fx/slash/${sheet}.png`} width={size[0]} height={size[1]} style={{ imageRendering: 'pixelated' }} filter={id ? `url(#${id})` : undefined}/>
-    </svg>
-  </>
+  const src = useTinted(`${import.meta.env.BASE_URL}fx/slash/${sheet}.png`, tint)
+  return <svg x={-40*scale} y={-32*scale} width={80*scale} height={64*scale} viewBox={`${frame[0]} ${frame[1]} 80 64`}>
+    <image href={src} width={size[0]} height={size[1]} style={{ imageRendering: 'pixelated' }}/>
+  </svg>
 }
 
 function swingAnim(skin: number, id: number) {
@@ -102,7 +130,7 @@ function Exchange({ t, seed, a, b }: { t: number; seed: number; a: string; b: st
   }
   const sparks = (at: number, count: number) => {
     const k = (t - at) / 650
-    return k >= 0 && k < 1 && Array.from({ length: count }, (_, n) => {
+    return k >= 0 && k < 1 && Array.from({ length: fewer(count) }, (_, n) => {
       const turn = rand(seed + n + at + 53) * Math.PI * 2, reach = (35 + 100 * rand(seed + n + at + 91)) * ease(k)
       const x = Math.cos(turn) * reach, y = Math.sin(turn) * reach * .7 + 55 * k * k
       return <path key={n} d={`M${x} ${y}l${-Math.cos(turn) * 11 * (1 - k)} ${-Math.sin(turn) * 7 * (1 - k)}`}
@@ -112,8 +140,8 @@ function Exchange({ t, seed, a, b }: { t: number; seed: number; a: string; b: st
   return <g>
     {flash(0, 1)}{flash(620, .9)}{flash(1220, 1.3)}
     {/* Cuts from every side, each a little further out than the last. */}
-    {Array.from({ length: 38 }, (_, n) => {
-      const k = (t - 50 - n * 31) / 180
+    {Array.from({ length: fewer(38) }, (_, n) => {
+      const k = (t - 50 - n * (LOW ? 62 : 31)) / 180
       if (k < 0 || k >= 1) return null
       const spread = 1.2 + n / 16
       const x = (rand(seed + n) - .5) * 60 * spread, y = (rand(seed + n + 31) - .5) * 42 * spread
@@ -132,7 +160,7 @@ function Exchange({ t, seed, a, b }: { t: number; seed: number; a: string; b: st
     {burst(0, 380, .7)}{burst(310, 300, .5)}{burst(920, 300, .6)}{burst(620, 420, 1)}{burst(1220, 620, 1.7)}{burst(1340, 500, 1.15)}
     {/* Speed lines torn outwards on every impact. */}
     {[0, 620, 1220].map(at => t >= at && t < at + 300 && <g key={at} opacity={1 - (t - at) / 300}>
-      {Array.from({ length: 16 }, (_, n) => <path key={n} d={needle} fill={n % 3 === 2 ? '#fff' : n % 3 ? b : a}
+      {Array.from({ length: fewer(16) }, (_, n) => <path key={n} d={needle} fill={n % 3 === 2 ? '#fff' : n % 3 ? b : a}
         transform={`rotate(${n * 22.5 + rand(seed + n + at) * 14}) translate(${70 + 130 * ease((t - at) / 300)} 0) scale(${.7 + rand(seed + n)} 1.3)`}/>)}
     </g>)}
   </g>
@@ -160,16 +188,22 @@ function shadowAt(t: number, side: number, mid: Spot, end: Spot) {
   return null
 }
 
-function Shadows({ t, skin, side, mid, end, color }: { t: number; skin: number; side: number; mid: Spot; end: Spot; color: string }) {
+// A leaping cat: ears, body and tail.
+const SILHOUETTE = 'M-13 12C-19 8-21-1-16-4-14 2-10 3-9 0-9-6-6-9-2-10L0-22 6-15 12-16 18-22 18-11C21-6 19 1 12 3L15 14 8 14 4 7-4 8-6 14Z'
+function Shadows({ t, side, mid, end, color }: { t: number; side: number; mid: Spot; end: Spot; color: string }) {
   return <>{[70, 35, 0].map(lag => {
     const at = shadowAt(t - lag, side, mid, end)
     if (!at) return null
     return <g key={lag} transform={`translate(${at.x} ${at.y})`} opacity={lag ? .45 - lag / 250 : 1}>
       {!lag && <path d={`M0-6L${-at.dx * 75} ${-6 - at.dy * 75}`} stroke={color} strokeWidth="7" strokeLinecap="round" opacity=".55"/>}
-      <g style={{ filter: 'brightness(0)' }}><SkinShape skin={skin} dir={{ x: at.dx < 0 ? -1 : 1, y: 0 }}/></g>
+      <path d={SILHOUETTE} fill="#0b0814" transform={at.dx < 0 ? 'scale(-1 1)' : undefined}/>
     </g>
   })}</>
 }
+
+/** A healer's I shot or L release, which show their book's art. */
+export const isBookCast = (e: ArenaEffect) => KITS[e.skin ?? 0].role === 'Healer'
+  && (e.move === 'slipper' || e.outcome === 'release')
 
 type Props = { effect: ArenaEffect; myId: string | null; lens: RefObject<ClashLens | null>; gear: (id: string | null | undefined) => Gear }
 
@@ -194,10 +228,11 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
     if (reduced) return
     const start = performance.now()
     let raf = 0
+    let painted = 0
     let own: ClashLens | null = null
     const draw = (now: number) => {
       const t = now - start
-      setAge(t)
+      if (!LOW || now - painted >= 30 || t >= life) { painted = now; setAge(t) }
       // Snap in, hold through the flurry, pull back out. Only for your own clashes.
       if (clash && local) {
         const punch = ease(t / 90) * (1 - ease((t - 1400) / 300))
@@ -226,8 +261,8 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
     const hidden = [e.attacker, e.target].map(id => `[data-cat="${CSS.escape(id === myId ? 'me' : id ?? '')}"]`)
     return <g pointerEvents="none">
     {age < VANISH_MS && <style>{`${hidden.join(',')}{opacity:0}`}</style>}
-    <Shadows t={age} skin={skin} side={1} mid={mid} end={end(e.attacker, e.origin)} color={mine}/>
-    <Shadows t={age} skin={foe} side={-1} mid={mid} end={end(e.target, e.destination)} color={theirs}/>
+    <Shadows t={age} side={1} mid={mid} end={end(e.attacker, e.origin)} color={mine}/>
+    <Shadows t={age} side={-1} mid={mid} end={end(e.target, e.destination)} color={theirs}/>
     <g transform={`translate(${x} ${y})`}>
     <g transform={`scale(${face} 1)`}>
       <Slash sheet={sheet(skin)} anim="slash-cross" t={age - 1220} scale={2} tint={mine}/>
@@ -242,10 +277,12 @@ export function DuelFx({ effect: e, myId, lens, gear }: Props) {
   </g>
   </g>
   }
-  if (e.outcome === 'heal') {
-    const book = weaponFor(gear(e.attacker).weapon, KITS[skin].role)
-    return <g pointerEvents="none" transform={`translate(${e.destination.x} ${e.destination.y - 22})`}>
-      <Skill name={book >= 18 ? `book-${book - 18}-heal` : undefined} t={age} size={95}/>
+  if (e.outcome === 'heal' || isBookCast(e)) {
+    const book = weaponFor(gear(e.attacker).weapon, KITS[skin].role) - 18
+    const heal = e.outcome === 'heal', ult = e.move === 'ultimate'
+    const at = !heal && ult ? e.origin : e.destination
+    return <g pointerEvents="none" transform={`translate(${at.x} ${at.y - 22})`}>
+      <Skill name={book >= 0 ? `book-${book}-${heal ? 'heal' : 'cast'}` : undefined} t={age} size={ult && !heal ? 160 : 95}/>
     </g>
   }
   if (e.move === 'block') return <g pointerEvents="none" transform={`translate(${e.origin.x} ${e.origin.y - 12})`}>

@@ -4,7 +4,6 @@ import rules from '../../backend/app/field.json'
 
 export const UMTC_ROOM_ID = 'umtc-campus'
 export const START_ROOM_ID = UMTC_ROOM_ID
-export const MARKET_ID = 'guild-market'
 const commons = rules.commons
 const [left, top, right, bottom] = commons.floor
 const spawnFor = (id: string) => id === UMTC_ROOM_ID ? commons.spawn : { x: 400, y: 310 }
@@ -15,8 +14,7 @@ const realms = [
 ] as const
 
 function exit(roomId: string, label: string, x: number, y: number, w = 110): DoorDef {
-  const spawn = roomId === MARKET_ID ? { x: 1380, y: 472 } : spawnFor(roomId)
-  return { id: 'to-' + roomId, label, rect: { x: x - w / 2, y, w, h: 34 }, to: { roomId, spawn } }
+  return { id: 'to-' + roomId, label, rect: { x: x - w / 2, y, w, h: 34 }, to: { roomId, spawn: spawnFor(roomId) } }
 }
 
 function location(id: string, name: string, doors: DoorDef[]): RoomDef {
@@ -51,9 +49,4 @@ for (const [id, name] of realms) {
     exit(west[0], west[1], 94, 309, 142),
     exit(east[0], east[1], 706, 309, 142),
   ])
-}
-
-export const commonsWithMarket: RoomDef = {
-  ...rooms[UMTC_ROOM_ID],
-  doors: [...rooms[UMTC_ROOM_ID].doors, exit(MARKET_ID, 'Guild Market', 1460, 438, 96)],
 }

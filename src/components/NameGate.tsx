@@ -28,6 +28,7 @@ export function NameGate({
   onCancel?: () => void
 }) {
   const [skin, setSkin] = useState(profile.skin)
+  const [name, setName] = useState(profile.name)
   const outfit = roleOutfit(skin)
   const [weapon, setWeapon] = useState(savedWeapon)
   const [shield, setShield] = useState(savedShield)
@@ -42,7 +43,7 @@ export function NameGate({
     e.preventDefault()
     saveWeapon(weapon)
     saveShield(shield)
-    onSubmit({ ...profile, skin, outfit })
+    onSubmit({ ...profile, name: name.trim() || profile.name, skin, outfit })
   }
   const angle = (turn * Math.PI) / 4
   const kit = KITS[skin]
@@ -75,6 +76,7 @@ export function NameGate({
         </section>
         <section className="choices">
           <h1 id="outfit-title">Cat wardrobe</h1>
+          <label className="cat-name">Name <input value={name} maxLength={16} onChange={e => setName(e.target.value)}/></label>
           <div className="fur-grid" role="group" aria-label="Cat and class">
             {SKINS.map((s, i) => (
               <button
