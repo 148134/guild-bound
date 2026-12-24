@@ -204,14 +204,11 @@ function drawBody(S) {
   sweep(F_("pelvis").t, F_("chest").t, 3, 3.3, PART.waist, 1);
   useFrame("chest");
   ellipsoid(add(F_("chest").t, mv(F_("chest").R, [0.2, 0.9, 0])), F_("chest").R, [3.4, 4.2, 5.5], PART.chest, 0);
-  // Guild Bound: a headless body, for a game that draws its own head.
-  if (!S.q.headless) {
   useFrame("neck");
   sweep(F_("neck").t, add(F_("neck").t, mv(F_("head").R, [0, 1.6, 0])), 1.25, 1.15, PART.neck, 1);
   useFrame("head");
   ellipsoid(F_("head").t, F_("head").R, [3, 3.3, 2.8], PART.head, 0);
   ellipsoid(add(F_("head").t, mv(F_("head").R, [0.85, -0.45, 0])), F_("head").R, [2.4, 2.7, 2.35], PART.face, 0);
-  }
   const arm = (far, A, sh, up, el, fo, ha, nameU, nameF) => {
     curDim = far ? 1 : 0;
     useFrame(nameU);

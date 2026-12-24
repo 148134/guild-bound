@@ -133,7 +133,12 @@ function pose(nodes: Map<string, Node>, anims: Map<string, Anim>, id: string, p:
   const row = portrait ? 0 : facingRow(dir)
   a.face = row !== 0 && row !== 4 && dir.x < 0 ? -1 : 1
   const frame = a.amp > .25 && !portrait ? 1 + Math.floor(a.phase*4/Math.PI)%8 : 0
-  if (n.cell) {
+  // A combo swing swaps the cat's elements out and drives their facing itself.
+  if (n.cell && !n.cell.isConnected) {
+    n.head = n.root.querySelector<SVGGElement>('.cat-head')
+    n.cell = n.root.querySelector<SVGSVGElement>('.cat-cell')
+  }
+  if (n.cell && !n.cell.closest('[data-swing]')) {
     const box = frameBox(Number(n.cell.dataset.base)+row, frame)
     if (n.cell.getAttribute('viewBox') !== box) {
       n.cell.setAttribute('viewBox', box)
@@ -271,11 +276,8 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, weapon, s
       <g className="sprite">
         <g transform={fighter?.hp === 0 ? 'rotate(82 0 7)' : undefined} opacity={fighter?.hp === 0 ? 0.65 : 1}>
           {swing && fighter?.hp !== 0 && brawls(fighter?.skin ?? skin)
-            ? <ComboSwing cue={swing} weapon={weapon} shield={shield} skin={fighter?.skin ?? skin} head={<SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} headOnly />}>
-          <g transform={fighter?.cast ? 'translate(0 2) scale(1.06 .88)' : undefined}>
-            <SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} />
-          </g>
-            </ComboSwing>
+            ? <ComboSwing cue={swing} weapon={weapon} shield={shield} skin={fighter?.skin ?? skin}
+                cat={(dir, frame) => <SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} dir={dir} frame={frame} />}/>
             : <>
           <g transform={fighter?.cast ? 'translate(0 2) scale(1.06 .88)' : undefined}>
             <SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} />

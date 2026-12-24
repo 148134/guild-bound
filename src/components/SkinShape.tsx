@@ -39,7 +39,6 @@ export function SkinShape({
   outfit = 0,
   dir = { x: 0, y: 1 },
   frame = 0,
-  headOnly = false,
 }: {
   skin: number
   hair?: number
@@ -47,7 +46,6 @@ export function SkinShape({
   outfit?: Outfit
   dir?: Vec
   frame?: number
-  headOnly?: boolean
 }) {
   outfit = roleOutfit(skin)
   const row = facingRow(dir)
@@ -65,7 +63,7 @@ export function SkinShape({
       pointerEvents="none"
       transform={dir.x < 0 ? 'scale(-1 1)' : undefined}
     >
-      {!headOnly && <svg
+      <svg
         transform="translate(0 -7.8) scale(1 1.15)"
         className="cat-cell"
         data-base={outfit * 5}
@@ -80,7 +78,7 @@ export function SkinShape({
           height={840}
           style={{ imageRendering: 'pixelated' }}
         />
-      </svg>}
+      </svg>
       <defs>
         <clipPath id={clip}>
           <path d="M12 4H44V16C44 31 35 34.5 28 34.5S12 31 12 16Z" />
