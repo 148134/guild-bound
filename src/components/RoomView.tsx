@@ -16,6 +16,8 @@ import { facingRow, frameBox, neck, NameLabel, SPRITE_H, SkinShape, HeldWeapon, 
 import { EmoteBubble } from './EmoteMenu'
 import { FightEffect, PIXEL_FX_ATLAS } from './FightEffect'
 import { posedFighters, WeaponClash } from './WeaponClash'
+import { swingOf } from '../game/combo'
+import { ComboSwing } from './ComboSwing'
 import { WeaponSwing } from './WeaponSwing'
 import { DuelFx, isBookCast, Trail } from './DuelFx'
 import { savedShield, savedWeapon } from '../game/weapons'
@@ -268,6 +270,13 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, weapon, s
       )}
       <g className="sprite">
         <g transform={fighter?.hp === 0 ? 'rotate(82 0 7)' : undefined} opacity={fighter?.hp === 0 ? 0.65 : 1}>
+          {swing && fighter?.hp !== 0 && brawls(fighter?.skin ?? skin)
+            ? <ComboSwing cue={swing} weapon={weapon} shield={shield} skin={fighter?.skin ?? skin}>
+          <g transform={fighter?.cast ? 'translate(0 2) scale(1.06 .88)' : undefined}>
+            <SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} />
+          </g>
+            </ComboSwing>
+            : <>
           <g transform={fighter?.cast ? 'translate(0 2) scale(1.06 .88)' : undefined}>
             <SkinShape hair={hair} accessory={accessory} outfit={outfit} skin={fighter?.skin ?? skin} />
           </g>
@@ -275,6 +284,7 @@ const Mover = memo(function Mover({ id, skin, hair, accessory, outfit, weapon, s
           {fighter?.hp !== 0 && (swing
             ? <WeaponSwing cue={swing} weapon={weapon} shield={shield} skin={fighter?.skin ?? skin}/>
             : <><HeldWeapon choice={weapon} skin={fighter?.skin ?? skin}/><HeldShield choice={shield} skin={fighter?.skin ?? skin}/></>)}
+          </>}
         </g>
       </g>
       {fighter?.cast && <ChargePose cinematic={!!shotAspect} cast={fighter.cast} skin={fighter.skin ?? skin} />}
@@ -668,8 +678,10 @@ export function RoomView({ audio, hair, accessory, mobs, onTapMob, activeEmotes,
   /** The latest U press by this cat. A duel's delayed hit must not replay it. */
   const swingFor = (id: string) => {
     const duelling = arena?.fighters[id]?.mode === 'pvp'
-    const e = [...arenaEffects].reverse().find(e => e.attacker === id && e.move === 'slap' && !e.slash
-      && e.outcome !== 'clash' && !castsSpells(e.skin ?? 0) && !brawls(e.skin ?? 0) && (!duelling || e.outcome === 'windup' || e.outcome === 'miss'))
+    const e = [...arenaEffects].reverse().find(e => e.attacker === id && (e.move === 'slap' || (e.move === 'slipper' && brawls(e.skin ?? 0))) && !e.slash
+      && e.outcome !== 'clash' && !castsSpells(e.skin ?? 0) && (!duelling || e.outcome === 'windup' || e.outcome === 'miss'))
+    // Registered here so the cat and its slash share one combo step and clock.
+    if (e && brawls(e.skin ?? 0)) swingOf(e)
     return e && (e.id + 1) * (e.destination.x < e.origin.x ? -1 : 1)
   }
   byKey.set(ME, <Mover swing={swingFor(myId ?? ME)} hair={hair} accessory={accessory} shotAspect={localCast ? viewW/viewH : undefined} fighter={selfFighter} arenaNow={selfFighter ? arenaNow : undefined} key={ME} id={ME} weapon={savedWeapon()} shield={savedShield()} outfit={outfit} skin={skin} name={name} color={myTag.color} underline={myTag.underline} bold register={register} popups={popups} onPopupDone={onPopupDone} emote={activeEmotes[ME]} />)

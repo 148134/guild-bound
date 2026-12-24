@@ -5,3 +5,4 @@ export function clearFrame(frame: Frame): Frame
 export function createFx(mod: unknown, options?: Record<string, unknown>): Fx
 export function composite(frame: Frame, out: Uint8ClampedArray, bg?: null): Uint8ClampedArray
 export const PAL: Record<'fire' | 'ice' | 'holy' | 'heal' | 'arcane' | 'shadow' | 'gold' | 'blood', string[]>
+export function lerpPose<T>(a: T, b: T, u: number): T

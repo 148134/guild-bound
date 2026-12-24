@@ -33,7 +33,7 @@ export type ArtName = keyof typeof ART
 export const isArt = (name: string): name is ArtName => name in ART
 
 export type Strip = { url: string; frames: number; w: number; h: number; px: number; py: number }
-const FRAMES = 20
+const FRAMES = 24
 const cache = new Map<ArtName, Strip>()
 
 export function strip(name: ArtName): Strip {
