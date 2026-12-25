@@ -19,7 +19,7 @@ const chains = new Map<string, { step: number; at: number }>()
 const swings = new Map<number, { step: number; start: number }>()
 
 // A swinging cat keeps its feet planted this long, so the blow and its follow-through read.
-const ROOT_MS = 500
+const ROOT_MS = 200
 const rooted = new Map<string, number>()
 /** Whether this player is mid-swing and shouldn't walk. */
 export const isRooted = (attacker: string) => (rooted.get(attacker) ?? 0) > performance.now()
